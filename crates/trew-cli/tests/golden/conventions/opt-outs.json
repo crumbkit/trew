@@ -1,0 +1,54 @@
+{
+  "schema": "trew/opt-outs/v2",
+  "data": [
+    {
+      "rule": "exit-codes/shared-exit",
+      "applies_to": "trew",
+      "reason": "exit 1 means a rule failed, so a standards.toml that cannot be read needs its own code, and 2 is the code that compliance tools give a run whose inputs are wrong",
+      "costs": [
+        "The exit code has two meanings, so an agent must read the failure's code to learn which one applies."
+      ],
+      "budget": null
+    },
+    {
+      "rule": "suite/skip",
+      "applies_to": "Check::PathWeights",
+      "reason": "The help paths have no weight budget yet; a later change measures them and sets one.",
+      "costs": [
+        "No test checks this check's rules anywhere in the tool, so a change that breaks one of them passes unnoticed and an agent meets the broken convention."
+      ],
+      "budget": null
+    },
+    {
+      "rule": "suite/skip",
+      "applies_to": "Check::Recoveries",
+      "reason": "tests/cli asserts the failure of a missing or invalid standards.toml, an unknown rule and an unknown format; a later change writes the recovery goldens.",
+      "costs": [
+        "No test checks this check's rules anywhere in the tool, so a change that breaks one of them passes unnoticed and an agent meets the broken convention."
+      ],
+      "budget": null
+    },
+    {
+      "rule": "suite/skip",
+      "applies_to": "Check::Twins",
+      "reason": "tests/cli runs each refusal beside an admitted twin; a later change declares those pairs to this check.",
+      "costs": [
+        "No test checks this check's rules anywhere in the tool, so a change that breaks one of them passes unnoticed and an agent meets the broken convention."
+      ],
+      "budget": null
+    }
+  ],
+  "declarations": [
+    {
+      "declaration": "root-verbs",
+      "applies_to": "trew check, trew list, trew validate",
+      "declares": "Each command sits directly under the root as a verb, and root help lists it under the heading Verbs.",
+      "reason": "trew checks one repository, so its verbs act on the standards.toml in the directory it runs in."
+    },
+    {
+      "declaration": "children",
+      "applies_to": "trew check",
+      "declares": "The text prints one indented line under each row for each of its lines."
+    }
+  ]
+}

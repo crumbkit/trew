@@ -1,0 +1,70 @@
+# A copy of crumbkit/compliance-site's rust-standards.toml at 471c6977412d24ff8d2db28d634e9e8e2e97067a, with the
+# owner's name removed and one `$ ` command added to the PROC-1 binding, so
+# the tests read a real adoption file with commands and prose.
+
+# compliance-site's adoption map of the Rust standards
+# (https://github.com/crumbkit/rust-standards, adoption.md).
+
+schema = "rust-standards/adoption/v1"
+standards = { version = "0.1.0", commit = "7c9a7577fed4fe5ba0682960c0380af0a75dace4" }
+
+# compliance-site is a command-line program built on crumbkit, and it starts
+# gh and Board as child processes.
+profiles = ["base", "cli", "child-process"]
+
+[[binding]]
+rule = "PROC-1"
+owners = ["src/spawn.rs", "src/spawn/gh.rs", "src/spawn/board.rs", "src/spawn/board/report.rs"]
+checks = [
+  "clippy disallowed_methods and disallowed_types (clippy.toml)",
+  "the program and search path tests in src/spawn/tests.rs",
+  "the argument, time-limit and output-limit tests in src/spawn/board/tests.rs and src/spawn/board/report/tests.rs",
+  "the gh and Board failure tests in tests/compliance_fetch.rs",
+  "$ test -f src/spawn.rs",
+]
+note = "spawn has three operations, and each runs its child through crumbkit-process. spawn::gh runs the fixed GitHub queries of spawn::GhQuery, spawn::board runs `board get` of a config record, at most two at a time on the threads of a std::thread::scope with one deadline for the whole call, and spawn::board::report runs `board rules report` for a fetch's board source. crumbkit-process starts the child in a process group of its own on Unix and in a job object on Windows, and kills the child's whole group, or ends its job, when the child exits or its time limit passes, before it reaps the child. A descendant that leaves the group, such as one that calls setsid, is not stopped. Each module's documentation states the five items of PROC-2."
+
+[[binding]]
+rule = "BASE-50"
+owners = ["src/lock.rs"]
+checks = ["review"]
+note = "src/lock.rs takes compliance-site's one lock, which guards the results of the Board queries that run at once. It recovers a poisoned lock, because each change to the results is one replacement of a slot."
+
+[[decision]]
+id = "lanes"
+requirement = """
+- Lane: `lane` in .github/workflows/ci.yml, on each pull request and each push to main. It calls the shared rust-lane.yml at the commit that the `lane-commit` decision names, with `library: false`, so it runs every step of the pull-request lane except `rustdoc` and `features`. Its check is `lane / lane`. Its tests leave out the test binary that needs the pinned Board, which `default-filter` in .config/nextest.toml names. Its budget is twenty minutes.
+- Lane: `contract` in .github/workflows/ci.yml, on each pull request and each push to main, on ubuntu-24.04. It runs `starmap check`, installs the pinned Board with scripts/install-test-tools.sh unless the cache holds it, and runs every test with `--ignore-default-filter`, the contract test against that Board included. Its budget is twenty minutes.
+- Lane: `gate` in .github/workflows/ci.yml, on each pull request and each push to main. It passes when `lane`, `contract` and `ui` (ui/typescript-standards.toml) all succeeded, and fails when any of them failed, was cancelled or was skipped. It is the one check that branch protection requires.
+- Lane: `windows` in .github/workflows/ci.yml, on each pull request and each push to main. It runs Clippy and every test on windows-2025. Nothing waits for it.
+- Lane: `macos` in .github/workflows/ci.yml, weekly on Monday at 05:17 UTC. It runs the tests on macos-latest. Nothing waits for it.
+- Lane: `advisories` in .github/workflows/ci.yml, daily at 06:43 UTC and on each push to main. Nothing waits for it.
+- Lane: release in .github/workflows/release.yml, on each push of a `v*` tag. It runs the tests on ubuntu-24.04, macos-15 and windows-2025 and `advisories` (BASE-29), builds `compliance-site` with `cargo auditable` (BASE-30) for aarch64-apple-darwin, aarch64-unknown-linux-gnu, x86_64-unknown-linux-gnu and x86_64-pc-windows-msvc, and attaches the archives and SHA256SUMS to the tag's GitHub release, which waits for the tests, the advisories and the builds. A pull request that changes the file runs the same jobs and releases nothing.
+"""
+reason = "The shared lane keeps the pull-request lane the same as every other crumbkit project's, and the jobs beside it run what the shared lane cannot: the environment check, the contract test that needs the pinned Board, and the page. The thin `gate` job keeps one required check. The weekly macOS run catches a difference in process handling between Linux and macOS; finding it after merge is safe because the release lane runs the tests on all three systems before it releases. The daily advisory run catches an advisory published against a dependency already on main, and finding it after merge is safe because nothing is released before it passes."
+realizations = [".github/workflows/ci.yml", ".config/nextest.toml", "scripts/install-test-tools.sh"]
+
+[[decision]]
+id = "lane-commit"
+requirement = "The `lane` job in .github/workflows/ci.yml calls rust-lane.yml at crumbkit/rust-standards commit 5ba71ff31c5f5d8e69b34d04bb65bd0177f7ebeb, the commit flightdeck's lane pins, which is ahead of `standards.commit` (7c9a7577fed4fe5ba0682960c0380af0a75dace4)."
+reason = "rust-lane.yml first exists at 5ba71ff. compliance-site moves `standards.commit` to the lane's commit in a change of its own, as flightdeck does."
+realizations = [".github/workflows/ci.yml"]
+
+[[decision]]
+id = "release-profile"
+requirement = "`[profile.release]` sets `overflow-checks = true`, `lto = false`, `codegen-units = 16` and `strip = \"none\"`."
+reason = "People install compliance-site with `cargo install` or from the tap, and a fast release build is worth more than a smaller binary. These are Cargo's defaults, written out."
+realizations = ["Cargo.toml"]
+
+[[decision]]
+id = "environment"
+requirement = "starmap.toml is compliance-site's BASE-28 catalog. It declares PATH, COMPLIANCE_SITE_BOARD_PROGRAM and COMPLIANCE_SITE_BOARD. src/main.rs reads the process environment once (BASE-6), and the struct that derives starmap::Env in src/environment.rs reads the declared variables from that snapshot. clippy.toml forbids every other reader, and `compliance-site self environment list` prints the catalog. crumbkit reads its own variables, such as COMPLIANCE_SITE_OUTPUT_BUDGET, and crumbkit-starmap lists them after compliance-site's. A child process inherits compliance-site's environment, plus the variables that spawn::Program::env adds."
+reason = "`starmap check` in CI fails when src reads a variable that starmap.toml does not declare or when clippy.toml lacks the disallowed readers."
+realizations = ["starmap.toml", "src/environment.rs", "src/main.rs", "clippy.toml", "src/spawn.rs"]
+
+[[exception]]
+rule = "CLI-7"
+paths = ["src/lib.rs"]
+owner = "the owner"
+reason = "compliance-site keeps no usage log yet; flightdeck, where this code came from, kept none either."
+correction = "Start crumbkit-usage in main and mount `self usage`."

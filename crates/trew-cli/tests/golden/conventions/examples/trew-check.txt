@@ -1,0 +1,3 @@
+STATE    RULE           DETAIL
+current  local/licence
+current  local/readme

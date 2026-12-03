@@ -1,0 +1,20 @@
+Check a repository against the standards it declares in standards.toml
+
+Usage: trew [OPTIONS] <COMMAND>
+
+Verbs
+  check     Run every rule's checks and print one row per rule, failing rows first
+  list      List each rule and what its checks run, running nothing
+  validate  Read standards.toml and the files it adopts, running nothing
+
+Commands
+  commands  Explore trew's commands
+  schemas   Explore the JSON documents that trew prints
+
+Options:
+  -h, --help     Print help (see more with '--help')
+  -V, --version  Print version
+
+Global flags: --json, --fields <FIELD>, --long, --full, --no-input. `trew --help` describes them.
+Topics: exit-codes. `trew help <TOPIC>` prints one.
+Next: trew <COMMAND> -h

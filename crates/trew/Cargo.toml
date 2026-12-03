@@ -1,0 +1,62 @@
+[package]
+name = "trew"
+description = "Checks a repository against the standards it declares in standards.toml and writes a compliance report"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+readme = "../../README.md"
+keywords = ["compliance", "standards", "cli", "crumbkit"]
+categories = ["command-line-utilities", "development-tools"]
+
+[features]
+# `cli` adds `trew::cli::run`, which builds trew's crumbkit command tree, so
+# a team's own binary is one call with its own registry. It is on by
+# default, as the approved plan chose; rust-standards.toml records the
+# exception to LIB-6.
+default = ["cli"]
+cli = ["dep:crumbkit", "dep:clap", "dep:schemars"]
+
+[dependencies]
+# serde reads standards.toml, the adoption files and the import results into
+# the library's own types.
+serde = { version = "1.0.229", default-features = false, features = ["std", "derive"] }
+# serde_json reads `trew/results/v1` from an import and writes the report.
+serde_json = { version = "1.0.151", default-features = false, features = ["std"] }
+# toml reads standards.toml and the adoption files, with the span of each
+# value so a refusal names its line. A custom check's parameters are a
+# `toml::Table`, so the library re-exports the crate.
+toml = { version = "1.2.1", default-features = false, features = ["std", "parse", "serde"] }
+# jiff reads review dates and writes the report's times.
+jiff = { version = "1.0.0", default-features = false, features = ["std", "serde"] }
+# crumbkit-process runs each command check, import and git in a process
+# group of its own, within output limits and a deadline, and kills the
+# whole group on a timeout.
+crumbkit-process = { version = "0.6.4", default-features = false }
+# crumbkit-durable writes `--out` through a temporary file, a sync and a
+# rename, so a killed run leaves the previous file.
+crumbkit-durable = { version = "0.6.3", default-features = false }
+# crumbkit parses the command line and prints every result, behind `cli`.
+crumbkit = { version = "0.6.4", default-features = false, features = ["derive"], optional = true }
+# clap's derive API declares the command tree, behind `cli`. A binary
+# chooses clap's user-facing features: help, usage lines, error context and
+# suggestions for mistyped commands.
+clap = { version = "4.6.7", default-features = false, features = [
+    "std",
+    "derive",
+    "help",
+    "usage",
+    "error-context",
+    "suggestions",
+], optional = true }
+# schemars describes the documents the CLI prints, behind `cli`. crumbkit
+# builds against the same major version.
+schemars = { version = "1.2.3", default-features = false, features = ["derive", "std"], optional = true }
+
+[dev-dependencies]
+# The tests build fixture repositories in temporary directories.
+tempfile = { version = "3.27.0", default-features = false }
+
+[lints]
+workspace = true

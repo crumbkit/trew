@@ -1,0 +1,171 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "trew/check/v1",
+  "description": "One row per rule with what its checks found, failing rows first, and one row per import that supplied no rules.",
+  "type": "object",
+  "properties": {
+    "cut": {
+      "description": "Present when the output budget cut the result short, so data holds only its first rows.",
+      "type": "object",
+      "properties": {
+        "budget": {
+          "description": "The most bytes that the run printed on standard output.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "code": {
+          "description": "The over-budget code.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "code",
+        "budget"
+      ]
+    },
+    "data": {
+      "description": "The rows of the page, up to the limit.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/CheckRow"
+      }
+    },
+    "dry_run": {
+      "description": "Present, and true, when the run was a dry run that changed nothing.",
+      "const": true
+    },
+    "next": {
+      "description": "The next steps, in the order the text prints them. It is absent when there are none.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "commands": {
+            "description": "The commands that carry out the step, in order.",
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "call": {
+                      "description": "A command line of this tool.",
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": false,
+                  "required": [
+                    "call"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "run": {
+                      "description": "A command line of another program.",
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": false,
+                  "required": [
+                    "run"
+                  ]
+                }
+              ]
+            }
+          },
+          "text": {
+            "description": "The sentence or phrase that the text prints for the step.",
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "text",
+          "commands"
+        ]
+      }
+    },
+    "schema": {
+      "description": "The id of this document.",
+      "const": "trew/check/v1"
+    },
+    "total": {
+      "description": "The number of rows that matched, of which data holds one page. It is absent when the tool did not count the rows.",
+      "type": "integer",
+      "minimum": 0
+    },
+    "truncated": {
+      "description": "True when the document leaves out rows that matched, because of the limit or the output budget, and false when data holds every row.",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "schema",
+    "data",
+    "truncated"
+  ],
+  "$defs": {
+    "CheckRow": {
+      "description": "How a run judged one rule, or one import it could not read, as `trew\ncheck` prints it: failing rows first, then rows that cannot be read,\nthen stale ones, then current ones.",
+      "type": "object",
+      "properties": {
+        "check": {
+          "description": "What the rule's checks run.",
+          "type": "string"
+        },
+        "detail": {
+          "description": "Why the row is not current, in one line.",
+          "type": "string"
+        },
+        "lines": {
+          "description": "The last lines a failed check printed, or the lines to add to\nstandards.toml for a stale review.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "rule": {
+          "description": "The rule's full name, such as `local/readme`, or the name of an\nimport that supplied no rules.",
+          "type": "string"
+        },
+        "state": {
+          "description": "`failing`, `not_readable`, `stale` or `current`.",
+          "$ref": "#/$defs/State"
+        }
+      },
+      "required": [
+        "state",
+        "rule",
+        "detail",
+        "lines"
+      ]
+    },
+    "State": {
+      "description": "How a rule shows: the worst first.",
+      "oneOf": [
+        {
+          "description": "A check failed.",
+          "type": "string",
+          "const": "failing"
+        },
+        {
+          "description": "A check could not run.",
+          "type": "string",
+          "const": "not_readable"
+        },
+        {
+          "description": "A review is out of date or missing.",
+          "type": "string",
+          "const": "stale"
+        },
+        {
+          "description": "Every check passed and every review is in date.",
+          "type": "string",
+          "const": "current"
+        }
+      ]
+    }
+  }
+}

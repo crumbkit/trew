@@ -1,0 +1,37 @@
+Check a repository against the standards it declares in standards.toml
+
+Usage: trew [OPTIONS] <COMMAND>
+
+Verbs
+  check     Run every rule's checks and print one row per rule, failing rows first
+  list      List each rule and what its checks run, running nothing
+  validate  Read standards.toml and the files it adopts, running nothing
+
+Commands
+  commands  Explore trew's commands
+  schemas   Explore the JSON documents that trew prints
+
+Options:
+      --json
+          Print the result as a JSON document. The default prints text.
+
+      --fields <FIELD>
+          Print only these comma-separated fields, in this order. The default prints the compact columns.
+
+      --long
+          Add the long columns after the compact ones. The default prints only the compact columns.
+
+      --full
+          With --json, print every field of every row. The default prints only the fields of the columns.
+
+      --no-input
+          Fail instead of asking a question
+
+  -h, --help
+          Print help (see a summary with '-h')
+
+  -V, --version
+          Print version
+
+Topics: exit-codes. `trew help <TOPIC>` prints one.
+Next: trew <COMMAND> -h

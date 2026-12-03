@@ -1,0 +1,12 @@
+Read standards.toml and the files it adopts, running nothing
+
+Usage: trew validate [OPTIONS]
+
+Options:
+  -h, --help  Print help (see more with '--help')
+
+Examples:
+  trew validate
+
+Effects: read-only, closed-world.
+Global flags: --json, --no-input. `trew validate --help` describes them.

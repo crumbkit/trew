@@ -1,0 +1,19 @@
+Read standards.toml and the files it adopts, running nothing
+
+Usage: trew validate [OPTIONS]
+
+Options:
+      --json
+          Print the result as a JSON document. The default prints text.
+
+      --no-input
+          Fail instead of asking a question
+
+  -h, --help
+          Print help (see a summary with '-h')
+
+Examples:
+  trew validate
+          Read standards.toml and the files it adopts
+
+Effects: read-only, closed-world.

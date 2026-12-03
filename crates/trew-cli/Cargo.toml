@@ -1,0 +1,39 @@
+[package]
+name = "trew-cli"
+description = "The trew command: checks a repository against its standards.toml and writes a compliance report"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+readme = "../../README.md"
+keywords = ["compliance", "standards", "cli", "crumbkit"]
+categories = ["command-line-utilities", "development-tools"]
+
+# The binary shares the library's name, so rustdoc documents only the
+# library, whose page would otherwise collide with the binary's.
+[[bin]]
+name = "trew"
+path = "src/main.rs"
+doc = false
+
+[dependencies]
+# The binary is the library's command line with trew's own extensions.
+trew = { workspace = true, features = ["cli"] }
+
+[dev-dependencies]
+# The convention tests read the command tree through clap's CommandFactory.
+clap = { version = "4.6.7", default-features = false, features = ["std"] }
+# crumbkit-test holds the command tree, help, failure codes and command
+# reference to crumbkit's conventions.
+crumbkit-test = { version = "0.6.4", default-features = false }
+# The tests read the JSON trew prints and writes.
+serde_json = { version = "1.0.151", default-features = false, features = ["std"] }
+# The report test checks the report against Board's rules/report/v3 schema,
+# which uses draft 2020-12.
+jsonschema = { version = "0.61.2", default-features = false }
+# The tests build fixture repositories in temporary directories.
+tempfile = { version = "3.27.0", default-features = false }
+
+[lints]
+workspace = true

@@ -1,0 +1,3 @@
+RULE           CHECK
+local/readme   test -f README.md
+local/licence  test -f LICENSE

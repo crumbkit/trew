@@ -1,0 +1,46 @@
+# The fixture repository of the report tests: one rule for each state the
+# compliance page shows, an adopted map, a review of an adopted rule and an
+# import.
+schema = "trew/standards/v1"
+repository = "acme/widgets"
+set = "acme/standards"
+
+[[adopt]]
+file = "rust-standards.toml"
+
+[[review]]
+rule = "rust-standards/BASE-50"
+by = "a.person"
+on = 2020-01-01
+max_age_days = 100000
+
+[[import]]
+name = "scan"
+command = "sh scan.sh"
+
+[[rule]]
+id = "readme"
+text = "The README says how to run the tests."
+check = "test -f README.md"
+
+[[rule]]
+id = "lints"
+text = "The lints pass."
+check = "echo 'error: unused import' >&2; exit 1"
+
+[[rule]]
+id = "slow"
+text = "The benchmarks finish."
+check = "sleep 5"
+timeout_s = 1
+
+[[rule]]
+id = "threat-model"
+text = "The threat model is reviewed."
+check = "review"
+reviewed = { by = "a.person", on = 2020-01-01 }
+
+[[rule]]
+id = "runbook"
+text = "The runbook is reviewed."
+check = "review"

@@ -1,0 +1,12 @@
+Explore trew's commands
+
+Usage: trew commands [OPTIONS] <COMMAND>
+
+Commands:
+  list  List a branch of trew's commands with their arguments, examples and columns
+
+Options:
+  -h, --help  Print help (see more with '--help')
+
+Global flags: --json, --fields <FIELD>, --long, --full, --no-input. `trew commands --help` describes them.
+Next: trew commands <COMMAND> -h
