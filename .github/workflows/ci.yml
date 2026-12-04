@@ -134,3 +134,45 @@ jobs:
           fallback: none
       - name: advisories
         run: cargo deny --locked check advisories
+
+  # trew's own report, which compliance-site's `github-artifact` source
+  # reads from the newest run on main. Each CI lane on main is a rule of
+  # standards.toml, and scripts/compliance-results.sh turns each lane job's
+  # result into that rule's result (ADR 4). It runs whatever the lanes'
+  # results, so a failing lane shows as a failing rule on the page.
+  compliance:
+    needs: [lane, contract, advisories]
+    if: >-
+      always()
+      && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+      && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read # actions/checkout reads the repository.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install
+      - name: build trew
+        run: cargo build --locked -p trew-cli
+      # Each job's result reaches the script through env, so no expression
+      # is interpolated into a shell command.
+      - name: results
+        env:
+          LANE: ${{ needs.lane.result }}
+          CONTRACT: ${{ needs.contract.result }}
+          ADVISORIES: ${{ needs.advisories.result }}
+        run: |
+          sh scripts/compliance-results.sh \
+            "lane=$LANE" "contract=$CONTRACT" "advisories=$ADVISORIES" > "$RUNNER_TEMP/results.json"
+      - name: validate
+        run: target/debug/trew validate
+      - name: report
+        run: target/debug/trew report --results "$RUNNER_TEMP/results.json" --out compliance.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: compliance
+          path: compliance.json
+          if-no-files-found: error

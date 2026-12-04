@@ -16,3 +16,23 @@ max_words = 1200
 
 [[adopt]]
 file = "rust-standards.toml"
+
+# One rule for each CI lane that runs on a push to main. CI's `compliance`
+# job passes each lane job's result to scripts/compliance-results.sh, which
+# writes the results file, and uploads the report as the artifact
+# `compliance` (ADR 4). A new lane gets a rule here, a name in the script's
+# list and a place in the job's `needs`.
+[[rule]]
+id = "lane"
+text = "The shared Rust lane passes on main: format, Clippy, tests, docs, features and dependency checks."
+check = "the `lane` job of .github/workflows/ci.yml, through scripts/compliance-results.sh"
+
+[[rule]]
+id = "contract"
+text = "compliance-site, at the commit ci.yml pins, builds a page from a trew report."
+check = "the `contract` job of .github/workflows/ci.yml, through scripts/compliance-results.sh"
+
+[[rule]]
+id = "advisories"
+text = "No dependency has a published security advisory."
+check = "the `advisories` job of .github/workflows/ci.yml, through scripts/compliance-results.sh"
