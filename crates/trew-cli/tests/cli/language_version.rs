@@ -332,12 +332,59 @@ fn the_script_refuses_a_folder_outside_the_repository_or_empty_and_admits_a_fold
     assert_refused(&["typescript-standards/BASE-35=ui/../../x"]);
     assert_refused(&["typescript-standards/BASE-35=/ui"]);
     assert_refused(&["typescript-standards/BASE-35="]);
-    assert_refused(&[
-        "typescript-standards/BASE-35=ui",
-        "typescript-standards/BASE-35",
-    ]);
-    let dir = tempfile::tempdir().unwrap();
+    let dir = folders();
+    let output = run_script(
+        dir.path(),
+        &[
+            "typescript-standards/BASE-35=ui",
+            "typescript-standards/BASE-35",
+        ],
+    );
+    assert_refused_saying(&output, "given twice");
     document_in(dir.path(), &["typescript-standards/BASE-35=ui"]);
+}
+
+/// A repository with the folders ui, -P, -L and -, each holding an exact
+/// .node-version, so a refusal there is not for a missing folder.
+fn folders() -> tempfile::TempDir {
+    repository(&[
+        ("ui/.node-version", "26.13.0\n"),
+        ("-P/.node-version", "26.13.0\n"),
+        ("-L/.node-version", "26.13.0\n"),
+        ("-/.node-version", "26.13.0\n"),
+    ])
+}
+
+/// Checks that `output` is a refusal, exit 2 with nothing on standard
+/// output, whose reason contains `reason`.
+fn assert_refused_saying(output: &Output, reason: &str) {
+    assert_exit(output, 2);
+    assert!(output.stdout.is_empty(), "{output:?}");
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains(reason), "{stderr}");
+}
+
+#[test]
+fn the_script_refuses_a_folder_that_starts_with_a_dash_and_admits_one_that_does_not() {
+    let dir = folders();
+    for folder in ["-P", "-L", "-"] {
+        let output = run_script(
+            dir.path(),
+            &[&format!("typescript-standards/BASE-35={folder}")],
+        );
+        assert_refused_saying(&output, &format!("'{folder}'"));
+    }
+    let document = document_in(dir.path(), &["typescript-standards/BASE-35=ui"]);
+    assert_eq!(document["rules"][0]["result"], "pass");
+}
+
+#[test]
+fn the_script_refuses_a_folder_that_does_not_exist_naming_it_and_admits_one_that_does() {
+    let dir = folders();
+    let output = run_script(dir.path(), &["typescript-standards/BASE-35=uii"]);
+    assert_refused_saying(&output, "'uii'");
+    let document = document_in(dir.path(), &["typescript-standards/BASE-35=ui"]);
+    assert_eq!(document["rules"][0]["result"], "pass");
 }
 
 /// Returns the shell script of the step named `name` in the workflow

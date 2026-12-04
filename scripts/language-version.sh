@@ -30,7 +30,8 @@
 # A missing file or an inexact pin is `fail`. The two `language-version/`
 # rules belong to a `[[group]]`, so their entries also give the rule's text.
 # The script refuses no rule, an unknown rule, a rule given twice and a
-# folder that is empty, absolute or has a `..` component: it
+# folder that is empty, absolute, has a `..` component, starts with `-` or
+# does not exist: it
 # exits with 2, says why on standard error and prints nothing on standard
 # output. Every string it prints is fixed, so it needs no JSON escaping.
 set -eu
@@ -53,7 +54,11 @@ for argument in "$@"; do
       "" | /* | .. | ../* | */.. | */../*)
         refuse "the folder '$folder' of the rule '$rule' is not a folder inside the repository"
         ;;
+      -*)
+        refuse "the folder '$folder' of the rule '$rule' starts with '-', which cd would read as an option"
+        ;;
     esac
+    [ -d "./$folder" ] || refuse "the folder '$folder' of the rule '$rule' does not exist"
   fi
   case " $known " in
     *" $rule "*) ;;
@@ -105,7 +110,7 @@ entry() {
   if [ -n "$4" ]; then
     text=", \"text\": \"$4\""
   fi
-  if (cd "$folder" 2>/dev/null && "$2"); then
+  if (cd "./$folder" && "$2"); then
     printf '{"id": "%s"%s, "result": "pass"}' "$1" "$text"
   else
     printf '{"id": "%s"%s, "result": "fail", "output": "%s"}' "$1" "$text" "$3"
