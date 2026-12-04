@@ -31,14 +31,17 @@ on:
         description: >-
           The language-version rules the repository declares, separated by
           spaces, such as `rust-standards/BASE-58` or
-          `language-version/go-version`. Empty judges none.
+          `language-version/go-version`. A rule reads its pin at the
+          repository's root, or in the folder named after `=`, such as
+          `typescript-standards/BASE-35=ui` for ui/.node-version. Empty
+          judges none.
         type: string
         default: ""
       results-artifact:
         description: >-
           The name of an artifact of the same workflow run whose .json
-          files are trew/results/v1 documents to report with. Empty passes
-          none.
+          files, in any of its folders, are trew/results/v1 documents to
+          report with. Empty passes none.
         type: string
         default: ""
 
@@ -95,11 +98,20 @@ jobs:
       - name: report
         run: |
           set --
-          for file in "$RUNNER_TEMP/language-version.json" "$RUNNER_TEMP"/results/*.json; do
-            if [ -f "$file" ]; then
-              set -- "$@" --results "$file"
-            fi
-          done
+          if [ -f "$RUNNER_TEMP/language-version.json" ]; then
+            set -- --results "$RUNNER_TEMP/language-version.json"
+          fi
+          # download-artifact keeps the folders the files were uploaded
+          # from, so every .json file below results/ is passed.
+          if [ -d "$RUNNER_TEMP/results" ]; then
+            while IFS= read -r file; do
+              if [ -n "$file" ]; then
+                set -- "$@" --results "$file"
+              fi
+            done <<EOF
+          $(find "$RUNNER_TEMP/results" -type f -name '*.json' | sort)
+          EOF
+          fi
           "$RUNNER_TEMP/trew/trew" report "$@" --out compliance.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

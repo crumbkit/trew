@@ -7,11 +7,17 @@
 - The reusable workflow `.github/workflows/compliance.yml` downloads that
   release, checks its SHA-256, judges the language-version rules its
   caller names with `scripts/language-version.sh`, runs `trew validate`
-  and `trew report`, and uploads the report as the artifact `compliance`.
+  and `trew report` with the results files in every folder of the
+  artifact its caller names, and uploads the report as the artifact
+  `compliance`.
 - `scripts/language-version.sh` checks that a repository pins an exact
   language release: `rust-standards/BASE-58`,
   `typescript-standards/BASE-35`, `swift-standards/BASE-44`,
   `language-version/rust-version` and `language-version/go-version`.
+  A rule reads its pin in the folder named after `=`, such as
+  `typescript-standards/BASE-35=ui`, or at the root. Go passes on an
+  exact `toolchain` line, or on an exact `go` line when go.mod has no
+  toolchain line.
 - trew's own standards.toml compares against the shared set
   `crumbkit/standards`.
 

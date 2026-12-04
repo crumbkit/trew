@@ -90,6 +90,24 @@ fn an_exact_rust_release_passes_and_a_channel_a_minor_release_or_no_file_fails()
 }
 
 #[test]
+fn a_single_quoted_exact_rust_release_passes_and_a_single_quoted_channel_or_mixed_quotes_fail() {
+    let quoted = |channel: &str| format!("[toolchain]\nchannel = {channel}\n");
+    let rule = "rust-standards/BASE-58";
+    assert_eq!(
+        result_of(&[("rust-toolchain.toml", &quoted("'1.100.0'"))], rule),
+        "pass"
+    );
+    assert_eq!(
+        result_of(&[("rust-toolchain.toml", &quoted("'stable'"))], rule),
+        "fail"
+    );
+    assert_eq!(
+        result_of(&[("rust-toolchain.toml", &quoted("\"1.100.0'"))], rule),
+        "fail"
+    );
+}
+
+#[test]
 fn an_exact_node_release_passes_and_a_major_an_alias_or_no_file_fails() {
     let rule = "typescript-standards/BASE-35";
     assert_eq!(result_of(&[(".node-version", "26.13.0\n")], rule), "pass");
@@ -145,7 +163,7 @@ fn an_exact_xcode_with_swift_tools_passes_and_a_major_or_a_missing_tools_line_fa
 }
 
 #[test]
-fn an_exact_go_toolchain_passes_and_a_go_line_alone_or_a_minor_toolchain_fails() {
+fn an_exact_go_toolchain_or_an_exact_go_line_alone_passes_and_a_minor_one_fails() {
     let rule = "language-version/go-version";
     assert_eq!(
         result_of(
@@ -157,8 +175,14 @@ fn an_exact_go_toolchain_passes_and_a_go_line_alone_or_a_minor_toolchain_fails()
         ),
         "pass"
     );
+    // The go command drops a toolchain line equal to the go line, so an
+    // exact go line alone pins the release.
     assert_eq!(
         result_of(&[("go.mod", "module example.com/x\n\ngo 1.27.3\n")], rule),
+        "pass"
+    );
+    assert_eq!(
+        result_of(&[("go.mod", "module example.com/x\n\ngo 1.27\n")], rule),
         "fail"
     );
     assert_eq!(
@@ -213,7 +237,7 @@ fn the_script_writes_results_that_the_schema_and_trew_report_accept() {
             "schema = \"rust-standards/adoption/v1\"\n[[binding]]\nrule = \"BASE-58\"\n",
         ),
         ("rust-toolchain.toml", &toolchain("1.100.0")),
-        ("go.mod", "module example.com/x\n\ngo 1.27.3\n"),
+        ("go.mod", "module example.com/x\n\ngo 1.27\n"),
     ]);
     let args = [
         "rust-standards/BASE-58",
@@ -259,5 +283,150 @@ fn the_script_writes_results_that_the_schema_and_trew_report_accept() {
             ),
             ("rust-standards/BASE-58".to_owned(), "current".to_owned()),
         ]
+    );
+}
+
+/// Returns the result the script gives the argument `argument`, a rule
+/// with its folder, in a repository of `files`, checking the entry's id is
+/// `rule`.
+fn result_with_folder(files: &[(&str, &str)], argument: &str, rule: &str) -> String {
+    let dir = repository(files);
+    let document = document_in(dir.path(), &[argument]);
+    assert_eq!(document["rules"][0]["id"], rule);
+    document["rules"][0]["result"].as_str().unwrap().to_owned()
+}
+
+#[test]
+fn a_pin_in_the_folder_a_rule_names_passes_and_its_root_twin_passes_without_one() {
+    let rule = "typescript-standards/BASE-35";
+    assert_eq!(
+        result_with_folder(
+            &[("ui/.node-version", "26.13.0\n")],
+            &format!("{rule}=ui"),
+            rule
+        ),
+        "pass"
+    );
+    assert_eq!(
+        result_with_folder(&[(".node-version", "26.13.0\n")], rule, rule),
+        "pass"
+    );
+    // Without the folder the script reads the root, which has no pin.
+    assert_eq!(
+        result_with_folder(&[("ui/.node-version", "26.13.0\n")], rule, rule),
+        "fail"
+    );
+    assert_eq!(
+        result_with_folder(
+            &[("crates/x/rust-toolchain.toml", &toolchain("1.100.0"))],
+            "rust-standards/BASE-58=crates/x/",
+            "rust-standards/BASE-58"
+        ),
+        "pass"
+    );
+}
+
+#[test]
+fn the_script_refuses_a_folder_outside_the_repository_or_empty_and_admits_a_folder_inside() {
+    assert_refused(&["typescript-standards/BASE-35=../ui"]);
+    assert_refused(&["typescript-standards/BASE-35=ui/../../x"]);
+    assert_refused(&["typescript-standards/BASE-35=/ui"]);
+    assert_refused(&["typescript-standards/BASE-35="]);
+    assert_refused(&[
+        "typescript-standards/BASE-35=ui",
+        "typescript-standards/BASE-35",
+    ]);
+    let dir = tempfile::tempdir().unwrap();
+    document_in(dir.path(), &["typescript-standards/BASE-35=ui"]);
+}
+
+/// Returns the shell script of the step named `name` in the workflow
+/// `.github/workflows/<workflow>`, with its indent removed.
+///
+/// This reads the workflow as lines, like the helpers in ci_results.rs:
+/// it handles a step whose `name` is its first key and whose `run: |`
+/// block follows, and misses other forms.
+fn step_script(workflow: &str, name: &str) -> String {
+    let text = std::fs::read_to_string(root().join(".github/workflows").join(workflow)).unwrap();
+    let key = format!("- name: {name}");
+    let mut lines = text.lines().skip_while(|line| line.trim() != key).skip(1);
+    lines
+        .find(|line| line.trim() == "run: |")
+        .unwrap_or_else(|| panic!("the step {name} has no run block"));
+    let body: Vec<&str> = lines
+        .take_while(|line| line.is_empty() || line.starts_with("          "))
+        .collect();
+    body.iter()
+        .map(|line| line.get(10..).unwrap_or(""))
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// Runs compliance.yml's `report` step in a runner folder that holds
+/// `files`, with a stub trew that prints its arguments one per line, and
+/// returns the `--results` files it was given, relative to the folder.
+fn report_step_results(files: &[&str]) -> Vec<String> {
+    let temp = tempfile::tempdir().unwrap();
+    let runner = temp.path();
+    for file in files {
+        let path = runner.join(file);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, "{}").unwrap();
+    }
+    std::fs::create_dir_all(runner.join("trew")).unwrap();
+    std::fs::write(
+        runner.join("trew/trew"),
+        "#!/bin/sh\nfor argument in \"$@\"; do echo \"$argument\"; done\n",
+    )
+    .unwrap();
+    let output = Command::new("/bin/sh")
+        .arg("-c")
+        .arg(format!(
+            "chmod +x trew/trew && {}",
+            step_script("compliance.yml", "report")
+        ))
+        .current_dir(runner)
+        .env_clear()
+        .env("PATH", "/usr/bin:/bin")
+        .env("RUNNER_TEMP", runner)
+        .output()
+        .unwrap();
+    assert_exit(&output, 0);
+    let prefix = format!("{}/", runner.display());
+    let arguments: Vec<String> = String::from_utf8(output.stdout)
+        .unwrap()
+        .lines()
+        .map(str::to_owned)
+        .collect();
+    arguments
+        .windows(2)
+        .filter(|pair| pair[0] == "--results")
+        .map(|pair| pair[1].strip_prefix(&prefix).unwrap_or(&pair[1]).to_owned())
+        .collect()
+}
+
+#[test]
+fn the_report_step_passes_results_files_in_subfolders_of_the_artifact() {
+    assert_eq!(
+        report_step_results(&[
+            "language-version.json",
+            "results/top.json",
+            "results/lanes/sub.json",
+            "results/notes.txt",
+        ]),
+        [
+            "language-version.json",
+            "results/lanes/sub.json",
+            "results/top.json"
+        ]
+    );
+}
+
+#[test]
+fn the_report_step_passes_no_results_when_there_are_none_and_one_when_there_is_one() {
+    assert_eq!(report_step_results(&[]), Vec::<String>::new());
+    assert_eq!(
+        report_step_results(&["results/top.json"]),
+        ["results/top.json"]
     );
 }
