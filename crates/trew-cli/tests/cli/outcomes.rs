@@ -215,3 +215,28 @@ fn two_reviews_give_the_same_state_in_either_order() {
         );
     }
 }
+
+#[test]
+fn two_reviews_on_one_day_with_one_age_name_the_same_reviewer_in_either_order() {
+    let on = days_ago(100);
+    let review =
+        |by: &str| format!("[[review]]\nrule = \"local/docs\"\nby = \"{by}\"\non = {on}\n");
+    let (first, second) = (review("b.person"), review("a.person"));
+    for body in [
+        format!("{}{first}{second}", rule("docs")),
+        format!("{}{second}{first}", rule("docs")),
+    ] {
+        let dir = standards(&body);
+        let output = trew(dir.path(), &["report", "--json", "--full"]);
+        assert_exit(&output, 0);
+        let row = json_of(&output)["data"][0].clone();
+        assert_eq!(row["state"], "stale", "{row}");
+        assert!(
+            row["detail"]
+                .as_str()
+                .unwrap()
+                .starts_with(&format!("reviewed by a.person on {on}")),
+            "{row}"
+        );
+    }
+}

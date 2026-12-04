@@ -63,7 +63,8 @@ joined.
 | `max_age_days` | The days it stays in date, from 1 to 3650, which replaces the rule's own while this is its newest review. |
 
 A rule keeps every review. The newest is the one with the latest `on`;
-of two on the same day, the one with the shorter maximum age. That
+of two on the same day, the one with the shorter maximum age; and of two
+with the same age, the one whose `by` sorts first. That
 review's `max_age_days` applies, or else the rule's own, whatever order the
 entries come in. A review dated after the day of the report counts as the
 date says, and its row warns that the date is in the future.

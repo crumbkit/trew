@@ -81,16 +81,19 @@ impl Rule {
         }
     }
 
-    /// Returns the newest review: the latest `on`, and of two reviews on
-    /// the same day the one with the shorter maximum age, so the order of
-    /// the entries never changes the answer. `None` when nobody has
-    /// reviewed the rule.
+    /// Returns the newest review: the latest `on`, of two reviews on the
+    /// same day the one with the shorter maximum age, and of two with the
+    /// same age the one whose `by` sorts first, so the order of the
+    /// entries never changes the answer. `None` when nobody has reviewed
+    /// the rule.
     #[must_use]
     pub fn newest_review(&self) -> Option<&Reviewed> {
-        self.reviews.iter().reduce(|newest, review| {
-            let later = (review.on, std::cmp::Reverse(self.age_of(review)))
-                > (newest.on, std::cmp::Reverse(self.age_of(newest)));
-            if later { review } else { newest }
+        self.reviews.iter().max_by_key(|review| {
+            (
+                review.on,
+                std::cmp::Reverse(self.age_of(review)),
+                std::cmp::Reverse(review.by.as_str()),
+            )
         })
     }
 

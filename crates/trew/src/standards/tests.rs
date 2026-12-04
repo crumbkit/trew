@@ -539,6 +539,18 @@ fn of_two_reviews_on_one_day_the_shorter_age_applies_in_either_order() {
 }
 
 #[test]
+fn of_two_reviews_on_one_day_with_one_age_the_first_reviewer_by_name_is_newest_in_either_order() {
+    let review =
+        |by: &str| format!("[[review]]\nrule = \"local/readme\"\nby = \"{by}\"\non = 2026-06-01\n");
+    let (b, a) = (review("b.person"), review("a.person"));
+    for body in [format!("{README}{b}{a}"), format!("{README}{a}{b}")] {
+        let standards = read_body(&body).unwrap();
+        let rule = standards.rules.first().unwrap();
+        assert_eq!(rule.newest_review().unwrap().by, "a.person", "{body}");
+    }
+}
+
+#[test]
 fn a_rule_age_over_the_cap_is_refused_and_its_twin_at_the_cap_is_read() {
     let body = |days: u32| format!("{README}max_age_days = {days}\n");
     let (code, line) = refusal(&body(crate::MAX_AGE_DAYS_CAP + 1));
