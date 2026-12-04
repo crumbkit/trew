@@ -25,10 +25,10 @@ profiles = ["base", "library", "cli", "child-process"]
 rule = "BASE-58"
 owners = ["rust-toolchain.toml"]
 checks = [
-  "scripts/language-version.sh, which the `compliance` job in .github/workflows/ci.yml runs from the checkout after each push to main",
-  "review of the `rustup toolchain install` steps in .github/workflows/ci.yml",
+  "scripts/language-version.sh, which the `compliance` job in .github/workflows/ci.yml runs from the checkout after each push to main and each run started by hand on main",
+  "review of the `rustup toolchain install` steps in .github/workflows/ci.yml, .github/workflows/release.yml and .github/workflows/advisories.yml",
 ]
-note = "rust-toolchain.toml's `channel` names an exact Rust release, and every job in CI that builds runs `rustup toolchain install`, which installs the release it names. Dependabot proposes each new release."
+note = "rust-toolchain.toml's `channel` names an exact Rust release, and every job in ci.yml, release.yml and advisories.yml that builds runs `rustup toolchain install`, which installs the release it names. Dependabot proposes each new release."
 
 # Accepted by the owner with the corrected wording. The change that made
 # CI publish trew's own report later added the `compliance` line and moved
