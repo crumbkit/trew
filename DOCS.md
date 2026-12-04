@@ -18,4 +18,7 @@
   standards.toml, the results file and the report.
 - [crates/trew-cli/docs/commands.md](crates/trew-cli/docs/commands.md): every
   command and flag, generated from the binary by the convention tests.
+- [.github/workflows/compliance.yml](.github/workflows/compliance.yml):
+  the reusable workflow a repository calls to publish its report from the
+  release binary, with its inputs and an example job in its header.
 - [CHANGELOG.md](CHANGELOG.md): the changes in each release.

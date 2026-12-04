@@ -1,6 +1,19 @@
 # Changelog
 
-## Unreleased
+## 0.1.0
+
+- Each `v*` tag publishes a GitHub release with a Linux x86_64 `trew`
+  binary, built with `cargo auditable`, and its SHA-256.
+- The reusable workflow `.github/workflows/compliance.yml` downloads that
+  release, checks its SHA-256, judges the language-version rules its
+  caller names with `scripts/language-version.sh`, runs `trew validate`
+  and `trew report`, and uploads the report as the artifact `compliance`.
+- `scripts/language-version.sh` checks that a repository pins an exact
+  language release: `rust-standards/BASE-58`,
+  `typescript-standards/BASE-35`, `swift-standards/BASE-44`,
+  `language-version/rust-version` and `language-version/go-version`.
+- trew's own standards.toml compares against the shared set
+  `crumbkit/standards`.
 
 - An adopted rule joins the concern group its standard names, such as
   Language version for `rust-standards/BASE-58`: its `groups` in the

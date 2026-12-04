@@ -13,6 +13,8 @@ mod ci_results;
 mod commands;
 #[path = "cli/guide.rs"]
 mod guide;
+#[path = "cli/language_version.rs"]
+mod language_version;
 #[path = "cli/layout.rs"]
 mod layout;
 #[path = "cli/out.rs"]

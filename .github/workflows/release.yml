@@ -1,0 +1,70 @@
+# Publishes a trew release when a v<version> tag is pushed: one Linux
+# x86_64 binary, which the reusable workflow compliance.yml downloads, and
+# its SHA-256. Only CI needs trew as a binary now, so there is no other
+# target and no Homebrew formula. rust-standards.toml records the lane in
+# its `lanes` decision (BASE-25).
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+# The job grants only the permissions it needs.
+permissions: {}
+
+# A second push of the same tag waits for the first run rather than racing
+# it to create the release.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  # Any compiler or Clippy warning fails the build (BASE-1).
+  CARGO_BUILD_WARNINGS: deny
+  CARGO_TERM_COLOR: always
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write # gh release create publishes the release and its files.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install
+      - uses: taiki-e/install-action@cfdb7ed4ccc7c7dce37759eae89dc5674b469b39 # v2.90.3
+        with:
+          tool: cargo-deny@0.20.2,cargo-auditable@0.7.8
+          fallback: none
+      # A known advisory blocks every release (BASE-29).
+      - name: advisories
+        run: cargo deny --locked check advisories
+      # The binary records the dependency versions it contains (BASE-30).
+      - name: build
+        run: cargo auditable build --locked --release -p trew-cli
+      # A tag that names another version than the binary's would publish a
+      # release whose name says something false.
+      - name: version
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="$(target/release/trew --version | awk '{print $2}')"
+          if [ "v$version" != "$TAG" ]; then
+            echo "the tag $TAG does not name the binary's version $version" >&2
+            exit 1
+          fi
+      - name: package
+        run: |
+          cp target/release/trew trew-x86_64-unknown-linux-gnu
+          sha256sum trew-x86_64-unknown-linux-gnu > trew-x86_64-unknown-linux-gnu.sha256
+      - name: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release create "$TAG" --verify-tag --title "$TAG" \
+            --notes "The changes are under $TAG in CHANGELOG.md." \
+            trew-x86_64-unknown-linux-gnu trew-x86_64-unknown-linux-gnu.sha256

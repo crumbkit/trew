@@ -2,7 +2,7 @@
 # what the layout means.
 schema = "trew/standards/v1"
 repository = "crumbkit/trew"
-set = "crumbkit/rust-standards"
+set = "crumbkit/standards"
 
 # max_words is 1200, so `trew validate` warns about a doc past 960 words,
 # and tests/cli/layout.rs in crates/trew-cli fails on that warning. The next
