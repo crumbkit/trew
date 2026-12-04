@@ -57,10 +57,18 @@ in the compliance page's config.
 
 A shared standard, such as the Rust standards, gives each repository an
 adoption map: a file that says which of the standard's rules apply and
-which files meet each one. `[[adopt]]` names that file. trew reads its
-`schema` to choose the reader, and each `[[binding]]` in it becomes one
-rule, such as `rust-standards/BASE-50`. A map with no bindings adds no
-rules, but trew still checks that it parses.
+which files meet each one. `[[adopt]]` names that file. The smallest map
+that validates is one line:
+
+```toml
+schema = "rust-standards/adoption/v1"
+```
+
+trew reads `schema` to choose the reader, and each `[[binding]]` in the
+map becomes one rule, such as `rust-standards/BASE-50`. The standard's
+[adoption.md](https://github.com/crumbkit/rust-standards/blob/main/adoption.md)
+says how to write bindings. A team that adopts no standard drops
+`[[adopt]]`.
 
 ## 3. Write a rule and its check
 
@@ -107,6 +115,8 @@ A script checks the rules and prints a `trew/results/v1` document, which
 `schemas/trew-results-v1.schema.json` describes. Each entry gives a rule's
 full name and its `result`: `pass`, `fail` with an optional `output`, or
 `not_run` with a `code` and a `message` when the check could not run.
+The `code` is a failure code of three segments, such as
+`team::scans::timeout`; trew refuses any other.
 
 [examples/results.sh](../examples/results.sh) checks the two scripted
 rules above with `grep` and a file test:
@@ -129,7 +139,8 @@ The example prints only fixed strings. A script that copies a tool's
 output into `output` must escape it as JSON, so write the document with
 `jq` or the language the team already uses. A rule the results file names
 must be declared in standards.toml, or come from a `[[group]]`; anything
-else is refused. One rule appears once across all the results files.
+else is refused. A result for a `[[group]]` rule must carry `text`. One
+rule appears once across all the results files.
 
 ## 7. Turn the results into the report
 
@@ -141,7 +152,7 @@ trew report --results results.json --out compliance.json
 The first prints one row per rule, failing rows first. The second also
 writes the report the compliance page reads. A `pass` is current on the
 page, a `fail` is failing, a `not_run` is not readable, and a rule with no
-result takes its newest review.
+result takes its newest review. A rule with neither shows as stale.
 
 `trew report` refuses a results file over 16 MiB and warns past 8 MiB. The
 next step at that warning is one results file per group, each passed with

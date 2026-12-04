@@ -22,4 +22,6 @@
 - docs/guide.md walks a team through writing standards.toml and a script
   that writes results, with `examples/results.sh` as that script.
 - trew declares its own standards.toml, whose `[layout]` keeps plans in
-  docs/plans/ and ADRs in docs/adr/, as docs/layout.md describes.
+  docs/plans/ and ADRs in docs/adr/, as docs/layout.md describes. Its
+  first three ADRs record where plans live, how ADRs are kept, and the
+  docs size limit.

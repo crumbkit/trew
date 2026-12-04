@@ -22,17 +22,45 @@ fn root_text(relative: &str) -> String {
     std::fs::read_to_string(root_file(relative)).unwrap()
 }
 
-/// Returns the first fenced block of `language` in docs/guide.md.
-fn guide_block(language: &str) -> String {
+/// Returns each fenced block of `language` in docs/guide.md, in order.
+fn guide_blocks(language: &str) -> Vec<String> {
     let guide = root_text("docs/guide.md");
     let fence = format!("```{language}\n");
-    let start = guide
-        .find(&fence)
-        .unwrap_or_else(|| panic!("docs/guide.md has no {fence:?} block"))
-        + fence.len();
-    let end = start + guide[start..].find("```").unwrap();
-    guide[start..end].to_owned()
+    let mut blocks = Vec::new();
+    let mut rest = guide.as_str();
+    while let Some(found) = rest.find(&fence) {
+        let start = found + fence.len();
+        let end = start + rest[start..].find("```").unwrap();
+        blocks.push(rest[start..end].to_owned());
+        rest = &rest[end + 3..];
+    }
+    blocks
 }
+
+/// Returns the first fenced block of `language` in docs/guide.md that
+/// starts with `first_line`.
+fn guide_block(language: &str, first_line: &str) -> String {
+    guide_blocks(language)
+        .into_iter()
+        .find(|block| block.starts_with(first_line))
+        .unwrap_or_else(|| {
+            panic!("docs/guide.md has no {language} block that starts with {first_line:?}")
+        })
+}
+
+/// The guide's standards.toml example.
+fn guide_standards() -> String {
+    guide_block("toml", "schema = \"trew/standards/v1\"")
+}
+
+/// The smallest adoption map, as the guide shows it.
+fn guide_adoption_map() -> String {
+    guide_block("toml", "schema = \"rust-standards/adoption/v1\"")
+}
+
+/// The `[[adopt]]` table of the guide's example, which a team that adopts
+/// no standard drops.
+const GUIDE_ADOPT: &str = "[[adopt]]\nfile = \"rust-standards.toml\"\n\n";
 
 /// Runs examples/results.sh with `sh` in `dir` and returns what it printed.
 fn run_script(dir: &Path) -> Value {
@@ -59,15 +87,20 @@ fn schema_problems(document: &Value) -> Vec<String> {
         .collect()
 }
 
-/// A repository with the guide's two scripted rules, and `files` besides.
+/// A repository that holds the guide's standards.toml example, its layout
+/// folders and the adoption map the guide shows, and `files` besides.
 fn scripted(files: &[(&str, &str)]) -> tempfile::TempDir {
-    let mut all = vec![("standards.toml", GUIDE_RULES)];
+    let standards = guide_standards();
+    let map = guide_adoption_map();
+    let mut all = vec![
+        ("standards.toml", standards.as_str()),
+        ("rust-standards.toml", map.as_str()),
+        ("docs/plans/README.md", "plans\n"),
+        ("docs/adr/README.md", "decisions\n"),
+    ];
     all.extend_from_slice(files);
     repository(&all)
 }
-
-/// The rules examples/results.sh checks, as the guide declares them.
-const GUIDE_RULES: &str = "schema = \"trew/standards/v1\"\nrepository = \"acme/widgets\"\nset = \"acme/standards\"\n\n[[rule]]\nid = \"readme\"\ntext = \"The README says how to run the tests.\"\ncheck = \"examples/results.sh\"\n\n[[rule]]\nid = \"licence\"\ntext = \"The repository has a licence.\"\ncheck = \"examples/results.sh\"\n";
 
 /// Returns the state of `rule` in the rows `trew report --json` printed.
 fn state_of(rows: &Value, rule: &str) -> String {
@@ -130,14 +163,14 @@ fn without_a_licence_the_script_reports_the_licence_rule_as_failing() {
     assert_eq!(state_of(&rows, "local/readme"), "current");
 }
 
-/// The files the guide's standards.toml example names: its layout folders
-/// and the adopted file.
+/// A repository with the guide's standards.toml example, the adoption map
+/// the guide shows, and the layout folders when `with_folders` is true.
 fn guide_repository(with_folders: bool) -> tempfile::TempDir {
-    let standards = guide_block("toml");
-    let adopted = root_text("rust-standards.toml");
+    let standards = guide_standards();
+    let map = guide_adoption_map();
     let mut files = vec![
         ("standards.toml", standards.as_str()),
-        ("rust-standards.toml", adopted.as_str()),
+        ("rust-standards.toml", map.as_str()),
         ("README.md", "Run the tests with `cargo test`.\n"),
     ];
     if with_folders {
@@ -164,4 +197,52 @@ fn the_guides_example_without_its_layout_folders_is_refused() {
         stderr.contains("trew::standards::layout_missing"),
         "{stderr}"
     );
+}
+
+#[test]
+fn the_guides_example_without_its_adopt_table_validates_with_no_adoption_map() {
+    let example = guide_standards();
+    assert!(example.contains(GUIDE_ADOPT), "{example}");
+    let standards = example.replace(GUIDE_ADOPT, "");
+    let dir = repository(&[
+        ("standards.toml", standards.as_str()),
+        ("docs/plans/README.md", "plans\n"),
+        ("docs/adr/README.md", "decisions\n"),
+    ]);
+    let output = trew(dir.path(), &["validate"]);
+    assert_exit(&output, 0);
+}
+
+#[test]
+fn the_guides_example_without_the_adoption_map_is_refused() {
+    let standards = guide_standards();
+    let dir = repository(&[
+        ("standards.toml", standards.as_str()),
+        ("docs/plans/README.md", "plans\n"),
+        ("docs/adr/README.md", "decisions\n"),
+    ]);
+    let output = trew(dir.path(), &["validate"]);
+    assert_exit(&output, 1);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        stderr.contains("trew::standards::adopted_missing"),
+        "{stderr}"
+    );
+}
+
+#[test]
+fn without_a_readme_the_script_reports_the_readme_rule_as_failing() {
+    let dir = scripted(&[("LICENSE", "MIT\n")]);
+    let document = run_script(dir.path());
+    let problems = schema_problems(&document);
+    assert!(problems.is_empty(), "{problems:#?}");
+    std::fs::write(dir.path().join("results.json"), document.to_string()).unwrap();
+    let output = trew(
+        dir.path(),
+        &["report", "--results", "results.json", "--json"],
+    );
+    assert_exit(&output, 0);
+    let rows = json_of(&output);
+    assert_eq!(state_of(&rows, "local/readme"), "failing");
+    assert_eq!(state_of(&rows, "local/licence"), "current");
 }
