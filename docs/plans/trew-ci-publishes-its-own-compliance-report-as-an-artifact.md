@@ -51,7 +51,10 @@ about itself become visible on a page.
   step: run `gh workflow run ci.yml --ref main` in crumbkit/trew.
 - A lane added to ci.yml has no rule until someone adds one. Signal: the
   `lanes` decision lists a lane that `trew list` does not. Next step: add
-  the rule, the job to `needs` and the name to the script's list.
+  the rule, the job to `needs`, the name to the script's list, an env
+  line `NAME: ${{ needs.<lane>.result }}` and the argument
+  `"<lane>=$NAME"` to the results step, and the name to `LANES` in
+  crates/trew-cli/tests/cli/ci_results.rs.
 - A failed lane still uploads a report, which shows `failing`; a failed
   `trew validate` uploads nothing. Signal: the crumbkit/trew column reads
   `no_report` and names the newest run. Next step: fix standards.toml.
@@ -64,6 +67,11 @@ about itself become visible on a page.
 - A push to main cancels the previous push's run, which then uploads no
   report. Signal: until the newer run finishes, a fetch reads the column
   as `no_report`. Next step: none; the newer run's report replaces it.
+  A run cancelled with no newer run behind it, such as one a person
+  cancels by hand, leaves the column reading `no_report` until the next
+  push. Signal: the column reads `no_report` and names a cancelled newest
+  run while no newer run of ci.yml on main is in progress. Next step: run
+  `gh workflow run ci.yml --ref main` in crumbkit/trew.
 
 ## Out of scope
 
