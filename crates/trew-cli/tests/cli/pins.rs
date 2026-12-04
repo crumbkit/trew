@@ -250,6 +250,19 @@ fn a_map_with_no_index_warns_index_absent_and_reports_its_rules_under_their_stan
     assert_eq!(warning["code"], "trew::standards::index_absent");
     let message = warning["message"].as_str().unwrap();
     assert!(message.contains("write-index"), "{message}");
+    // The map's own commit may predate concern groups and pins, so the
+    // advice names a commit that has both and moves the map to it.
+    assert!(
+        message.contains(
+            "a commit of example-standards that has concern groups and profiles/pins.toml"
+        ),
+        "{message}"
+    );
+    assert!(message.contains("move the map's commit to it"), "{message}");
+    assert!(
+        !message.contains("at the commit the map names"),
+        "{message}"
+    );
     let rule = ex1(dir.path());
     assert_eq!(rule["result"], "no_run", "{rule:#}");
     assert_eq!(

@@ -308,6 +308,42 @@ fn a_standard_without_pins_gives_an_index_without_pins() {
     assert!(!index.contains("\n[[pin]]"), "{index}");
 }
 
+/// Runs write-index on the example standard with `pins` as its
+/// profiles/pins.toml.
+fn run_with_pins(pins: &str) -> Output {
+    let clones = Clones::new();
+    let folder = clones.dir.path().join("example-standards");
+    let example = clone_with(&folder, &[("profiles/pins.toml", pins)]);
+    clones.run(&[
+        &format!("standards={}", clones.standards),
+        &format!("example-standards={example}"),
+    ])
+}
+
+#[test]
+fn a_pins_file_in_a_form_the_script_does_not_copy_stops_with_2_and_its_plain_twin_is_copied() {
+    let pin =
+        "rule = \"EX-1\"\nfile = \"tool.toml\"\nkey = \"tool.channel\"\nrelease = \"x.y.z\"\n";
+    for refused in [
+        format!("[[ pin ]]\n{pin}"),
+        format!("  [[pin]]\n{pin}"),
+        "pin = [{ rule = \"EX-1\", file = \"tool.toml\", key = \"tool.channel\", release = \"x.y.z\" }]\n".to_owned(),
+        format!("[[pin]]\n{pin}\n[[ pin ]]\n{pin}"),
+        format!("[[pin]]\n{pin}\n[other]\n"),
+        "# No pin yet.\n".to_owned(),
+    ] {
+        let stderr = assert_refused(&run_with_pins(&refused));
+        assert!(stderr.contains("pins.toml"), "{refused}: {stderr}");
+    }
+    let twin = run_with_pins(&format!(
+        "# Pins.\n\n[[pin]]\n{pin}\n[[pin]]\n{}",
+        pin.replace("EX-1", "EX-2")
+    ));
+    assert_exit(&twin, 0);
+    let index = String::from_utf8(twin.stdout).unwrap();
+    assert_eq!(index.matches("\n[[pin]]\n").count(), 2, "{index}");
+}
+
 #[test]
 fn a_group_without_a_title_stops_with_2_and_prints_nothing() {
     let clones = Clones::new();

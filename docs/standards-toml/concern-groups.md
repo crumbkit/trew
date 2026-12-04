@@ -79,6 +79,6 @@ its note.
 
 | Code | When | Next step |
 | --- | --- | --- |
-| `trew::standards::index_absent` | An `[[adopt]]` entry names no `index`. Its rules are reported under their standard only, with no concern group and no pin. | Write the index with `scripts/write-index` at the commit the map names, commit it and name it in `index`. |
+| `trew::standards::index_absent` | An `[[adopt]]` entry names no `index`. Its rules are reported under their standard only, with no concern group and no pin. | Write the index with `scripts/write-index` at a commit of the standard that has concern groups and `profiles/pins.toml`, such as its newest, because the commit the map names may predate both. Move the map's commit to that commit, commit the index and name it in `index`. |
 | `trew::standards::not_indexed` | An adoption map binds a rule that its index lacks, because the rule is newer than the commit the index names. The warning names the index and its commit. | Run `scripts/write-index` at a newer commit. |
 | `trew::standards::group_title` | Two indexes, or an index and a `[[group]]`, give one concern group different titles. The first index in `[[adopt]]` order wins. | Write the indexes from one crumbkit/standards commit, or remove the `[[group]]`'s `title`. |

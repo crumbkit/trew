@@ -22,13 +22,15 @@
 #   - the title of each of those groups, from crumbkit/standards'
 #     groups.toml at the same commit, under [groups];
 #   - each [[pin]] of the standard's profiles/pins.toml, copied as it is,
-#     when the standard has one;
+#     when the standard has one; a pins.toml in another form, such as
+#     `[[ pin ]]` or `pin = [...]`, is refused;
 #   - both commits.
 #
 # trew reads the pins and judges them; this script does not check them.
 # It stops with 2 and prints nothing on standard output when an argument
 # is missing, repeated or unknown, a clone fails, a commit or any object
-# of its tree cannot be read, rule-groups fails, or a group has no title.
+# of its tree cannot be read, rule-groups fails, a group has no title,
+# or pins.toml is in a form it does not copy.
 set -eu
 
 refuse() {
@@ -154,8 +156,22 @@ done <"$work/named"
   echo "[rules]"
   awk '{ printf "\"%s\" = \"%s\"\n", $1, $2 }' "$work/groups"
 } >>"$work/index.toml"
-if [ -f "$work/$standard/profiles/pins.toml" ]; then
+# The script copies pins.toml from its first [[pin]] line and does not
+# parse it. So that no pin is dropped unseen, it refuses a pins.toml with
+# no [[pin]] line, with anything but blank and comment lines before the
+# first, or with a line that starts a table or array of tables in any
+# other way, such as `[[ pin ]]`. trew parses and checks the pins it
+# copies when it reads the index.
+pins=$work/$standard/profiles/pins.toml
+if [ -f "$pins" ]; then
+  awk '
+    /^\[\[pin\]\]$/ { found = 1; next }
+    /^[ \t]*\[/ { exit 1 }
+    !found && !/^[ \t]*(#.*)?$/ { exit 1 }
+    END { if (!found) exit 1 }
+  ' "$pins" ||
+    refuse "profiles/pins.toml of $standard at $commit is not a list of [[pin]] tables, each header alone on its line, with only comments before the first"
   echo >>"$work/index.toml"
-  awk 'found || /^\[\[pin\]\]/ { found = 1; print }' "$work/$standard/profiles/pins.toml" >>"$work/index.toml"
+  awk 'found || /^\[\[pin\]\]$/ { found = 1; print }' "$pins" >>"$work/index.toml"
 fi
 cat "$work/index.toml"

@@ -47,8 +47,9 @@ Whitespace is space, tab, vertical tab and form feed.
   whitespace a release follows; anything may come after it. With `line`
   only the first line counts; without it, the first line that starts
   with the prefix.
-- A missing file, one that is not a regular file, and one that cannot be
-  read as UTF-8 fail the pin.
+- A missing file, one that is not a regular file, a link that resolves
+  outside the repository, and a file that cannot be read as UTF-8 fail
+  the pin.
 
 trew checks only that a pin names an exact release. Whether it is the
 newest release is checked outside trew.

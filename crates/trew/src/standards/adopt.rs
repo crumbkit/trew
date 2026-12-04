@@ -74,7 +74,7 @@ pub(super) fn read_all(root: &Path, file: &File, text: &str) -> Result<Adopted, 
                 "index_absent",
                 line,
                 format!(
-                    "the adopted file {} names no `index`, so the report shows its rules only under {standard}, with no concern group and no version pin; write the index of {standard} with crumbkit/trew's scripts/write-index at the commit the map names, commit it and name it in `index`",
+                    "the adopted file {} names no `index`, so the report shows its rules only under {standard}, with no concern group and no version pin; write the index with crumbkit/trew's scripts/write-index at a commit of {standard} that has concern groups and profiles/pins.toml, such as its newest, because the commit the map names may predate both; move the map's commit to it, commit the index and name it in `index`",
                     path.display()
                 ),
             )),

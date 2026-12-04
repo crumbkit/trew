@@ -33,6 +33,15 @@
   the script and fail now; a `channel` in an inline table, a dotted key,
   an escaped string and a triple-quoted string failed the script and pass
   now.
+- Every pin reads its whole file as UTF-8. v0.1.0's script read only the
+  first line of each file it checked by line, so a file with bytes that are
+  not UTF-8 after that line passed the script and fails now.
+- The rule `language-version/go-version` is no longer judged anywhere,
+  because no index declares a pin for it. A repository that passed it to
+  the v0.1.0 workflow loses that row when it moves to v0.2.0.
+- `scripts/write-index` refuses a standard's `profiles/pins.toml` that is
+  not a list of `[[pin]]` tables, each header alone on its line, so that
+  it never writes an index that silently lacks a pin.
 - A map with no `index` is read under its standard only, with no concern
   group and no pin, and warns `trew::standards::index_absent`. Two
   indexes that title one concern group differently warn
