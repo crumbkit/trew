@@ -32,7 +32,7 @@ Run every rule's checks and print one row per rule, failing rows first
 
 ### Arguments
 
-- `--out <FILE>`: Also write the report to this file, replacing it only once the run is done
+- `--out <FILE>`: Also write the report to this file, replacing it only once the run is done. With --rule, the report holds only that rule
 - `--format <NAME>`: The writer of the report that --out writes. Default: `rules/report/v3`.
 - `--rule <NAME>`: Run only this rule, such as local/readme
 

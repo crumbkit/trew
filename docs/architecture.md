@@ -51,13 +51,17 @@ minor release.
 
 - **Declarations.** `standards/file.rs` parses standards.toml with serde,
   refusing unknown keys, and keeps each value's position so a refusal
-  names its line. `standards/entries.rs` turns the parsed entries into
+  names its line. `standards/adopt.rs` reads only an adopted file whose
+  path, with links resolved, stays under the repository's root.
+  `standards/entries.rs` turns the parsed entries into
   `Rule`s and checks each check's parameters with its `CheckKind`.
 - **Processes.** `process.rs` is the one module that starts a process. It
   runs a check or an import with `sh -c` and reads the commit with git,
   both through crumbkit-process: each child runs in its own process group
   with a deadline and a 1 MiB limit on each stream, and a timeout stops the
-  whole group with SIGTERM, then SIGKILL two seconds later. Its doc
+  whole group with SIGTERM, then SIGKILL two seconds later. `cli::run`
+  installs crumbkit-process's signal forwarder, so a SIGINT, SIGTERM or
+  SIGHUP to trew stops the running group before trew ends. Its doc
   comments state, for each operation, the program, the arguments, the
   environment, the streams and the deadline, and who ends the child.
 - **Files.** `files.rs` is the one module that reads or writes a file.

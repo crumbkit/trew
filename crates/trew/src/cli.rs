@@ -77,7 +77,7 @@ enum Resource {
 #[derive(Debug, Args)]
 struct CheckArgs {
     /// Also write the report to this file, replacing it only once the run
-    /// is done.
+    /// is done. With --rule, the report holds only that rule.
     #[arg(long, value_name = "FILE")]
     out: Option<PathBuf>,
 

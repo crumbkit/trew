@@ -40,14 +40,17 @@ never reviewed rules warn but do not change the exit code.
 
 | Key | Holds |
 | --- | --- |
-| `file` | The adopted file, from the repository's root. |
+| `file` | The adopted file, from the repository's root. An absolute path, a `..` component, or a link that resolves outside the root is refused with `trew::standards::adopted_outside`, because the file names commands that trew runs. |
 
 trew picks the reader by the file's `schema`. It reads
 `rust-standards/adoption/v1` and `typescript-standards/adoption/v1`. Each
 `[[binding]]` becomes one rule, `rust-standards/<rule>` or
 `typescript-standards/<rule>`, whose text is the binding's `note`, or
 the files in `owners` when it has none. Each `checks` entry that starts
-with `$ ` is a shell command. The other entries are prose, which together
+with `$ ` is a shell command, which runs as a `[[rule]]` command does,
+from the repository's root and not from the adopted file's directory; a map
+at `ui/typescript-standards.toml` writes `$ cd ui && pnpm lint`. The other
+entries are prose, which together
 form one review check of the rule, as does a binding with no checks. A rule's
 result is the worst of its checks. A profile rule with no binding is not
 reported.
@@ -65,7 +68,7 @@ reported.
 
 | Key | Holds |
 | --- | --- |
-| `name` | The import's name, which is also its group, such as `scan`. |
+| `name` | The import's name, which is also its group, such as `scan`. It cannot be `local`, which the repository's own rules use, or `groups`, because the report names each group `/rules/groups/<name>`. |
 | `kind` | The rule source, `"command"` unless set. |
 | `command` | A shell command that prints a `trew/results/v1` document. |
 | `timeout_s` | The seconds it may run, 600 unless set. |

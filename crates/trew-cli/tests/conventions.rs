@@ -17,7 +17,7 @@ use trew::cli::{Cli, TOOL};
 const ALLOW: &[Allow] = &[Allow::new(
     Rule::SharedExit,
     "",
-    "exit 1 means a rule failed, so a standards.toml that cannot be read needs its own code, and 2 is the code that compliance tools give a run whose inputs are wrong",
+    "exit 1 means a rule failed, so a standards.toml that cannot be read needs its own code; the approved plan chose 2 for it, and a refused command line also exits 2, told apart by its code, trew::cli::usage",
 )];
 
 /// trew's built binary and the directory of its golden files.

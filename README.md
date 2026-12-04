@@ -75,6 +75,16 @@ and the branch it fetches the report from. The report's `repository` and
 `set` must equal the repository's name and the `imposed.from` of that
 config.
 
+trew runs every command that standards.toml and its adopted files name,
+with trew's whole environment, CI secrets included. Run it only where you
+would run the repository's own build: never in a `pull_request_target`
+workflow, or anywhere else that checks out a contributor's branch with the
+base repository's secrets.
+
+`--rule` with `--out` writes a report that holds only that rule, so
+compliance-site would show every other rule as absent. Upload only a report
+of a full run.
+
 ## Your own binary
 
 The `trew` library holds four extension points: `Format` reads another
