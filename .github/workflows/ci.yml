@@ -76,7 +76,8 @@ jobs:
             cargo nextest run --locked -p trew-cli --test compliance_site --ignore-default-filter
 
   # Other tools build on the library, so each pull request compares its
-  # public API with main's. It runs once main has the library.
+  # public API with the newest published release, the newest `v*` tag. Until
+  # trew has a release, the API may change freely and the job checks nothing.
   semver:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
@@ -90,13 +91,14 @@ jobs:
           fetch-depth: 0
       - name: baseline
         id: baseline
-        env:
-          BASE: ${{ github.event.pull_request.base.sha }}
         run: |
-          if git cat-file -e "${BASE}:crates/trew/Cargo.toml" 2>/dev/null; then
+          tag="$(git tag --list 'v*' --sort=-v:refname | head -n 1)"
+          if [ -n "$tag" ]; then
+            echo "comparing with the release $tag"
             echo "present=true" >> "$GITHUB_OUTPUT"
+            echo "tag=$tag" >> "$GITHUB_OUTPUT"
           else
-            echo "main has no library yet, so there is no API to compare with"
+            echo "trew has no published release yet, so there is no API to compare with"
             echo "present=false" >> "$GITHUB_OUTPUT"
           fi
       - if: steps.baseline.outputs.present == 'true'
@@ -109,7 +111,7 @@ jobs:
       - name: semver
         if: steps.baseline.outputs.present == 'true'
         env:
-          BASE: ${{ github.event.pull_request.base.sha }}
+          BASE: ${{ steps.baseline.outputs.tag }}
         run: cargo semver-checks --package trew --baseline-rev "$BASE"
 
   advisories:

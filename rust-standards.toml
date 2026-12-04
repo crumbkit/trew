@@ -24,7 +24,7 @@ id = "lanes"
 requirement = """
 - Lane: `lane` in .github/workflows/ci.yml, the shared lane at the commit this map names, with `library: true`, on each pull request and each push to main. Its budget is fifteen minutes, the job's timeout.
 - Lane: `contract` in .github/workflows/ci.yml, on each pull request and each push to main. It installs compliance-site at a pinned commit and runs tests/compliance_site.rs, which builds a compliance page from trew's report. Its budget is twenty minutes, most of it the install.
-- Lane: `semver` in .github/workflows/ci.yml, on each pull request once main has the library (LIB-7). It runs cargo-semver-checks against the pull request's base. Its budget is fifteen minutes.
+- Lane: `semver` in .github/workflows/ci.yml, on each pull request once trew has a published release (LIB-7). It runs cargo-semver-checks against the newest `v*` release tag. Its budget is fifteen minutes.
 - Lane: `advisories` in .github/workflows/ci.yml, on each push to main, daily at 06:43 UTC and on demand (BASE-29). It does not run on pull requests, and nothing waits for it.
 - Branch protection requires no check yet. The owner sets the required checks to `lane / lane`, `contract` and `semver` once the first pull request has run them.
 """
