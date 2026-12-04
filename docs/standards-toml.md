@@ -44,38 +44,32 @@ run.
 | Key | Holds |
 | --- | --- |
 | `file` | The adopted file, from the repository's root. An absolute path, a `..` component, or a link that resolves outside the root is refused with `trew::standards::adopted_outside`; a missing file with `trew::standards::adopted_missing`. |
-| `index` | The index of a standard trew does not ship, from the repository's root, resolved like `file`. A missing index is refused with `trew::standards::index_missing`. |
+| `index` | The index of the file's standard, from the repository's root, resolved like `file`. A missing index is refused with `trew::standards::index_missing`. Without it, trew warns with `trew::standards::index_absent` and reports the map's rules under their standard only. |
 
-trew picks the reader by the file's `schema`, `<standard>/adoption/v1`.
-It ships the indexes of rust-standards, typescript-standards and
-swift-standards, whose maps take no `index`. Any other standard is read
-from the index the repository commits, in the format
-[standards-toml/concern-groups.md](standards-toml/concern-groups.md)
-describes. Each `[[binding]]` becomes one rule, such as
-`rust-standards/<rule>`, whose text is the binding's `note`, or the files
+The file's `schema` is `<standard>/adoption/v1`, and trew names no
+standard of its own. Each `[[binding]]` becomes one rule, such as
+`acme-standards/<rule>`, whose text is the binding's `note`, or the files
 in `owners` when it has none, and whose check is its `checks`, joined.
 Each adopted rule also joins the concern group its standard's index
-names.
+names, and takes the index's version pins for it.
+[standards-toml/concern-groups.md](standards-toml/concern-groups.md)
+describes the index, and [standards-toml/pins.md](standards-toml/pins.md)
+the pins.
 
 | Code | When |
 | --- | --- |
-| `trew::standards::unknown_format` | The standard is neither built in nor given an `index`. |
-| `trew::standards::index_built_in` | A built-in standard's map names an `index`, or an index's `standard` is built in. |
+| `trew::standards::unknown_format` | The file's `schema` is not `<standard>/adoption/v1`. |
 | `trew::standards::index_missing` | The index does not exist. |
 | `trew::standards::unreadable` | The index cannot be read. |
-| `trew::standards::index_invalid` | The index is not TOML, has an unknown or missing key, a bad commit or an id that is not a word. |
+| `trew::standards::index_invalid` | The index is not TOML, is a v1 index, has an unknown or missing key, a bad commit, an id that is not a word, a group with no title, or a malformed pin. |
 | `trew::standards::index_mismatch` | The index's `standard` differs from the map's, or two maps of one standard name different indexes. |
-| `trew::standards::adopted_invalid` | The map breaks its schema, or its standard is named `local`, `groups` or a shared concern group's id. |
-
-trew trusts a committed index: it never checks `commit`, so an edited
-index can put a rule the standard lacks into a concern group. CI can run
-`scripts/write-index` at the named commits and compare.
+| `trew::standards::adopted_invalid` | The map breaks its schema, or its standard is named `local`, `groups` or a concern group an index names. |
 
 ## `[[review]]`: a review of a declared rule
 
 | Key | Holds |
 | --- | --- |
-| `rule` | A declared rule's full name, such as `rust-standards/BASE-50` or `local/threat-model`. Any other name is refused with `trew::standards::unknown_rule`. |
+| `rule` | A declared rule's full name, such as `acme-standards/BASE-50` or `local/threat-model`. Any other name is refused with `trew::standards::unknown_rule`. |
 | `by` | Who reviewed it. |
 | `on` | The day of the review. |
 | `max_age_days` | The days it stays in date, from 1 to 3650, which replaces the rule's own while this is its newest review. |
@@ -89,12 +83,13 @@ so a review dated today east of UTC can be a day after the day of the
 report. A review dated after the day of the report counts as the date
 says, and its row warns that the date is in the future.
 
-## `[[group]]`: rules a results file supplies
+## `[[group]]`: rules a results file supplies or a pin judges
 
 | Key | Holds |
 | --- | --- |
 | `name` | The group's name, which its rules' names start with, such as `scan` for `scan/secrets`. It cannot be `local`, `groups` or the group of an adopted file. |
-| `title` | The group's title on the compliance page, its name unless set. A group named with a shared concern group's id, such as `language-version`, takes that group's title, and `trew validate` warns with `trew::standards::group_title` when `title` differs. |
+| `title` | The group's title on the compliance page, its name unless set. A group named with a concern group an adopted index titles, such as `language-version`, takes the index's title, and `trew validate` warns with `trew::standards::group_title` when `title` differs. |
+| `[[group.pin]]` | A version pin of a rule of the group, such as `rule = "rust-version"`, which `trew report` judges, in the format [pins.md](standards-toml/pins.md) gives. A malformed pin, or two pins of one rule and file, is refused with `trew::standards::invalid`. |
 
 ## Results files and the report
 

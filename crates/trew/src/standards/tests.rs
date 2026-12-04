@@ -114,29 +114,29 @@ fn a_duplicate_id_is_refused_at_its_line_and_its_twin_with_two_ids_is_read() {
 
 #[test]
 fn a_missing_adopted_file_is_refused_at_its_line_and_its_twin_that_exists_is_read() {
-    let body = "[[adopt]]\nfile = \"rust-standards.toml\"\n";
+    let body = "[[adopt]]\nfile = \"example-standards.toml\"\n";
     assert_eq!(
         refusal(body),
         ("trew::standards::adopted_missing".to_owned(), Some(4))
     );
-    let map = "schema = \"rust-standards/adoption/v1\"\n[[binding]]\nrule = \"BASE-3\"\nchecks = [\"$ true\"]\n";
+    let map = "schema = \"example-standards/adoption/v1\"\n[[binding]]\nrule = \"BASE-3\"\nchecks = [\"$ true\"]\n";
     let declarations = read_files(&[
         ("standards.toml", &format!("{HEAD}{body}")),
-        ("rust-standards.toml", map),
+        ("example-standards.toml", map),
     ])
     .unwrap();
     let names: Vec<String> = declarations.rules.iter().map(Rule::name).collect();
-    assert_eq!(names, ["rust-standards/BASE-3"]);
+    assert_eq!(names, ["example-standards/BASE-3"]);
 }
 
 #[test]
-fn an_adopted_file_whose_schema_no_format_reads_is_refused() {
+fn an_adopted_file_whose_schema_is_not_a_version_1_adoption_map_is_refused() {
     let error = read_files(&[
         (
             "standards.toml",
-            &format!("{HEAD}[[adopt]]\nfile = \"go.toml\"\n"),
+            &format!("{HEAD}[[adopt]]\nfile = \"other.toml\"\n"),
         ),
-        ("go.toml", "schema = \"go-standards/adoption/v1\"\n"),
+        ("other.toml", "schema = \"other-standards/adoption/v2\"\n"),
     ])
     .unwrap_err();
     assert_eq!(error.code.as_str(), "trew::standards::unknown_format");
@@ -166,8 +166,8 @@ fn a_repository_name_that_the_page_cannot_read_is_refused() {
 
 #[test]
 fn a_review_entry_gives_an_adopted_rule_its_newest_review_and_maximum_age() {
-    let body = "[[adopt]]\nfile = \"r.toml\"\n[[review]]\nrule = \"rust-standards/BASE-50\"\nby = \"a\"\non = 2026-01-01\n[[review]]\nrule = \"rust-standards/BASE-50\"\nby = \"b\"\non = 2026-11-20\nmax_age_days = 30\n";
-    let map = "schema = \"rust-standards/adoption/v1\"\n[[binding]]\nrule = \"BASE-50\"\nchecks = [\"review\"]\n";
+    let body = "[[adopt]]\nfile = \"r.toml\"\n[[review]]\nrule = \"example-standards/BASE-50\"\nby = \"a\"\non = 2026-01-01\n[[review]]\nrule = \"example-standards/BASE-50\"\nby = \"b\"\non = 2026-11-20\nmax_age_days = 30\n";
+    let map = "schema = \"example-standards/adoption/v1\"\n[[binding]]\nrule = \"BASE-50\"\nchecks = [\"review\"]\n";
     let declarations = read_files(&[
         ("standards.toml", &format!("{HEAD}{body}")),
         ("r.toml", map),
@@ -222,10 +222,11 @@ fn a_group_is_read_between_the_adopted_and_concern_groups_and_local_with_its_tit
         (
             "standards.toml",
             &format!(
-                "{HEAD}[[adopt]]\nfile = \"r.toml\"\n[[group]]\nname = \"scan\"\ntitle = \"Secret scan\"\n[[group]]\nname = \"audit\"\n"
+                "{HEAD}[[adopt]]\nfile = \"r.toml\"\nindex = \"r-index.toml\"\n[[group]]\nname = \"scan\"\ntitle = \"Secret scan\"\n[[group]]\nname = \"audit\"\n"
             ),
         ),
         ("r.toml", MAP),
+        ("r-index.toml", INDEX),
     ])
     .unwrap();
     let groups: Vec<(&str, &str, bool)> = declarations
@@ -236,7 +237,7 @@ fn a_group_is_read_between_the_adopted_and_concern_groups_and_local_with_its_tit
     assert_eq!(
         groups,
         [
-            ("rust-standards", "rust-standards", false),
+            ("example-standards", "example-standards", false),
             ("security", "Secrets and safety", false),
             ("scan", "Secret scan", true),
             ("audit", "audit", true),
@@ -272,7 +273,9 @@ fn a_group_named_as_an_adopted_standard_is_refused_as_a_duplicate() {
     let error = read_files(&[
         (
             "standards.toml",
-            &format!("{HEAD}[[adopt]]\nfile = \"r.toml\"\n[[group]]\nname = \"rust-standards\"\n"),
+            &format!(
+                "{HEAD}[[adopt]]\nfile = \"r.toml\"\n[[group]]\nname = \"example-standards\"\n"
+            ),
         ),
         ("r.toml", MAP),
     ])
@@ -391,13 +394,13 @@ fn the_display_names_the_file_and_line() {
     assert_eq!(error.file, Path::new("standards.toml"));
 }
 
-/// A rust-standards map with one binding whose check is a command.
-const MAP: &str = "schema = \"rust-standards/adoption/v1\"\n[[binding]]\nrule = \"BASE-3\"\nchecks = [\"$ true\"]\n";
+/// A example-standards map with one binding whose check is a command.
+const MAP: &str = "schema = \"example-standards/adoption/v1\"\n[[binding]]\nrule = \"BASE-3\"\nchecks = [\"$ true\"]\n";
 
 #[test]
 fn an_adopted_file_with_an_absolute_path_is_refused_as_outside_and_its_relative_twin_is_read() {
     let outside = tempfile::tempdir().unwrap();
-    let map = outside.path().join("rust-standards.toml");
+    let map = outside.path().join("example-standards.toml");
     #[expect(
         clippy::disallowed_methods,
         reason = "the test writes its fixture files"
@@ -411,13 +414,13 @@ fn an_adopted_file_with_an_absolute_path_is_refused_as_outside_and_its_relative_
     let declarations = read_files(&[
         (
             "standards.toml",
-            &format!("{HEAD}[[adopt]]\nfile = \"standards/rust-standards.toml\"\n"),
+            &format!("{HEAD}[[adopt]]\nfile = \"standards/example-standards.toml\"\n"),
         ),
-        ("standards/rust-standards.toml", MAP),
+        ("standards/example-standards.toml", MAP),
     ])
     .unwrap();
     let names: Vec<String> = declarations.rules.iter().map(Rule::name).collect();
-    assert_eq!(names, ["rust-standards/BASE-3"]);
+    assert_eq!(names, ["example-standards/BASE-3"]);
 }
 
 #[test]
@@ -425,9 +428,9 @@ fn an_adopted_file_with_a_parent_component_is_refused_as_outside_even_when_it_co
     let error = read_files(&[
         (
             "standards.toml",
-            &format!("{HEAD}[[adopt]]\nfile = \"standards/../rust-standards.toml\"\n"),
+            &format!("{HEAD}[[adopt]]\nfile = \"standards/../example-standards.toml\"\n"),
         ),
-        ("rust-standards.toml", MAP),
+        ("example-standards.toml", MAP),
     ])
     .unwrap_err();
     assert_eq!(error.code.as_str(), "trew::standards::adopted_outside");
@@ -442,7 +445,7 @@ fn an_adopted_file_behind_a_link_that_leaves_the_root_is_refused_and_a_link_insi
         clippy::disallowed_methods,
         reason = "the test writes its fixture files"
     )]
-    std::fs::write(outside.path().join("rust-standards.toml"), MAP).unwrap();
+    std::fs::write(outside.path().join("example-standards.toml"), MAP).unwrap();
     let dir = tempfile::tempdir().unwrap();
     #[expect(
         clippy::disallowed_methods,
@@ -462,7 +465,7 @@ fn an_adopted_file_behind_a_link_that_leaves_the_root_is_refused_and_a_link_insi
         )
         .unwrap();
     };
-    write("shared/rust-standards.toml");
+    write("shared/example-standards.toml");
     let error = read(dir.path()).unwrap_err();
     assert_eq!(error.code.as_str(), "trew::standards::adopted_outside");
     write("linked.toml");
@@ -603,7 +606,7 @@ fn the_adopted_files_are_kept_in_adopt_order() {
     assert_eq!(standards.adopted, [Path::new("r.toml")]);
 }
 
-/// Returns a rust-standards adoption map that binds each of `rules`.
+/// Returns an adoption map that binds each of `rules`.
 fn map_binding(schema: &str, rules: &[&str]) -> String {
     let mut map = format!("schema = \"{schema}\"\n");
     for rule in rules {
@@ -612,18 +615,23 @@ fn map_binding(schema: &str, rules: &[&str]) -> String {
     map
 }
 
-/// Reads a standards.toml of `HEAD`, an `[[adopt]]` of `r.toml` and
-/// `body`, beside `r.toml` holding `map`.
+/// Reads a standards.toml of `HEAD`, an `[[adopt]]` of `r.toml` with the
+/// index [`INDEX`] and `body`, beside `r.toml` holding `map`.
 fn read_adopting(map: &str, body: &str) -> Standards {
     read_files(&[
         (
             "standards.toml",
-            &format!("{HEAD}[[adopt]]\nfile = \"r.toml\"\n{body}"),
+            &format!("{HEAD}[[adopt]]\nfile = \"r.toml\"\nindex = \"r-index.toml\"\n{body}"),
         ),
         ("r.toml", map),
+        ("r-index.toml", INDEX),
     ])
     .unwrap()
 }
+
+/// The index of example-standards: BASE-3 in `security`, BASE-58 and
+/// LIB-4 in `language-version`, and BASE-7 in `testing`.
+const INDEX: &str = "schema = \"trew/index/v2\"\nstandard = \"example-standards\"\nsource = \"acme/example-standards\"\ncommit = \"3ecc7f5764b4cb3b0be4a3327b21512e0a1c1361\"\ngroups_commit = \"6d822f58355cab131b73bda9e203ab07e2214675\"\n\n[groups]\n\"language-version\" = \"Language version\"\n\"security\" = \"Secrets and safety\"\n\"testing\" = \"Tests\"\n\n[rules]\n\"BASE-3\" = \"security\"\n\"BASE-7\" = \"testing\"\n\"BASE-58\" = \"language-version\"\n\"LIB-4\" = \"language-version\"\n";
 
 /// Returns each group's name and title.
 fn groups_of(standards: &Standards) -> Vec<(&str, &str)> {
@@ -636,7 +644,7 @@ fn groups_of(standards: &Standards) -> Vec<(&str, &str)> {
 
 #[test]
 fn a_bound_adopted_rule_carries_its_concern_group_and_its_twin_missing_from_the_index_warns() {
-    let map = map_binding("rust-standards/adoption/v1", &["BASE-58", "BASE-9999"]);
+    let map = map_binding("example-standards/adoption/v1", &["BASE-58", "BASE-9999"]);
     let standards = read_adopting(&map, "");
     let concerns: Vec<(String, Option<&str>)> = standards
         .rules
@@ -647,10 +655,10 @@ fn a_bound_adopted_rule_carries_its_concern_group_and_its_twin_missing_from_the_
         concerns,
         [
             (
-                "rust-standards/BASE-58".to_owned(),
+                "example-standards/BASE-58".to_owned(),
                 Some("language-version")
             ),
-            ("rust-standards/BASE-9999".to_owned(), None),
+            ("example-standards/BASE-9999".to_owned(), None),
         ]
     );
     let warnings: Vec<(&str, Option<usize>)> = standards
@@ -660,45 +668,48 @@ fn a_bound_adopted_rule_carries_its_concern_group_and_its_twin_missing_from_the_
         .collect();
     assert_eq!(warnings, [("trew::standards::not_indexed", Some(4))]);
     let message = &standards.warnings.first().unwrap().message;
-    assert!(message.contains("rust-standards/BASE-9999"), "{message}");
+    assert!(message.contains("example-standards/BASE-9999"), "{message}");
     assert!(
         message.contains("3ecc7f5764b4cb3b0be4a3327b21512e0a1c1361"),
         "{message}"
     );
-    let indexed = read_adopting(&map_binding("rust-standards/adoption/v1", &["BASE-58"]), "");
+    let indexed = read_adopting(
+        &map_binding("example-standards/adoption/v1", &["BASE-58"]),
+        "",
+    );
     assert_eq!(indexed.warnings, []);
 }
 
 #[test]
 fn a_concern_group_with_an_adopted_member_follows_the_standards_and_one_with_none_is_not_listed() {
     let standards = read_adopting(
-        &map_binding("rust-standards/adoption/v1", &["BASE-58", "LIB-4"]),
+        &map_binding("example-standards/adoption/v1", &["BASE-58", "LIB-4"]),
         "",
     );
     assert_eq!(
         groups_of(&standards),
         [
-            ("rust-standards", "rust-standards"),
+            ("example-standards", "example-standards"),
             ("language-version", "Language version"),
             ("local", "Local rules"),
         ]
     );
     let none = read_adopting(
-        &map_binding("rust-standards/adoption/v1", &["BASE-9999"]),
+        &map_binding("example-standards/adoption/v1", &["BASE-9999"]),
         "",
     );
     assert_eq!(
         groups_of(&none),
         [
-            ("rust-standards", "rust-standards"),
+            ("example-standards", "example-standards"),
             ("local", "Local rules")
         ]
     );
 }
 
 #[test]
-fn a_group_named_with_a_shared_id_is_that_concern_group_with_the_shared_title() {
-    let map = map_binding("rust-standards/adoption/v1", &["BASE-58"]);
+fn a_group_named_with_an_indexed_concern_group_is_that_group_with_the_index_title() {
+    let map = map_binding("example-standards/adoption/v1", &["BASE-58"]);
     for body in [
         "[[group]]\nname = \"language-version\"\n",
         "[[group]]\nname = \"language-version\"\ntitle = \"Language version\"\n",
@@ -707,7 +718,7 @@ fn a_group_named_with_a_shared_id_is_that_concern_group_with_the_shared_title() 
         assert_eq!(
             groups_of(&standards),
             [
-                ("rust-standards", "rust-standards"),
+                ("example-standards", "example-standards"),
                 ("language-version", "Language version"),
                 ("local", "Local rules"),
             ],
@@ -719,9 +730,9 @@ fn a_group_named_with_a_shared_id_is_that_concern_group_with_the_shared_title() 
 }
 
 #[test]
-fn a_shared_group_given_another_title_warns_and_keeps_the_shared_title_and_a_local_group_keeps_its_own()
+fn an_indexed_group_given_another_title_warns_and_keeps_the_index_title_and_a_local_group_keeps_its_own()
  {
-    let map = map_binding("rust-standards/adoption/v1", &[]);
+    let map = map_binding("example-standards/adoption/v1", &[]);
     let standards = read_adopting(
         &map,
         "[[group]]\nname = \"language-version\"\ntitle = \"Pinned versions\"\n",
@@ -735,7 +746,7 @@ fn a_shared_group_given_another_title_warns_and_keeps_the_shared_title_and_a_loc
         .iter()
         .map(|warning| (warning.code.as_str(), warning.line))
         .collect();
-    assert_eq!(warnings, [("trew::standards::group_title", Some(7))]);
+    assert_eq!(warnings, [("trew::standards::group_title", Some(8))]);
     let local = read_adopting(
         &map,
         "[[group]]\nname = \"scan\"\ntitle = \"Secret scan\"\n",
@@ -745,13 +756,82 @@ fn a_shared_group_given_another_title_warns_and_keeps_the_shared_title_and_a_loc
 }
 
 #[test]
-fn a_swift_standards_map_is_read_with_its_concern_groups() {
-    let standards = read_adopting(
-        &map_binding("swift-standards/adoption/v1", &["BASE-44"]),
+fn a_map_without_an_index_is_read_under_its_standard_only_and_warns_index_absent() {
+    let standards = read_files(&[
+        (
+            "standards.toml",
+            &format!("{HEAD}[[adopt]]\nfile = \"r.toml\"\n"),
+        ),
+        (
+            "r.toml",
+            &map_binding("example-standards/adoption/v1", &["BASE-58"]),
+        ),
+    ])
+    .unwrap();
+    let rule = standards.rule("example-standards/BASE-58").unwrap();
+    assert_eq!(rule.concern, None);
+    assert!(rule.pins.is_empty());
+    let warnings: Vec<(&str, Option<usize>)> = standards
+        .warnings
+        .iter()
+        .map(|warning| (warning.code.as_str(), warning.line))
+        .collect();
+    assert_eq!(warnings, [("trew::standards::index_absent", Some(4))]);
+    let indexed = read_adopting(
+        &map_binding("example-standards/adoption/v1", &["BASE-58"]),
         "",
     );
-    let rule = standards.rule("swift-standards/BASE-44").unwrap();
-    assert_eq!(rule.concern.as_deref(), Some("language-version"));
+    assert_eq!(
+        indexed
+            .rule("example-standards/BASE-58")
+            .unwrap()
+            .concern
+            .as_deref(),
+        Some("language-version")
+    );
+    assert_eq!(indexed.warnings, []);
+}
+
+#[test]
+fn a_standard_named_as_a_concern_group_of_an_index_is_refused_and_its_twin_is_read() {
+    let other = INDEX.replace("example-standards", "testing");
+    let refused = read_files(&[
+        (
+            "standards.toml",
+            &format!(
+                "{HEAD}[[adopt]]\nfile = \"r.toml\"\nindex = \"r-index.toml\"\n[[adopt]]\nfile = \"t.toml\"\nindex = \"t-index.toml\"\n"
+            ),
+        ),
+        ("r.toml", &map_binding("example-standards/adoption/v1", &["BASE-3"])),
+        ("r-index.toml", INDEX),
+        ("t.toml", &map_binding("testing/adoption/v1", &["BASE-3"])),
+        ("t-index.toml", &other),
+    ])
+    .unwrap_err();
+    assert_eq!(refused.code.as_str(), "trew::standards::adopted_invalid");
+    read_adopting(
+        &map_binding("example-standards/adoption/v1", &["BASE-3"]),
+        "",
+    );
+}
+
+#[test]
+fn a_group_pin_declares_a_rule_of_the_group_with_its_pins_and_a_malformed_pin_is_refused() {
+    let pin = "[[group.pin]]\nrule = \"tool-version\"\nfile = \"tool.toml\"\nkey = \"tool.channel\"\nrelease = \"x.y.z\"\n";
+    let standards = read_body(&format!("[[group]]\nname = \"versions\"\n{pin}")).unwrap();
+    let rule = standards.rule("versions/tool-version").unwrap();
+    assert_eq!(rule.pins.len(), 1);
+    assert_eq!(rule.text, "tool.toml's tool.channel is a release x.y.z.");
+    assert!(standards.group("versions").unwrap().supplied);
+    let malformed = pin.replace("x.y.z", "x");
+    assert_eq!(
+        refusal(&format!("[[group]]\nname = \"versions\"\n{malformed}")).0,
+        "trew::standards::invalid"
+    );
+    assert_eq!(
+        refusal(&format!("[[group]]\nname = \"versions\"\n{pin}{pin}")).0,
+        "trew::standards::invalid"
+    );
 }
 
 #[test]

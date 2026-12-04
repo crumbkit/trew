@@ -44,7 +44,7 @@ fn the_committed_results_schema_equals_the_generated_one() {
 
 #[test]
 fn the_committed_index_schema_equals_the_generated_one() {
-    assert_committed("trew-index-v1.schema.json", &trew::index_schema());
+    assert_committed("trew-index-v2.schema.json", &trew::index_schema());
 }
 
 #[test]

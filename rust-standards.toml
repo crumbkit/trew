@@ -1,10 +1,11 @@
 # trew's adoption map of the Rust standards (adoption.md of
 # https://github.com/crumbkit/rust-standards). The standards have no released
 # version yet, so the map names the draft and the commit it was reviewed
-# against, which is also the commit of the shared lane in ci.yml.
+# against, which is also the commit of the shared lane in ci.yml and of the
+# committed index, standards/rust-standards.toml.
 
 schema = "rust-standards/adoption/v1"
-standards = { version = "draft", commit = "375a165a6da33aef97c8ead85f52dfe2756947bf" }
+standards = { version = "draft", commit = "c48abc89c8d209c3ee70daebd296081bc5d24fe3" }
 
 # trew is a library, crates/trew, which reads standards.toml and results
 # files and writes the report, and the `trew` command, crates/trew-cli. It
@@ -25,7 +26,7 @@ profiles = ["base", "library", "cli", "child-process"]
 rule = "BASE-58"
 owners = ["rust-toolchain.toml"]
 checks = [
-  "scripts/language-version.sh, which the `compliance` job in .github/workflows/ci.yml runs from the checkout after each push to main and each run started by hand on main",
+  "the version pin of standards/rust-standards.toml, which the trew built in the `compliance` job of .github/workflows/ci.yml judges after each push to main and each run started by hand on main",
   "review of the `rustup toolchain install` steps in .github/workflows/ci.yml, .github/workflows/release.yml and .github/workflows/advisories.yml",
 ]
 note = "rust-toolchain.toml's `channel` names an exact Rust release, and every job in ci.yml, release.yml and advisories.yml that builds runs `rustup toolchain install`, which installs the release it names. Dependabot proposes each new release."
@@ -43,7 +44,7 @@ requirement = """
 - Lane: `contract` in .github/workflows/ci.yml, on each pull request and each push to main. It installs compliance-site at a pinned commit and runs tests/compliance_site.rs, which builds a compliance page from trew's report. Its budget is twenty minutes, most of it the install.
 - Lane: `semver` in .github/workflows/ci.yml, on each pull request once trew has a published release (LIB-7). It runs cargo-semver-checks against the newest `v<major>.<minor>.<patch>` release tag, never a prerelease. Its budget is fifteen minutes.
 - Lane: `advisories` in .github/workflows/advisories.yml, on each push to main, daily at 06:43 UTC and on demand (BASE-29). It does not run on pull requests, and nothing waits for it. It has a workflow of its own so that ci.yml has no scheduled run on main, which would upload no report (ADR 4).
-- Lane: `compliance` in .github/workflows/ci.yml, on each push to main and each run started by hand on main, after `lane` and `contract` whatever their results, unless a newer push cancelled the run. It writes trew's own report from their results with scripts/compliance-results.sh and from the BASE-58 result of scripts/language-version.sh, run from the checkout, and uploads it as the artifact `compliance`, which compliance-site reads. Nothing waits for it. Its budget is ten minutes.
+- Lane: `compliance` in .github/workflows/ci.yml, on each push to main and each run started by hand on main, after `lane` and `contract` whatever their results, unless a newer push cancelled the run. It writes trew's own report from their results with scripts/compliance-results.sh, with the trew built from the checkout, which judges BASE-58 from the pin in standards/rust-standards.toml, and uploads it as the artifact `compliance`, which compliance-site reads. Nothing waits for it. Its budget is ten minutes.
 - Lane: `release` in .github/workflows/release.yml, on each pushed `v*` tag. It checks advisories (BASE-29), builds the Linux x86_64 binary with `cargo auditable` (BASE-30), refuses a tag that differs from the binary's version, and publishes the binary and its SHA-256 as a GitHub release. Its budget is twenty minutes.
 - Branch protection requires no check yet. The owner sets the required checks to `lane / lane`, `contract` and `semver` once the first pull request has run them.
 """

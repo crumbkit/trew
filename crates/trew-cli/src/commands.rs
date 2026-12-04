@@ -64,13 +64,15 @@ pub struct SizeLine {
     pub max_words: u32,
 }
 
-/// A warning about a group, as `trew validate` prints it: an adopted rule
-/// missing from trew's index of its standard, or a `[[group]]` whose
-/// title differs from its shared concern group's.
+/// A warning about a group, as `trew validate` prints it: an adopted map
+/// that names no index, an adopted rule missing from its standard's index,
+/// or a concern group that two indexes, or an index and a `[[group]]`,
+/// title differently.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 #[non_exhaustive]
 pub struct GroupWarning {
-    /// Why, `trew::standards::not_indexed` or `trew::standards::group_title`.
+    /// Why: `trew::standards::index_absent`, `trew::standards::not_indexed`
+    /// or `trew::standards::group_title`.
     pub code: String,
     /// The file, from the repository's root.
     pub file: String,
@@ -231,8 +233,11 @@ pub(super) fn report(
     environment: &Environment,
 ) -> Result<Listing<ReportRow>, CliError> {
     let standards = standards(environment)?;
-    let supplied = trew::read_results(&environment.dir, &args.results, &standards)
+    let mut supplied = trew::read_results(&environment.dir, &args.results, &standards)
         .map_err(CliError::Results)?;
+    supplied
+        .found
+        .extend(trew::judge_pins(&environment.dir, &standards));
     let today = environment.now.to_zoned_datetime(TimeZone::UTC).date();
     let judged = trew::judge(&standards, &supplied, today);
     let mut notes: Vec<String> = supplied

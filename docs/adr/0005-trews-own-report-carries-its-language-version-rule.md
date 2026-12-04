@@ -1,6 +1,7 @@
 # 5. trew's own report carries its language-version rule
 
-Status: accepted.
+Status: accepted. Its language-version script is superseded by
+[ADR 7](0007-trew-names-no-standard-and-judges-declared-version-pins.md).
 
 ## Decision
 

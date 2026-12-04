@@ -1,14 +1,14 @@
 //! Reading the `[[rule]]`, `[[group]]` and `[[review]]` entries of
 //! standards.toml.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use toml::Spanned;
 
-use super::concern::shared_group;
-use super::file::{File, ReviewedEntry, date_of, line_of};
+use super::file::{File, GroupEntry, ReviewedEntry, date_of, line_of};
 use super::{LOCAL_GROUP, RESERVED_GROUP, STANDARDS_FILE, StandardsError, StandardsWarning};
+use crate::pin::Pin;
 use crate::rule::{DEFAULT_MAX_AGE_DAYS, MAX_AGE_DAYS_CAP, is_word};
 use crate::{Group, Reviewed, Rule};
 
@@ -107,60 +107,110 @@ fn reviewed_of(reviewed: &Spanned<ReviewedEntry>, text: &str) -> Result<Reviewed
     Ok(Reviewed::new(entry.by.clone(), on))
 }
 
-/// Returns the groups that `file` declares with `[[group]]`. A group's
-/// name is a word that no other group, adopted standard or `local` has,
-/// and is not `groups`. A group named with a shared concern group's id is
+/// Returns the groups that `file` declares with `[[group]]`, and the rule
+/// of each pin they declare. A group's name is a word that no other group,
+/// adopted standard or `local` has, and is not `groups`. A group named
+/// with a concern group that `titles`, from the adopted indexes, holds is
 /// that group and takes its title; a different `title` adds a warning to
 /// `warnings`.
 pub(super) fn groups(
     file: &File,
     text: &str,
     adopted: &[String],
+    titles: &BTreeMap<String, String>,
     warnings: &mut Vec<StandardsWarning>,
-) -> Result<Vec<Group>, StandardsError> {
+) -> Result<(Vec<Group>, Vec<Rule>), StandardsError> {
     let mut names: BTreeSet<String> = adopted.iter().cloned().collect();
-    file.group
-        .iter()
-        .map(|entry| {
-            let entry = entry.get_ref();
-            let start = entry.name.span().start;
-            let name = entry.name.get_ref();
-            if !is_word(name) || name == RESERVED_GROUP || name == LOCAL_GROUP {
-                return Err(at(
-                    text,
-                    start,
-                    "invalid",
+    let mut groups = Vec::new();
+    let mut rules = Vec::new();
+    for entry in &file.group {
+        let entry = entry.get_ref();
+        let start = entry.name.span().start;
+        let name = entry.name.get_ref();
+        if !is_word(name) || name == RESERVED_GROUP || name == LOCAL_GROUP {
+            return Err(at(
+                text,
+                start,
+                "invalid",
+                format!(
+                    "the group name {name:?} must be letters, digits, `.`, `_` and `-`, and neither {LOCAL_GROUP}, which the repository's own rules use, nor {RESERVED_GROUP}, because the report names each group /rules/groups/<name>"
+                ),
+            ));
+        }
+        if !names.insert(name.clone()) {
+            return Err(at(
+                text,
+                start,
+                "duplicate_id",
+                format!("the group name {name} is taken by another group or an adopted standard"),
+            ));
+        }
+        let title = match (titles.get(name), &entry.title) {
+            (Some(indexed), Some(title)) if title != indexed => {
+                warnings.push(StandardsWarning::new(
+                    "group_title",
+                    line_of(text, start),
                     format!(
-                        "the group name {name:?} must be letters, digits, `.`, `_` and `-`, and neither {LOCAL_GROUP}, which the repository's own rules use, nor {RESERVED_GROUP}, because the report names each group /rules/groups/<name>"
+                        "the group {name} is the concern group that an adopted index titles {indexed:?}, so trew uses that title and not {title:?}; remove `title`, or give the group a name of its own"
                     ),
                 ));
+                indexed.clone()
             }
-            if !names.insert(name.clone()) {
-                return Err(at(
-                    text,
-                    start,
-                    "duplicate_id",
-                    format!("the group name {name} is taken by another group or an adopted standard"),
-                ));
+            (Some(indexed), _) => indexed.clone(),
+            (None, title) => title.clone().unwrap_or_else(|| name.clone()),
+        };
+        rules.extend(pinned_rules(entry, text, start)?);
+        groups.push(Group::new(name.clone(), title, true));
+    }
+    Ok((groups, rules))
+}
+
+/// Returns one rule of the group `entry` for each rule its pins name, in
+/// the order of its first pin, refusing a malformed pin and two pins of
+/// one rule and file at the byte `start` of `text`.
+fn pinned_rules(entry: &GroupEntry, text: &str, start: usize) -> Result<Vec<Rule>, StandardsError> {
+    let name = entry.name.get_ref();
+    let mut pinned = BTreeSet::new();
+    let mut rules: Vec<Rule> = Vec::new();
+    for pin_entry in &entry.pin {
+        let pin = Pin::from_entry(pin_entry, Path::new("")).map_err(|message| {
+            at(
+                text,
+                start,
+                "invalid",
+                format!("the group {name}: {message}"),
+            )
+        })?;
+        if !pinned.insert((pin_entry.rule.clone(), pin_entry.file.clone())) {
+            return Err(at(
+                text,
+                start,
+                "invalid",
+                format!(
+                    "the group {name} has two pins of the rule {} and the file {}",
+                    pin_entry.rule, pin_entry.file
+                ),
+            ));
+        }
+        match rules.iter_mut().find(|rule| rule.id == pin.rule()) {
+            Some(rule) => rule.pins.push(pin),
+            None => {
+                let mut rule = Rule::new(
+                    name.clone(),
+                    pin.rule(),
+                    String::new(),
+                    "trew report judges its version pins",
+                );
+                rule.pins.push(pin);
+                rules.push(rule);
             }
-            let title = match (shared_group(name), &entry.title) {
-                (Some(shared), Some(title)) if *title != shared.title => {
-                    warnings.push(StandardsWarning::new(
-                        "group_title",
-                        line_of(text, start),
-                        format!(
-                            "the group {name} is the shared concern group titled {:?}, so trew uses that title and not {title:?}; remove `title`, or give the group a name of its own",
-                            shared.title
-                        ),
-                    ));
-                    shared.title.clone()
-                }
-                (Some(shared), _) => shared.title.clone(),
-                (None, title) => title.clone().unwrap_or_else(|| name.clone()),
-            };
-            Ok(Group::new(name.clone(), title, true))
-        })
-        .collect()
+        }
+    }
+    for rule in &mut rules {
+        let parts: Vec<String> = rule.pins.iter().map(ToString::to_string).collect();
+        rule.text = format!("{}.", parts.join("; "));
+    }
+    Ok(rules)
 }
 
 /// Adds each `[[review]]` to the reviews of the rule it names, in the

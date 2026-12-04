@@ -3,7 +3,6 @@
 
 mod adopt;
 mod adoption;
-mod concern;
 mod entries;
 pub(crate) mod file;
 pub(crate) mod index;
@@ -46,10 +45,10 @@ pub struct Standards {
     /// Each adopted file, from the repository's root, in `[[adopt]]` order.
     pub adopted: Vec<PathBuf>,
     /// Every declared rule: each adopted file's, in `[[adopt]]` order, then
-    /// the `[[rule]]` entries.
+    /// the `[[rule]]` entries, then the rule of each `[[group]]` pin.
     pub rules: Vec<Rule>,
-    /// Every group: each adopted standard, each shared concern group that
-    /// an adopted rule names and no `[[group]]` declares, each `[[group]]`,
+    /// Every group: each adopted standard, each concern group that an
+    /// adopted rule names and no `[[group]]` declares, each `[[group]]`,
     /// then `local`.
     pub groups: Vec<Group>,
     /// The `[layout]` table, if any.
@@ -60,9 +59,9 @@ pub struct Standards {
 }
 
 /// Something standards.toml declares that trew reads but warns about: an
-/// adopted rule missing from its standard's index, an adopted rule whose
-/// committed index names a concern group trew's shared list lacks, or a
-/// `[[group]]` whose title differs from its shared concern group's.
+/// adopted map that names no index, an adopted rule missing from its
+/// standard's index, or a concern group that two indexes, or an index and
+/// a `[[group]]`, title differently.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct StandardsWarning {
@@ -157,19 +156,19 @@ impl Standards {
 /// Returns a [`StandardsError`] with the code `trew::standards::<reason>`:
 /// `missing` when there is no standards.toml; `unreadable` when it, an
 /// adopted file, an index or a layout folder cannot be read; `invalid` when it is
-/// not TOML, holds an unknown key or a wrong value, or names a layout
-/// folder outside the repository; `duplicate_id` for a rule id or group
+/// not TOML, holds an unknown key or a wrong value, names a layout
+/// folder outside the repository, or declares a malformed `[[group]]` pin; `duplicate_id` for a rule id or group
 /// name given twice; `adopted_outside` for an adopted file whose path is
 /// absolute, has a `..` component or resolves outside `root`, and the
 /// same for an index;
 /// `adopted_missing` for an adopted file that does not exist;
-/// `unknown_format` for one whose `schema` trew does not read, neither
-/// built in nor given an `index`; `index_missing` for an index that does
-/// not exist; `index_invalid` for one that breaks its schema;
-/// `index_mismatch` for one of another standard than its map's;
-/// `index_built_in` for an index on a built-in standard's map, or of a
-/// built-in standard; `adopted_invalid` for an adopted file that breaks
-/// its schema or whose standard has a name trew keeps; `unknown_rule` for a
+/// `unknown_format` for one whose `schema` is not
+/// `<standard>/adoption/v1`; `index_missing` for an index that does not
+/// exist; `index_invalid` for one of version 1 or one that breaks its
+/// schema; `index_mismatch` for one of another standard than its map's, or
+/// a second index of one standard; `adopted_invalid` for an adopted file
+/// that breaks its schema or whose standard has a name trew keeps or a
+/// concern group's; `unknown_rule` for a
 /// review that names no declared rule; and `layout_missing` for a layout
 /// folder that does not exist.
 pub fn read(root: &Path) -> Result<Standards, StandardsError> {
@@ -220,16 +219,18 @@ pub fn parse(root: &Path, text: &str) -> Result<Standards, StandardsError> {
     let adopted = adopt::read_all(root, &file, text)?;
     let local = entries::rules(&file, text)?;
     let mut warnings = adopted.warnings;
-    let supplied = entries::groups(&file, text, &adopted.groups, &mut warnings)?;
+    let (supplied, pinned) =
+        entries::groups(&file, text, &adopted.groups, &adopted.titles, &mut warnings)?;
     let mut rules = adopted.rules;
     rules.extend(local);
+    rules.extend(pinned);
     entries::apply_reviews(&file, text, &mut rules)?;
     let mut groups: Vec<Group> = adopted
         .groups
         .iter()
         .map(|group| Group::new(group.clone(), group.clone(), false))
         .collect();
-    groups.extend(concern_groups(&rules, &supplied));
+    groups.extend(concern_groups(&rules, &supplied, &adopted.titles));
     groups.extend(supplied);
     groups.push(Group::new(LOCAL_GROUP, "Local rules", false));
     Ok(Standards {
@@ -247,20 +248,26 @@ pub fn parse(root: &Path, text: &str) -> Result<Standards, StandardsError> {
     })
 }
 
-/// Returns each shared concern group that a rule of `rules` names and no
-/// group of `declared` is, in the shared list's order. A concern group
-/// that no rule names is left out, so the report lists no empty row.
-fn concern_groups(rules: &[Rule], declared: &[Group]) -> Vec<Group> {
-    concern::shared_groups()
-        .iter()
-        .filter(|shared| {
-            rules
-                .iter()
-                .any(|rule| rule.concern.as_deref() == Some(shared.id.as_str()))
-                && !declared.iter().any(|group| group.name == shared.id)
-        })
-        .map(|shared| Group::new(shared.id.clone(), shared.title.clone(), false))
-        .collect()
+/// Returns each concern group that a rule of `rules` names and no group
+/// of `declared` is, in the order of the first rule that names it, with
+/// its title from `titles`. A concern group that no rule names is left
+/// out, so the report lists no empty row.
+fn concern_groups(
+    rules: &[Rule],
+    declared: &[Group],
+    titles: &std::collections::BTreeMap<String, String>,
+) -> Vec<Group> {
+    let mut groups: Vec<Group> = Vec::new();
+    for concern in rules.iter().filter_map(|rule| rule.concern.as_deref()) {
+        if groups.iter().any(|group| group.name == concern)
+            || declared.iter().any(|group| group.name == concern)
+        {
+            continue;
+        }
+        let title = titles.get(concern).map_or(concern, String::as_str);
+        groups.push(Group::new(concern, title, false));
+    }
+    groups
 }
 
 /// Where a path that standards.toml names resolves.

@@ -3,7 +3,7 @@
   "board": {
     "rules_commit": null,
     "rules_from": "acme/standards",
-    "version": "trew 0.1.0"
+    "version": "trew 0.2.0"
   },
   "drift": {
     "differs": [],
@@ -29,14 +29,14 @@
         "written": 0,
         "zero": 0
       },
-      "id": "/rules/groups/rust-standards",
+      "id": "/rules/groups/example-standards",
       "state": "passing",
       "suites": {
         "fail": 0,
         "no_run": 0,
         "pass": 0
       },
-      "title": "rust-standards"
+      "title": "example-standards"
     },
     {
       "counts": {
@@ -136,10 +136,10 @@
       "files": [],
       "findings": [],
       "groups": [
-        "/rules/groups/rust-standards",
+        "/rules/groups/example-standards",
         "/rules/groups/concurrency"
       ],
-      "id": "/rules/rust-standards/BASE-50",
+      "id": "/rules/example-standards/BASE-50",
       "judged_by": null,
       "kind": "standing",
       "max": null,

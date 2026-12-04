@@ -46,27 +46,27 @@ fn an_unknown_key_is_refused_at_its_line_and_its_twin_without_it_validates() {
 
 #[test]
 fn a_missing_adopted_file_is_refused_and_its_twin_that_exists_validates() {
-    let body = format!("{HEAD}[[adopt]]\nfile = \"rust-standards.toml\"\n");
+    let body = format!("{HEAD}[[adopt]]\nfile = \"example-standards.toml\"\n");
     let dir = repository(&[("standards.toml", &body)]);
     refused(dir.path(), "trew::standards::adopted_missing");
-    let twin = repository(&[("standards.toml", &body), ("rust-standards.toml", MAP)]);
+    let twin = repository(&[("standards.toml", &body), ("example-standards.toml", MAP)]);
     assert_exit(&trew(twin.path(), &["validate"]), 0);
 }
 
 /// An adoption map with one binding.
-const MAP: &str = "schema = \"rust-standards/adoption/v1\"\n[[binding]]\nrule = \"BASE-50\"\nchecks = [\"the lock tests\"]\n";
+const MAP: &str = "schema = \"example-standards/adoption/v1\"\n[[binding]]\nrule = \"BASE-50\"\nchecks = [\"the lock tests\"]\n";
 
 #[test]
 fn an_adopted_file_outside_the_repository_is_refused_and_its_twin_inside_validates() {
     let body = |file: &str| format!("{HEAD}[[adopt]]\nfile = \"{file}\"\n");
     let dir = repository(&[
-        ("standards.toml", &body("../rust-standards.toml")),
-        ("rust-standards.toml", MAP),
+        ("standards.toml", &body("../example-standards.toml")),
+        ("example-standards.toml", MAP),
     ]);
     refused(dir.path(), "trew::standards::adopted_outside");
     let twin = repository(&[
-        ("standards.toml", &body("rust-standards.toml")),
-        ("rust-standards.toml", MAP),
+        ("standards.toml", &body("example-standards.toml")),
+        ("example-standards.toml", MAP),
     ]);
     assert_exit(&trew(twin.path(), &["validate"]), 0);
 }
@@ -135,28 +135,38 @@ fn a_missing_standards_toml_exits_with_1_and_prints_a_starter_file() {
     );
 }
 
-/// Returns a repository that adopts a rust-standards map binding `rule`.
+/// The committed index of example-standards, which puts BASE-58 in
+/// `language-version`.
+const INDEX: &str = "schema = \"trew/index/v2\"\nstandard = \"example-standards\"\nsource = \"acme/example-standards\"\ncommit = \"3ecc7f5764b4cb3b0be4a3327b21512e0a1c1361\"\ngroups_commit = \"6d822f58355cab131b73bda9e203ab07e2214675\"\n\n[groups]\n\"language-version\" = \"Language version\"\n\n[rules]\n\"BASE-58\" = \"language-version\"\n";
+
+/// Returns a repository that adopts an example-standards map binding
+/// `rule`, with its committed index.
 fn adopting(rule: &str) -> tempfile::TempDir {
     repository(&[
         (
             "standards.toml",
-            &format!("{HEAD}[[adopt]]\nfile = \"rust-standards.toml\"\n"),
+            &format!(
+                "{HEAD}[[adopt]]\nfile = \"example-standards.toml\"\nindex = \"standards/example-standards.toml\"\n"
+            ),
         ),
         (
-            "rust-standards.toml",
-            &format!("schema = \"rust-standards/adoption/v1\"\n[[binding]]\nrule = \"{rule}\"\n"),
+            "example-standards.toml",
+            &format!(
+                "schema = \"example-standards/adoption/v1\"\n[[binding]]\nrule = \"{rule}\"\n"
+            ),
         ),
+        ("standards/example-standards.toml", INDEX),
     ])
 }
 
 #[test]
-fn a_bound_rule_missing_from_trews_index_warns_naming_the_commit_and_its_indexed_twin_does_not() {
+fn a_bound_rule_missing_from_its_index_warns_naming_the_commit_and_its_indexed_twin_does_not() {
     let dir = adopting("BASE-9999");
     let output = trew(dir.path(), &["validate"]);
     assert_exit(&output, 0);
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(
-        stdout.contains("warning: standards.toml:4: rust-standards/BASE-9999 is not in trew's index of rust-standards at commit 3ecc7f5764b4cb3b0be4a3327b21512e0a1c1361"),
+        stdout.contains("warning: standards.toml:4: example-standards/BASE-9999 is not in the index standards/example-standards.toml of example-standards at commit 3ecc7f5764b4cb3b0be4a3327b21512e0a1c1361"),
         "{stdout}"
     );
     let output = trew(dir.path(), &["validate", "--json"]);
@@ -170,23 +180,23 @@ fn a_bound_rule_missing_from_trews_index_warns_naming_the_commit_and_its_indexed
     assert_eq!(data["group_warnings"], serde_json::json!([]));
     assert_eq!(
         data["groups"],
-        serde_json::json!(["rust-standards", "language-version", "local"])
+        serde_json::json!(["example-standards", "language-version", "local"])
     );
 }
 
 #[test]
-fn report_notes_a_rule_missing_from_trews_index_and_its_indexed_twin_has_no_note() {
+fn report_notes_a_rule_missing_from_its_index_and_its_indexed_twin_has_no_note() {
     let dir = adopting("BASE-9999");
     let output = trew(dir.path(), &["report"]);
     assert_exit(&output, 0);
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(
-        stderr.contains("rust-standards/BASE-9999 is not in trew's index"),
+        stderr.contains("example-standards/BASE-9999 is not in the index"),
         "{stderr}"
     );
     let twin = adopting("BASE-58");
     let output = trew(twin.path(), &["report"]);
     assert_exit(&output, 0);
     let stderr = String::from_utf8_lossy(&output.stderr);
-    assert!(!stderr.contains("trew's index"), "{stderr}");
+    assert!(!stderr.contains("is not in the index"), "{stderr}");
 }

@@ -1,23 +1,36 @@
 #!/bin/sh
-# Prints one standard's rule-to-group index, the file a repository commits
-# and names in standards.toml's `[[adopt]] index`:
+# Prints one standard's index (trew/index/v2), the file a repository
+# commits and names in standards.toml's `[[adopt]] index`:
 #
-#   scripts/write-index <dir> standards=<commit> <standard>=<commit> \
+#   scripts/write-index [<dir>] standards=<commit> <standard>=<commit> \
 #     [source=<owner>/<name>] >standards/<standard>.toml
 #
 # <dir> holds a clone of crumbkit/standards under `standards` and a clone
-# of the standard under its own name, such as <dir>/ruby-standards, and
-# each clone must already hold its commit (fetch first). The script reads
-# each commit with `git archive`, so it never changes a clone's checkout.
-# `source` is the standard's repository, crumbkit/<standard> unless given.
+# of the standard under its own name, such as <dir>/acme-standards, and
+# each clone must already hold its commit (fetch first). Without <dir>,
+# the script clones both into a temporary folder that it removes when it
+# exits: crumbkit/standards and `source` from https://github.com, or from
+# the base URL in WRITE_INDEX_GIT_BASE. The script reads each commit with
+# `git archive`, so it never changes a clone's checkout. `source` is the
+# standard's repository, crumbkit/<standard> unless given.
 #
-# The index maps each rule id of the standard's profiles to its concern
-# group, as crumbkit/standards' bin/rule-groups prints them at the
-# standards commit, and names both commits. scripts/refresh-standards
-# writes trew's embedded indexes with this script, so both have one
-# format. The script stops with 2 and prints nothing on standard output
-# when an argument is missing, repeated or unknown, a commit or any object
-# of its tree cannot be read, or rule-groups fails.
+# The index holds:
+#
+#   - each rule id of the standard's profiles with its concern group, as
+#     crumbkit/standards' bin/rule-groups prints them at the standards
+#     commit;
+#   - the title of each of those groups, from crumbkit/standards'
+#     groups.toml at the same commit, under [groups];
+#   - each pin of the standard's profiles/pins.toml, when the standard has
+#     one, written again as a plain [[pin]] table, whatever TOML form the
+#     file uses (python3 with tomllib reads it);
+#   - both commits.
+#
+# trew reads the pins and judges them; this script does not check them.
+# It stops with 2 and prints nothing on standard output when an argument
+# is missing, repeated or unknown, a clone fails, a commit or any object
+# of its tree cannot be read, rule-groups fails, a group has no title,
+# or pins.toml is not TOML, holds no pin, or holds a key other than `pin`.
 set -eu
 
 refuse() {
@@ -25,10 +38,17 @@ refuse() {
   exit 2
 }
 
-usage="usage: write-index <dir> standards=<commit> <standard>=<commit> [source=<owner>/<name>]"
-[ $# -ge 3 ] && [ $# -le 4 ] || refuse "$usage"
-dir=$1
-shift
+usage="usage: write-index [<dir>] standards=<commit> <standard>=<commit> [source=<owner>/<name>]"
+[ $# -ge 2 ] || refuse "$usage"
+dir=
+case $1 in
+  *=*) ;;
+  *)
+    dir=$1
+    shift
+    ;;
+esac
+[ $# -ge 2 ] && [ $# -le 3 ] || refuse "$usage"
 
 standards_commit=
 standard=
@@ -71,10 +91,20 @@ for pair in "$@"; do
 done
 [ -n "$standards_commit" ] && [ -n "$standard" ] || refuse "$usage"
 [ -n "$source" ] || source=crumbkit/$standard
-by=${WRITE_INDEX_BY:-write-index}
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
+
+# Without a folder, clone both repositories into the temporary folder.
+if [ -z "$dir" ]; then
+  base=${WRITE_INDEX_GIT_BASE:-https://github.com}
+  dir=$work/clones
+  mkdir "$dir"
+  git clone --quiet --no-checkout "$base/crumbkit/standards" "$dir/standards" >&2 ||
+    refuse "cannot clone crumbkit/standards from $base"
+  git clone --quiet --no-checkout "$base/$source" "$dir/$standard" >&2 ||
+    refuse "cannot clone $source from $base"
+fi
 
 # extract <repository> <commit> copies the repository's tree at the commit
 # into $work/<repository>. It writes the archive to a file before tar reads
@@ -91,17 +121,95 @@ extract standards "$standards_commit"
 extract "$standard" "$commit"
 sh "$work/standards/bin/rule-groups" "$work/$standard" "$work/standards/groups.toml" >"$work/groups" ||
   refuse "rule-groups refused $standard at $commit"
+
+# The title of each group, as "<id> <title>", from groups.toml's
+# single-line id = "..." and title = "..." keys, the subset of TOML that
+# bin/rule-groups also reads.
+awk '
+  /^[ \t]*\[\[group\]\]/ { id = "" }
+  /^[ \t]*id[ \t]*=/ { line = $0; sub(/^[^"]*"/, "", line); sub(/".*$/, "", line); id = line }
+  /^[ \t]*title[ \t]*=/ { line = $0; sub(/^[^"]*"/, "", line); sub(/"[^"]*$/, "", line); if (id != "") print id " " line }
+' "$work/standards/groups.toml" >"$work/titles"
+
 {
-  echo "# Written by scripts/$by from $source at"
-  echo "# \`commit\`, with bin/rule-groups of crumbkit/standards at"
-  echo "# \`groups_commit\`. Each rule id of the standard's profiles names its"
-  echo "# concern group. Do not edit; run the script."
+  echo "# Written by crumbkit/trew's scripts/write-index from $source at"
+  echo "# \`commit\`, with crumbkit/standards at \`groups_commit\`. Each rule id"
+  echo "# of the standard's profiles names its concern group, [groups] gives"
+  echo "# each group's title, and each [[pin]] is read from the standard's"
+  echo "# profiles/pins.toml. Do not edit; run the script."
+  echo "schema = \"trew/index/v2\""
   echo "standard = \"$standard\""
   echo "source = \"$source\""
   echo "commit = \"$commit\""
   echo "groups_commit = \"$standards_commit\""
   echo
+  echo "[groups]"
+} >"$work/index.toml"
+awk '{ print $2 }' "$work/groups" | sort -u >"$work/named"
+while IFS= read -r group; do
+  title=$(awk -v id="$group" '$1 == id { sub(/^[^ ]* /, ""); print; exit }' "$work/titles")
+  [ -n "$title" ] || refuse "groups.toml at $standards_commit gives the group $group no title"
+  printf '"%s" = "%s"\n' "$group" "$title" >>"$work/index.toml"
+done <"$work/named"
+{
+  echo
   echo "[rules]"
   awk '{ printf "\"%s\" = \"%s\"\n", $1, $2 }' "$work/groups"
-} >"$work/index.toml"
+} >>"$work/index.toml"
+# Each pin of pins.toml, written again as a plain [[pin]] table. Python's
+# tomllib reads the file, as the standards' own bin/pins does, so every TOML
+# form it accepts is copied whole: CRLF line endings, comments, quoted or
+# spaced headers and inline arrays. The script refuses, naming the cause, a
+# file that is not TOML, a key other than `pin`, no pin, and a pin value
+# that is not a string; trew checks each pin's keys when it reads the index.
+# It needs python3 3.11 or newer, and says so when python3 is older.
+pins=$work/$standard/profiles/pins.toml
+if [ -f "$pins" ]; then
+  python3 -I -c '
+import sys
+
+try:
+    import tomllib
+except ImportError:
+    print("needs python3 3.11 or newer, whose tomllib reads profiles/pins.toml", file=sys.stderr)
+    sys.exit(1)
+
+def say(cause):
+    print("profiles/pins.toml " + cause, file=sys.stderr)
+    sys.exit(1)
+
+def quoted(text):
+    out = []
+    for char in text:
+        if char in "\"\\":
+            out.append("\\" + char)
+        elif ord(char) < 0x20 or ord(char) == 0x7F:
+            out.append("\\u%04X" % ord(char))
+        else:
+            out.append(char)
+    return "\"" + "".join(out) + "\""
+
+try:
+    with open(sys.argv[1], "rb") as file:
+        data = tomllib.loads(file.read().decode("utf-8"))
+except (UnicodeDecodeError, tomllib.TOMLDecodeError) as error:
+    say("is not TOML: %s" % error)
+others = sorted(key for key in data if key != "pin")
+if others:
+    say("has keys other than pin: %s" % ", ".join(others))
+pins = data.get("pin")
+if not isinstance(pins, list) or not pins or not all(isinstance(pin, dict) for pin in pins):
+    say("has no [[pin]] table")
+for number, pin in enumerate(pins, 1):
+    print()
+    print("[[pin]]")
+    for key, value in pin.items():
+        if not isinstance(value, str):
+            say("pin %d gives %s a value that is not a string" % (number, key))
+        bare = key and all(char.isascii() and (char.isalnum() or char in "-_") for char in key)
+        print("%s = %s" % (key if bare else quoted(key), quoted(value)))
+' "$pins" >"$work/pins" 2>"$work/pins.err" ||
+    refuse "$(cat "$work/pins.err") (in $standard at $commit)"
+  cat "$work/pins" >>"$work/index.toml"
+fi
 cat "$work/index.toml"

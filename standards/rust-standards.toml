@@ -1,11 +1,27 @@
-# Written by scripts/refresh-standards from crumbkit/rust-standards at
-# `commit`, with bin/rule-groups of crumbkit/standards at
-# `groups_commit`. Each rule id of the standard's profiles names its
-# concern group. Do not edit; run the script.
+# Written by crumbkit/trew's scripts/write-index from crumbkit/rust-standards at
+# `commit`, with crumbkit/standards at `groups_commit`. Each rule id
+# of the standard's profiles names its concern group, [groups] gives
+# each group's title, and each [[pin]] is read from the standard's
+# profiles/pins.toml. Do not edit; run the script.
+schema = "trew/index/v2"
 standard = "rust-standards"
 source = "crumbkit/rust-standards"
-commit = "3ecc7f5764b4cb3b0be4a3327b21512e0a1c1361"
-groups_commit = "6d822f58355cab131b73bda9e203ab07e2214675"
+commit = "c48abc89c8d209c3ee70daebd296081bc5d24fe3"
+groups_commit = "86b33d43ca1e5264a3811e4e16d44231012451ea"
+
+[groups]
+"build" = "Build and lints"
+"concurrency" = "Concurrency and deadlines"
+"dependencies" = "Dependencies and pins"
+"design" = "Design and documentation"
+"effects" = "Effects and configuration"
+"errors" = "Errors and failures"
+"interface" = "Interfaces and compatibility"
+"language-version" = "Language version"
+"security" = "Secrets and safety"
+"size" = "Size limits"
+"testing" = "Tests"
+"types" = "Types and states"
 
 [rules]
 "BASE-1" = "build"
@@ -109,3 +125,9 @@ groups_commit = "6d822f58355cab131b73bda9e203ab07e2214675"
 "SVC-7" = "concurrency"
 "SVC-8" = "concurrency"
 "SVC-9" = "effects"
+
+[[pin]]
+rule = "BASE-58"
+file = "rust-toolchain.toml"
+key = "toolchain.channel"
+release = "x.y.z"

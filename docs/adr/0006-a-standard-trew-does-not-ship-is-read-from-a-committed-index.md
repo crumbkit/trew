@@ -1,6 +1,7 @@
 # 6. A standard trew does not ship is read from a committed index
 
-Status: accepted.
+Status: accepted. Its built-in clause is superseded by
+[ADR 7](0007-trew-names-no-standard-and-judges-declared-version-pins.md).
 
 ## Decision
 

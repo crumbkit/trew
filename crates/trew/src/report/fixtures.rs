@@ -21,9 +21,9 @@ fn found(group: &str, id: &str, text: Option<&str>, outcome: Outcome) -> Found {
 }
 
 /// Returns standards with one rule for each verdict, in the groups
-/// `rust-standards`, `scan` and `local`.
+/// `example-standards`, `scan` and `local`.
 pub(super) fn standards() -> Standards {
-    let mut stale = Rule::new("rust-standards", "BASE-50", "BASE-50 holds.", "review");
+    let mut stale = Rule::new("example-standards", "BASE-50", "BASE-50 holds.", "review");
     stale.reviews = vec![Reviewed::new("a.person", date(2026, 6, 1))];
     let mut reviewed = local("reviewed");
     reviewed.reviews = vec![Reviewed::new("a.person", date(2026, 11, 1))];
@@ -40,7 +40,7 @@ pub(super) fn standards() -> Standards {
             reviewed,
         ],
         groups: vec![
-            crate::Group::new("rust-standards", "rust-standards", false),
+            crate::Group::new("example-standards", "example-standards", false),
             crate::Group::new("scan", "Secret scan", true),
             crate::Group::new("local", "Local rules", false),
         ],

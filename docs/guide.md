@@ -17,7 +17,8 @@ repository = "acme/widgets"
 set = "acme/standards"
 
 [[adopt]]
-file = "rust-standards.toml"
+file = "acme-standards.toml"
+index = "standards/acme-standards.toml"
 
 [[rule]]
 id = "readme"
@@ -55,22 +56,31 @@ in the compliance page's config.
 
 ## 2. Adopt a standard's file
 
-A shared standard, such as the Rust standards, gives each repository an
-adoption map: a file that says which of the standard's rules apply and
-which files meet each one. `[[adopt]]` names that file. The smallest map
-that validates is one line:
+A shared standard gives each repository an adoption map: a file that says
+which of the standard's rules apply and which files meet each one.
+`[[adopt]]` names that file. The smallest map that validates is one line:
 
 ```toml
-schema = "rust-standards/adoption/v1"
+schema = "acme-standards/adoption/v1"
 ```
 
-trew reads `schema` to choose the reader, and each `[[binding]]` in the
-map becomes one rule, such as `rust-standards/BASE-50`. The standard's
-[adoption.md](https://github.com/crumbkit/rust-standards/blob/main/adoption.md)
-says how to write bindings. A standard trew does not ship also needs its
-index, committed and named in `index`, as
-[concern-groups.md](standards-toml/concern-groups.md#a-committed-index)
-says. A team that adopts no standard drops `[[adopt]]`.
+Each `[[binding]]` in the map becomes one rule, such as
+`acme-standards/BASE-50`. `index` names the standard's committed index,
+which gives each rule's concern group and the version pins trew judges;
+[concern-groups.md](standards-toml/concern-groups.md#the-committed-index)
+says how to write it. The smallest index names the standard and its
+commits:
+
+```toml
+schema = "trew/index/v2"
+standard = "acme-standards"
+source = "acme/acme-standards"
+commit = "1111111111111111111111111111111111111111"
+groups_commit = "2222222222222222222222222222222222222222"
+```
+
+A map with no `index` is read with a warning. A team that adopts no
+standard drops `[[adopt]]`.
 
 ## 3. Write a rule and its check
 
@@ -79,9 +89,6 @@ Each `[[rule]]` is a rule of the repository's own. Its full name is
 judge. `check` says how it is checked, as words: a script's path, a
 command, or a person reading a file. trew prints `check` in `trew list`
 and never runs it.
-
-Write one rule for each thing a failure should name. A rule that bundles
-three checks fails without saying which.
 
 ## 4. Record a review and its maximum age
 
