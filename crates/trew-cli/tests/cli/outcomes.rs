@@ -47,6 +47,19 @@ fn not_run_is_unreadable_with_its_code_and_its_passing_twin_is_within() {
     );
 }
 
+/// Returns the day `days` days before today, as standards.toml writes it,
+/// so a review written with it is in date or stale whatever day the test
+/// runs.
+fn days_ago(days: i64) -> String {
+    let today = jiff::Timestamp::now()
+        .to_zoned_datetime(jiff::tz::TimeZone::UTC)
+        .date();
+    today
+        .checked_sub(jiff::Span::new().days(days))
+        .unwrap()
+        .to_string()
+}
+
 /// Returns a standards.toml body with the rule `local/docs`, reviewed on
 /// `on` if given, which stays in date for `days`.
 fn docs_reviewed(on: Option<&str>, days: u32) -> String {
@@ -61,12 +74,12 @@ fn docs_reviewed(on: Option<&str>, days: u32) -> String {
 
 #[test]
 fn a_review_in_date_is_within_and_its_stale_twin_is_stale() {
-    let dir = standards(&docs_reviewed(Some("2020-01-01"), 3650));
+    let dir = standards(&docs_reviewed(Some(&days_ago(10)), 90));
     assert_eq!(
         report_rule(dir.path(), &[], "/rules/local/docs")["result"],
         "within"
     );
-    let twin = standards(&docs_reviewed(Some("2020-01-01"), 90));
+    let twin = standards(&docs_reviewed(Some(&days_ago(100)), 90));
     assert_eq!(
         report_rule(twin.path(), &[], "/rules/local/docs")["result"],
         "stale"
@@ -75,12 +88,12 @@ fn a_review_in_date_is_within_and_its_stale_twin_is_stale() {
 
 #[test]
 fn a_rule_never_reviewed_and_never_given_a_result_is_no_run_and_its_reviewed_twin_is_within() {
-    let dir = standards(&docs_reviewed(None, 3650));
+    let dir = standards(&docs_reviewed(None, 90));
     assert_eq!(
         report_rule(dir.path(), &[], "/rules/local/docs")["result"],
         "no_run"
     );
-    let twin = standards(&docs_reviewed(Some("2020-01-01"), 3650));
+    let twin = standards(&docs_reviewed(Some(&days_ago(10)), 90));
     assert_eq!(
         report_rule(twin.path(), &[], "/rules/local/docs")["result"],
         "within"
@@ -92,7 +105,7 @@ fn a_result_wins_over_a_stale_review() {
     let dir = repository(&[
         (
             "standards.toml",
-            &format!("{HEAD}{}", docs_reviewed(Some("2020-01-01"), 90)),
+            &format!("{HEAD}{}", docs_reviewed(Some(&days_ago(100)), 90)),
         ),
         (
             "results.json",
@@ -126,13 +139,9 @@ fn a_rule_of_a_group_takes_its_text_from_the_results_file() {
 }
 
 /// Returns the row of `local/docs` that `trew report --json` prints for a
-/// review `days_ago` days before today that stays in date for 90 days.
-fn docs_row(days_ago: i64) -> Value {
-    let today = jiff::Timestamp::now()
-        .to_zoned_datetime(jiff::tz::TimeZone::UTC)
-        .date();
-    let on = today.checked_sub(jiff::Span::new().days(days_ago)).unwrap();
-    let dir = standards(&docs_reviewed(Some(&on.to_string()), 90));
+/// review `days` days before today that stays in date for 90 days.
+fn docs_row(days: i64) -> Value {
+    let dir = standards(&docs_reviewed(Some(&days_ago(days)), 90));
     let output = trew(dir.path(), &["report", "--json", "--full"]);
     assert_exit(&output, 0);
     json_of(&output)["data"][0].clone()
@@ -187,9 +196,14 @@ fn the_text_names_failing_and_stale_rules_by_state_and_its_passing_twin_has_no_s
 
 #[test]
 fn two_reviews_give_the_same_state_in_either_order() {
-    let older =
-        "[[review]]\nrule = \"local/docs\"\nby = \"a\"\non = 2020-01-01\nmax_age_days = 3650\n";
-    let newer = "[[review]]\nrule = \"local/docs\"\nby = \"b\"\non = 2020-06-01\n";
+    let older = format!(
+        "[[review]]\nrule = \"local/docs\"\nby = \"a\"\non = {}\nmax_age_days = 3650\n",
+        days_ago(200)
+    );
+    let newer = format!(
+        "[[review]]\nrule = \"local/docs\"\nby = \"b\"\non = {}\n",
+        days_ago(100)
+    );
     for body in [
         format!("{}{older}{newer}", rule("docs")),
         format!("{}{newer}{older}", rule("docs")),

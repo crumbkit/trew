@@ -8,6 +8,9 @@ set = "acme/standards"
 [[adopt]]
 file = "rust-standards.toml"
 
+# The tests copy this file with this review's date replaced by today's
+# (support.rs, FIXTURE_REVIEWED_ON), so the review stays in date whatever
+# day they run.
 [[review]]
 rule = "rust-standards/BASE-50"
 by = "a.person"

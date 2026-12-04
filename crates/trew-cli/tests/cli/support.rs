@@ -35,15 +35,30 @@ pub(crate) fn repository(files: &[(&str, &str)]) -> tempfile::TempDir {
     dir
 }
 
+/// The date of the fixture's in-date review, which [`fixture_repository`]
+/// replaces with today's date so that review never goes stale.
+const FIXTURE_REVIEWED_ON: &str = "on = 2026-06-01\n";
+
 /// Copies the fixture repository of the report tests into a new git
-/// repository.
+/// repository, with the in-date review of its standards.toml dated today.
 pub(crate) fn fixture_repository() -> tempfile::TempDir {
     let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/repository");
+    let today = jiff::Timestamp::now()
+        .to_zoned_datetime(jiff::tz::TimeZone::UTC)
+        .date();
     let files: Vec<(String, String)> = std::fs::read_dir(&fixture)
         .unwrap()
         .map(|entry| {
             let name = entry.unwrap().file_name().to_string_lossy().into_owned();
-            let text = std::fs::read_to_string(fixture.join(&name)).unwrap();
+            let mut text = std::fs::read_to_string(fixture.join(&name)).unwrap();
+            if name == "standards.toml" {
+                assert_eq!(
+                    text.matches(FIXTURE_REVIEWED_ON).count(),
+                    1,
+                    "the fixture's standards.toml has one review dated {FIXTURE_REVIEWED_ON}"
+                );
+                text = text.replace(FIXTURE_REVIEWED_ON, &format!("on = {today}\n"));
+            }
             (name, text)
         })
         .collect();
