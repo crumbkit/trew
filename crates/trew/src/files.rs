@@ -2,7 +2,7 @@
 //! through here.
 
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// Reads the text of the file at `path`.
 pub(crate) fn read_text(path: &Path) -> io::Result<String> {
@@ -11,6 +11,11 @@ pub(crate) fn read_text(path: &Path) -> io::Result<String> {
         reason = "BASE-5: files.rs is the file system owner"
     )]
     std::fs::read_to_string(path)
+}
+
+/// Returns the absolute path of `path` with every link resolved.
+pub(crate) fn canonical(path: &Path) -> io::Result<PathBuf> {
+    std::fs::canonicalize(path)
 }
 
 /// Replaces the file at `path` with `bytes` through a temporary file, a

@@ -178,3 +178,54 @@ fn a_second_check_kind_or_format_with_a_taken_name_is_refused() {
         ]
     );
 }
+
+/// Reads `team/grouped/v1`: one rule in the group that the file's `group`
+/// names.
+struct Grouped;
+
+impl Format for Grouped {
+    fn schema(&self) -> &str {
+        "team/grouped/v1"
+    }
+
+    fn read(&self, file: &AdoptedFile<'_>) -> Result<Vec<Rule>, ExtensionError> {
+        let table: trew::toml::Table = file.text().parse().map_err(|error| {
+            ExtensionError::new(
+                Code::new("team::formats::invalid").unwrap(),
+                format!("{error}"),
+            )
+        })?;
+        let group = table
+            .get("group")
+            .and_then(trew::toml::Value::as_str)
+            .unwrap_or_default();
+        Ok(vec![
+            Rule::new(group, "readme", "There is a README.")
+                .check(Check::new("file-exists").param("path", "README.md")),
+        ])
+    }
+}
+
+#[test]
+fn a_format_that_gives_the_group_groups_is_refused_and_its_twin_with_another_group_is_read() {
+    let standards = "schema = \"trew/standards/v1\"\nrepository = \"acme/widgets\"\nset = \"acme/standards\"\n[[adopt]]\nfile = \"grouped.toml\"\n";
+    let registry = || Registry::builtin().format(Grouped).check(FileExists);
+    let refused = repository(&[
+        ("standards.toml", standards),
+        (
+            "grouped.toml",
+            "schema = \"team/grouped/v1\"\ngroup = \"groups\"\n",
+        ),
+    ]);
+    let error = trew::read(refused.path(), &registry()).unwrap_err();
+    assert_eq!(error.code.as_str(), "trew::standards::adopted_invalid");
+    let admitted = repository(&[
+        ("standards.toml", standards),
+        (
+            "grouped.toml",
+            "schema = \"team/grouped/v1\"\ngroup = \"team\"\n",
+        ),
+    ]);
+    let declarations = trew::read(admitted.path(), &registry()).unwrap();
+    assert_eq!(declarations.rules.first().unwrap().name(), "team/readme");
+}

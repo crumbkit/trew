@@ -242,3 +242,90 @@ fn the_display_names_the_file_and_line() {
     );
     assert_eq!(error.file, Path::new("standards.toml"));
 }
+
+/// A rust-standards map with one binding whose check is a command.
+const MAP: &str = "schema = \"rust-standards/adoption/v1\"\n[[binding]]\nrule = \"BASE-3\"\nchecks = [\"$ true\"]\n";
+
+#[test]
+fn an_adopted_file_with_an_absolute_path_is_refused_as_outside_and_its_relative_twin_is_read() {
+    let outside = tempfile::tempdir().unwrap();
+    let map = outside.path().join("rust-standards.toml");
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the test writes its fixture files"
+    )]
+    std::fs::write(&map, MAP).unwrap();
+    let body = format!("[[adopt]]\nfile = {:?}\n", map.display().to_string());
+    assert_eq!(
+        refusal(&body),
+        ("trew::standards::adopted_outside".to_owned(), Some(4))
+    );
+    let declarations = read_files(&[
+        (
+            "standards.toml",
+            &format!("{HEAD}[[adopt]]\nfile = \"standards/rust-standards.toml\"\n"),
+        ),
+        ("standards/rust-standards.toml", MAP),
+    ])
+    .unwrap();
+    let names: Vec<String> = declarations.rules.iter().map(Rule::name).collect();
+    assert_eq!(names, ["rust-standards/BASE-3"]);
+}
+
+#[test]
+fn an_adopted_file_with_a_parent_component_is_refused_as_outside_even_when_it_comes_back_in() {
+    let error = read_files(&[
+        (
+            "standards.toml",
+            &format!("{HEAD}[[adopt]]\nfile = \"standards/../rust-standards.toml\"\n"),
+        ),
+        ("rust-standards.toml", MAP),
+    ])
+    .unwrap_err();
+    assert_eq!(error.code.as_str(), "trew::standards::adopted_outside");
+    assert_eq!(error.line, Some(4));
+}
+
+#[cfg(unix)]
+#[test]
+fn an_adopted_file_behind_a_link_that_leaves_the_root_is_refused_and_a_link_inside_is_read() {
+    let outside = tempfile::tempdir().unwrap();
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the test writes its fixture files"
+    )]
+    std::fs::write(outside.path().join("rust-standards.toml"), MAP).unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the test writes its fixture files"
+    )]
+    std::fs::write(dir.path().join("inside.toml"), MAP).unwrap();
+    std::os::unix::fs::symlink(outside.path(), dir.path().join("shared")).unwrap();
+    std::os::unix::fs::symlink("inside.toml", dir.path().join("linked.toml")).unwrap();
+    let write = |file: &str| {
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "the test writes its fixture files"
+        )]
+        std::fs::write(
+            dir.path().join("standards.toml"),
+            format!("{HEAD}[[adopt]]\nfile = \"{file}\"\n"),
+        )
+        .unwrap();
+    };
+    write("shared/rust-standards.toml");
+    let error = read(dir.path(), &Registry::builtin()).unwrap_err();
+    assert_eq!(error.code.as_str(), "trew::standards::adopted_outside");
+    write("linked.toml");
+    assert!(read(dir.path(), &Registry::builtin()).is_ok());
+}
+
+#[test]
+fn an_import_named_groups_is_refused_and_its_twin_named_scan_is_read() {
+    assert_eq!(
+        refusal("[[import]]\nname = \"groups\"\ncommand = \"./scan\"\n"),
+        ("trew::standards::invalid".to_owned(), Some(4))
+    );
+    assert!(read_body("[[import]]\nname = \"scan\"\ncommand = \"./scan\"\n").is_ok());
+}

@@ -7,7 +7,7 @@ use std::path::Path;
 use toml::Spanned;
 
 use super::file::{File, ReviewedEntry, RuleEntry, date_of, line_of};
-use super::{LOCAL_GROUP, STANDARDS_FILE, StandardsError};
+use super::{LOCAL_GROUP, RESERVED_GROUP, STANDARDS_FILE, StandardsError};
 use crate::rule::{DEFAULT_MAX_AGE_DAYS, Recorded, is_word};
 use crate::{Check, Import, Registry, Reviewed, Rule};
 
@@ -138,7 +138,7 @@ fn reviewed_of(reviewed: &Spanned<ReviewedEntry>, text: &str) -> Result<Reviewed
 }
 
 /// Returns the imports of `file`. An import's name is a word that no other
-/// import, adopted standard or `local` has.
+/// import, adopted standard or `local` has, and is not `groups`.
 pub(super) fn imports(
     file: &File,
     text: &str,
@@ -163,6 +163,16 @@ pub(super) fn imports(
                     ));
                 }
             };
+            if name == RESERVED_GROUP {
+                return Err(at(
+                    text,
+                    start,
+                    "invalid",
+                    format!(
+                        "an import cannot be named {RESERVED_GROUP}, because the report names each group /rules/groups/<name>; choose another name"
+                    ),
+                ));
+            }
             if !names.insert(name.clone()) {
                 return Err(at(
                     text,

@@ -25,6 +25,11 @@ pub const STANDARDS_SCHEMA: &str = "trew/standards/v1";
 /// The group of the rules standards.toml writes itself.
 pub const LOCAL_GROUP: &str = "local";
 
+/// The name no group may take: the report names each group
+/// `/rules/groups/<name>`, so the rules of a group `groups` would share
+/// their ids with the groups.
+pub(crate) const RESERVED_GROUP: &str = "groups";
+
 /// What standards.toml declares, with the rules of every file it adopts.
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
@@ -86,11 +91,13 @@ impl std::error::Error for StandardsError {}
 ///
 /// Returns a [`StandardsError`] with the code `trew::standards::<reason>`:
 /// `missing` when there is no standards.toml, `unreadable` when it cannot
-/// be read, `invalid` when it is not TOML or holds an unknown key or a
-/// wrong value, `layout_unsupported` for a `[layout]` table,
-/// `unknown_kind` for a check kind and `unknown_source` for an import kind
-/// that `registry` lacks, `duplicate_id` for a rule id given twice in a
-/// group, `adopted_missing` for an adopted file that does not exist,
+/// be read, `invalid` when it is not TOML, holds an unknown key or a
+/// wrong value, or names an import `groups`, `layout_unsupported` for a
+/// `[layout]` table, `unknown_kind` for a check kind and `unknown_source`
+/// for an import kind that `registry` lacks, `duplicate_id` for a rule id
+/// given twice in a group, `adopted_outside` for an adopted file whose
+/// path is absolute, has a `..` component or resolves outside `root`,
+/// `adopted_missing` for an adopted file that does not exist,
 /// `unknown_format` for one whose `schema` no format reads, and
 /// `adopted_invalid` for one its format refuses.
 pub fn read(root: &Path, registry: &Registry) -> Result<Declarations, StandardsError> {

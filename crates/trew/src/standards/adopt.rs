@@ -3,10 +3,10 @@
 
 use std::collections::BTreeSet;
 use std::io;
-use std::path::Path;
+use std::path::{Component, Path};
 
 use super::file::{File, line_of};
-use super::{LOCAL_GROUP, StandardsError};
+use super::{LOCAL_GROUP, RESERVED_GROUP, StandardsError};
 use crate::rule::is_word;
 use crate::{AdoptedFile, Registry, Rule};
 
@@ -37,15 +37,24 @@ pub(super) fn read_all(
         let path = Path::new(&entry.get_ref().file);
         let at =
             |reason: &str, message: String| StandardsError::new(reason, standards, line, message);
-        let adopted_text = match crate::files::read_text(&root.join(path)) {
+        let adopted_text = match read_inside(root, path) {
             Ok(text) => text,
-            Err(error) if error.kind() == io::ErrorKind::NotFound => {
+            Err(Unread::Outside) => {
+                return Err(at(
+                    "adopted_outside",
+                    format!(
+                        "the adopted file {} is outside the repository; name a file under the repository's root, without `..`",
+                        path.display()
+                    ),
+                ));
+            }
+            Err(Unread::Io(error)) if error.kind() == io::ErrorKind::NotFound => {
                 return Err(at(
                     "adopted_missing",
                     format!("the adopted file {} does not exist", path.display()),
                 ));
             }
-            Err(error) => {
+            Err(Unread::Io(error)) => {
                 return Err(at(
                     "unreadable",
                     format!(
@@ -97,6 +106,36 @@ pub(super) fn read_all(
     Ok(adopted)
 }
 
+/// Why an adopted file was not read.
+enum Unread {
+    /// The path is absolute, has a `..` component, or resolves to a file
+    /// outside the repository's root.
+    Outside,
+    /// The file could not be resolved or read.
+    Io(io::Error),
+}
+
+/// Reads the file at `path` under `root`, refusing a path that leaves the
+/// root. An adopted file names the commands trew runs, so it must be one
+/// the repository's own authors wrote, never one beside the checkout.
+fn read_inside(root: &Path, path: &Path) -> Result<String, Unread> {
+    let lexically_inside = path
+        .components()
+        .all(|component| matches!(component, Component::Normal(_) | Component::CurDir));
+    if !lexically_inside {
+        return Err(Unread::Outside);
+    }
+    let file = root.join(path);
+    // A link inside the repository may still point out of it, so the
+    // file's resolved path must sit under the resolved root.
+    let resolved_root = crate::files::canonical(root).map_err(Unread::Io)?;
+    let resolved = crate::files::canonical(&file).map_err(Unread::Io)?;
+    if !resolved.starts_with(&resolved_root) {
+        return Err(Unread::Outside);
+    }
+    crate::files::read_text(&resolved).map_err(Unread::Io)
+}
+
 /// Checks a rule that a format gave: its group and id are words, its name
 /// is new, and the registry has each check's kind, which accepts its
 /// parameters.
@@ -105,11 +144,15 @@ fn check_rule(
     registry: &Registry,
     names: &mut BTreeSet<String>,
 ) -> Result<(), (&'static str, String)> {
-    if !is_word(&rule.group) || !is_word(&rule.id) || rule.group == LOCAL_GROUP {
+    if !is_word(&rule.group)
+        || !is_word(&rule.id)
+        || rule.group == LOCAL_GROUP
+        || rule.group == RESERVED_GROUP
+    {
         return Err((
             "adopted_invalid",
             format!(
-                "the rule {} has a group or id that is not letters, digits, `.`, `_` and `-`, or is in the group `local`",
+                "the rule {} has a group or id that is not letters, digits, `.`, `_` and `-`, or is in the group `local` or `groups`",
                 rule.name()
             ),
         ));

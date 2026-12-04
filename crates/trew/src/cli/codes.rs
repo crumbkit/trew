@@ -21,6 +21,9 @@ pub(super) const STANDARDS_UNKNOWN_SOURCE: Code<'static> =
 /// A rule id or import name is given twice.
 pub(super) const STANDARDS_DUPLICATE_ID: Code<'static> =
     Code::from_spelling("trew::standards::duplicate_id");
+/// An adopted file's path leaves the repository.
+pub(super) const STANDARDS_ADOPTED_OUTSIDE: Code<'static> =
+    Code::from_spelling("trew::standards::adopted_outside");
 /// An adopted file does not exist.
 pub(super) const STANDARDS_ADOPTED_MISSING: Code<'static> =
     Code::from_spelling("trew::standards::adopted_missing");
@@ -61,6 +64,7 @@ pub(super) const STANDARDS: &[Code<'static>] = &[
     STANDARDS_UNKNOWN_KIND,
     STANDARDS_UNKNOWN_SOURCE,
     STANDARDS_DUPLICATE_ID,
+    STANDARDS_ADOPTED_OUTSIDE,
     STANDARDS_ADOPTED_MISSING,
     STANDARDS_UNKNOWN_FORMAT,
     STANDARDS_ADOPTED_INVALID,
@@ -75,6 +79,7 @@ pub const CODES: &[Code<'static>] = &[
     STANDARDS_UNKNOWN_KIND,
     STANDARDS_UNKNOWN_SOURCE,
     STANDARDS_DUPLICATE_ID,
+    STANDARDS_ADOPTED_OUTSIDE,
     STANDARDS_ADOPTED_MISSING,
     STANDARDS_UNKNOWN_FORMAT,
     STANDARDS_ADOPTED_INVALID,
