@@ -258,7 +258,14 @@ fn a_map_with_no_index_warns_index_absent_and_reports_its_rules_under_their_stan
         ),
         "{message}"
     );
-    assert!(message.contains("move the map's commit to it"), "{message}");
+    // Moving the map's commit takes a new version of the standard, with
+    // its baseline changes and its lane commit.
+    assert!(
+        message.contains("takes a new version of example-standards"),
+        "{message}"
+    );
+    assert!(message.contains("baseline changes"), "{message}");
+    assert!(message.contains("lane"), "{message}");
     assert!(
         !message.contains("at the commit the map names"),
         "{message}"

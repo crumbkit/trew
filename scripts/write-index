@@ -21,16 +21,16 @@
 #     commit;
 #   - the title of each of those groups, from crumbkit/standards'
 #     groups.toml at the same commit, under [groups];
-#   - each [[pin]] of the standard's profiles/pins.toml, copied as it is,
-#     when the standard has one; a pins.toml in another form, such as
-#     `[[ pin ]]` or `pin = [...]`, is refused;
+#   - each pin of the standard's profiles/pins.toml, when the standard has
+#     one, written again as a plain [[pin]] table, whatever TOML form the
+#     file uses (python3 with tomllib reads it);
 #   - both commits.
 #
 # trew reads the pins and judges them; this script does not check them.
 # It stops with 2 and prints nothing on standard output when an argument
 # is missing, repeated or unknown, a clone fails, a commit or any object
 # of its tree cannot be read, rule-groups fails, a group has no title,
-# or pins.toml is in a form it does not copy.
+# or pins.toml is not TOML, holds no pin, or holds a key other than `pin`.
 set -eu
 
 refuse() {
@@ -135,7 +135,7 @@ awk '
   echo "# Written by crumbkit/trew's scripts/write-index from $source at"
   echo "# \`commit\`, with crumbkit/standards at \`groups_commit\`. Each rule id"
   echo "# of the standard's profiles names its concern group, [groups] gives"
-  echo "# each group's title, and each [[pin]] is copied from the standard's"
+  echo "# each group's title, and each [[pin]] is read from the standard's"
   echo "# profiles/pins.toml. Do not edit; run the script."
   echo "schema = \"trew/index/v2\""
   echo "standard = \"$standard\""
@@ -156,22 +156,60 @@ done <"$work/named"
   echo "[rules]"
   awk '{ printf "\"%s\" = \"%s\"\n", $1, $2 }' "$work/groups"
 } >>"$work/index.toml"
-# The script copies pins.toml from its first [[pin]] line and does not
-# parse it. So that no pin is dropped unseen, it refuses a pins.toml with
-# no [[pin]] line, with anything but blank and comment lines before the
-# first, or with a line that starts a table or array of tables in any
-# other way, such as `[[ pin ]]`. trew parses and checks the pins it
-# copies when it reads the index.
+# Each pin of pins.toml, written again as a plain [[pin]] table. Python's
+# tomllib reads the file, as the standards' own bin/pins does, so every TOML
+# form it accepts is copied whole: CRLF line endings, comments, quoted or
+# spaced headers and inline arrays. The script refuses, naming the cause, a
+# file that is not TOML, a key other than `pin`, no pin, and a pin value
+# that is not a string; trew checks each pin's keys when it reads the index.
+# It needs python3 3.11 or newer, and says so when python3 is older.
 pins=$work/$standard/profiles/pins.toml
 if [ -f "$pins" ]; then
-  awk '
-    /^\[\[pin\]\]$/ { found = 1; next }
-    /^[ \t]*\[/ { exit 1 }
-    !found && !/^[ \t]*(#.*)?$/ { exit 1 }
-    END { if (!found) exit 1 }
-  ' "$pins" ||
-    refuse "profiles/pins.toml of $standard at $commit is not a list of [[pin]] tables, each header alone on its line, with only comments before the first"
-  echo >>"$work/index.toml"
-  awk 'found || /^\[\[pin\]\]$/ { found = 1; print }' "$pins" >>"$work/index.toml"
+  python3 -I -c '
+import sys
+
+try:
+    import tomllib
+except ImportError:
+    print("needs python3 3.11 or newer, whose tomllib reads profiles/pins.toml", file=sys.stderr)
+    sys.exit(1)
+
+def say(cause):
+    print("profiles/pins.toml " + cause, file=sys.stderr)
+    sys.exit(1)
+
+def quoted(text):
+    out = []
+    for char in text:
+        if char in "\"\\":
+            out.append("\\" + char)
+        elif ord(char) < 0x20 or ord(char) == 0x7F:
+            out.append("\\u%04X" % ord(char))
+        else:
+            out.append(char)
+    return "\"" + "".join(out) + "\""
+
+try:
+    with open(sys.argv[1], "rb") as file:
+        data = tomllib.loads(file.read().decode("utf-8"))
+except (UnicodeDecodeError, tomllib.TOMLDecodeError) as error:
+    say("is not TOML: %s" % error)
+others = sorted(key for key in data if key != "pin")
+if others:
+    say("has keys other than pin: %s" % ", ".join(others))
+pins = data.get("pin")
+if not isinstance(pins, list) or not pins or not all(isinstance(pin, dict) for pin in pins):
+    say("has no [[pin]] table")
+for number, pin in enumerate(pins, 1):
+    print()
+    print("[[pin]]")
+    for key, value in pin.items():
+        if not isinstance(value, str):
+            say("pin %d gives %s a value that is not a string" % (number, key))
+        bare = key and all(char.isascii() and (char.isalnum() or char in "-_") for char in key)
+        print("%s = %s" % (key if bare else quoted(key), quoted(value)))
+' "$pins" >"$work/pins" 2>"$work/pins.err" ||
+    refuse "$(cat "$work/pins.err") (in $standard at $commit)"
+  cat "$work/pins" >>"$work/index.toml"
 fi
 cat "$work/index.toml"

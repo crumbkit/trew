@@ -1,4 +1,4 @@
-# The exact Rust version that builds and checks the project (BASE-26).
+# The exact Rust version that builds and checks the project (BASE-58).
 # Dependabot proposes each new version.
 [toolchain]
 channel = "1.100.0"

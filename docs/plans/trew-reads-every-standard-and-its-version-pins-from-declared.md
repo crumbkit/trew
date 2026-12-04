@@ -25,7 +25,7 @@ Report rule ids (`rust-standards/BASE-58` and the others) and the group `languag
 4. deadband, crumbkit-ui and board-app move, one per standard.
 5. board moves last: its `[[group]]` gains `title` and a Rust pin.
 
-Each repository's pull request commits its indexes, adds `index` to each `[[adopt]]`, moves each map's commit to the commit its index is written at, moves the workflow pin and drops `language-version`. Before merging, the builder runs v0.2.0's `trew report` on the branch and compares its language-version entries with the newest `compliance` artifact on main; after merging, they check that the column reads current.
+Each repository's pull request commits its indexes, adds `index` to each `[[adopt]]`, moves each map's commit to the commit its index is written at, which takes a new version of the standard with its baseline changes and lane commit, as the standard's adoption.md says, moves the workflow pin and drops `language-version`. Before merging, the builder runs v0.2.0's `trew report` on the branch and compares its language-version entries with the newest `compliance` artifact on main; after merging, they check that the column reads current.
 
 ## Out of scope
 

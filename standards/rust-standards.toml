@@ -1,7 +1,7 @@
 # Written by crumbkit/trew's scripts/write-index from crumbkit/rust-standards at
 # `commit`, with crumbkit/standards at `groups_commit`. Each rule id
 # of the standard's profiles names its concern group, [groups] gives
-# each group's title, and each [[pin]] is copied from the standard's
+# each group's title, and each [[pin]] is read from the standard's
 # profiles/pins.toml. Do not edit; run the script.
 schema = "trew/index/v2"
 standard = "rust-standards"

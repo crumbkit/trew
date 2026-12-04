@@ -39,9 +39,11 @@
 - The rule `language-version/go-version` is no longer judged anywhere,
   because no index declares a pin for it. A repository that passed it to
   the v0.1.0 workflow loses that row when it moves to v0.2.0.
-- `scripts/write-index` refuses a standard's `profiles/pins.toml` that is
-  not a list of `[[pin]]` tables, each header alone on its line, so that
-  it never writes an index that silently lacks a pin.
+- `scripts/write-index` reads a standard's `profiles/pins.toml` as TOML,
+  with python3's tomllib as the standards' own pin check does, and writes
+  each pin again as a plain `[[pin]]` table. It refuses, naming the cause,
+  a file that is not TOML, holds no pin, or holds a key other than `pin`,
+  so it never writes an index that silently lacks a pin.
 - A map with no `index` is read under its standard only, with no concern
   group and no pin, and warns `trew::standards::index_absent`. Two
   indexes that title one concern group differently warn

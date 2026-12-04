@@ -16,6 +16,12 @@ const UNKNOWN: &str = "0123456789abcdef0123456789abcdef01234567";
 /// The example standard's pins.toml, with a comment before its one pin.
 const PINS: &str = "# Where a project pins its tool.\n\n[[pin]]\nrule = \"EX-1\"\nfile = \"tool.toml\"\nkey = \"tool.channel\"\nrelease = \"x.y.z\"\n";
 
+/// The PATH the script runs with: the test's own, because the script
+/// needs a python3 with tomllib (3.11 or newer), which /usr/bin may lack.
+fn script_path() -> std::ffi::OsString {
+    std::env::var_os("PATH").unwrap_or_else(|| "/usr/bin:/bin".into())
+}
+
 /// The repository's root.
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -110,7 +116,7 @@ impl Clones {
             .arg(self.dir.path())
             .args(args)
             .env_clear()
-            .env("PATH", "/usr/bin:/bin")
+            .env("PATH", script_path())
             .output()
             .unwrap()
     }
@@ -321,27 +327,56 @@ fn run_with_pins(pins: &str) -> Output {
 }
 
 #[test]
-fn a_pins_file_in_a_form_the_script_does_not_copy_stops_with_2_and_its_plain_twin_is_copied() {
+fn every_toml_form_of_a_pins_file_is_copied_whole_and_trew_judges_each_pin() {
     let pin =
         "rule = \"EX-1\"\nfile = \"tool.toml\"\nkey = \"tool.channel\"\nrelease = \"x.y.z\"\n";
-    for refused in [
-        format!("[[ pin ]]\n{pin}"),
-        format!("  [[pin]]\n{pin}"),
-        "pin = [{ rule = \"EX-1\", file = \"tool.toml\", key = \"tool.channel\", release = \"x.y.z\" }]\n".to_owned(),
-        format!("[[pin]]\n{pin}\n[[ pin ]]\n{pin}"),
-        format!("[[pin]]\n{pin}\n[other]\n"),
-        "# No pin yet.\n".to_owned(),
+    let second =
+        "rule = \"EX-2\"\nfile = \"tool.toml\"\nkey = \"tool.channel\"\nrelease = \"x.y.z\"\n";
+    for (form, pins, count) in [
+        ("plain", format!("# Pins.\n\n[[pin]]\n{pin}\n[[pin]]\n{second}"), 2),
+        ("CRLF line endings", format!("[[pin]]\n{pin}").replace('\n', "\r\n"), 1),
+        ("a comment after the header", format!("[[pin]] # the tool\n{pin}"), 1),
+        ("a space after the header", format!("[[pin]] \n{pin}"), 1),
+        ("a tab before the header", format!("\t[[pin]]\n{pin}"), 1),
+        ("spaces inside the header", format!("[[ pin ]]\n{pin}\n[[ pin ]]\n{second}"), 2),
+        ("a quoted header", format!("[[\"pin\"]]\n{pin}"), 1),
+        (
+            "an inline array",
+            "pin = [\n  { rule = \"EX-1\", file = \"tool.toml\", key = \"tool.channel\", release = \"x.y.z\" },\n]\n".to_owned(),
+            1,
+        ),
+        (
+            "a multi-line string with a line that starts with [",
+            "[[pin]]\nrule = \"EX-1\"\nfile = \"tool.toml\"\nkey = \"tool.channel\"\nrelease = \"\"\"\n[v]x.y.z\"\"\"\n".to_owned(),
+            1,
+        ),
     ] {
-        let stderr = assert_refused(&run_with_pins(&refused));
-        assert!(stderr.contains("pins.toml"), "{refused}: {stderr}");
+        let output = run_with_pins(&pins);
+        assert_exit(&output, 0);
+        let index = String::from_utf8(output.stdout).unwrap();
+        // The script writes each pin as a plain `[[pin]]` table.
+        assert_eq!(index.matches("\n[[pin]]\n").count(), count, "{form}: {index}");
+        validate_with(&index);
     }
-    let twin = run_with_pins(&format!(
-        "# Pins.\n\n[[pin]]\n{pin}\n[[pin]]\n{}",
-        pin.replace("EX-1", "EX-2")
-    ));
-    assert_exit(&twin, 0);
-    let index = String::from_utf8(twin.stdout).unwrap();
-    assert_eq!(index.matches("\n[[pin]]\n").count(), 2, "{index}");
+}
+
+#[test]
+fn a_pins_file_that_is_not_a_list_of_pins_stops_with_2_naming_the_cause_and_its_twin_is_copied() {
+    let pin =
+        "rule = \"EX-1\"\nfile = \"tool.toml\"\nkey = \"tool.channel\"\nrelease = \"x.y.z\"\n";
+    for (pins, cause) in [
+        (format!("[[pin]]\n{pin}junk\n"), "not TOML"),
+        (format!("\u{feff}[[pin]]\n{pin}"), "not TOML"),
+        (format!("[[pin]]\n{pin}\n[other]\nx = 1\n"), "other"),
+        ("# No pin yet.\n".to_owned(), "no [[pin]]"),
+        ("pin = 1\n".to_owned(), "no [[pin]]"),
+        (format!("[[pin]]\n{pin}tries = 1\n"), "tries"),
+    ] {
+        let stderr = assert_refused(&run_with_pins(&pins));
+        assert!(stderr.contains("pins.toml"), "{pins}: {stderr}");
+        assert!(stderr.contains(cause), "{pins}: {stderr}");
+    }
+    assert_exit(&run_with_pins(&format!("[[pin]]\n{pin}")), 0);
 }
 
 #[test]
@@ -392,7 +427,7 @@ fn without_a_folder_it_clones_both_repositories_from_the_base_url() {
             .arg(root().join("scripts/write-index"))
             .args(args)
             .env_clear()
-            .env("PATH", "/usr/bin:/bin")
+            .env("PATH", script_path())
             .env("GIT_CONFIG_GLOBAL", "/dev/null")
             .env("GIT_CONFIG_NOSYSTEM", "1")
             .env(

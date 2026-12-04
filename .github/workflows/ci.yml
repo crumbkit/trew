@@ -35,7 +35,7 @@ jobs:
   lane:
     permissions:
       contents: read # actions/checkout reads the repository.
-    uses: crumbkit/rust-standards/.github/workflows/rust-lane.yml@375a165a6da33aef97c8ead85f52dfe2756947bf
+    uses: crumbkit/rust-standards/.github/workflows/rust-lane.yml@c48abc89c8d209c3ee70daebd296081bc5d24fe3
     with:
       # trew adopts the library profile, which adds the `rustdoc` and
       # `features` steps (LIB-2, LIB-5).
