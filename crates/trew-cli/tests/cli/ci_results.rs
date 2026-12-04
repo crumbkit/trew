@@ -255,16 +255,78 @@ fn job_lines<'a>(text: &'a str, job: &str) -> Vec<&'a str> {
         .collect()
 }
 
-/// Returns each piece of the results step's wiring that the job `job` of a
-/// workflow's `text` lacks for a name in [`LANES`]: the `needs.<lane>.result`
-/// that reads the lane job's result into env, and the `<lane>=$` argument
-/// that passes it to scripts/compliance-results.sh.
-fn missing_lane_wiring(text: &str, job: &str) -> Vec<String> {
-    let body = job_lines(text, job).join("\n");
+/// Returns the lines of the step named `results` in the job `job` of a
+/// workflow's `text`, leaving out comment lines: the lines after its
+/// `- name: results` up to the next line indented no deeper than that one.
+/// Like [`workflow_events`], this reads lines, not YAML, and misses a step
+/// whose `name` is not its first key.
+fn results_step_lines<'a>(text: &'a str, job: &str) -> Vec<&'a str> {
+    let lines: Vec<&str> = job_lines(text, job)
+        .into_iter()
+        .filter(|line| !line.trim_start().starts_with('#'))
+        .collect();
+    let Some(start) = lines
+        .iter()
+        .position(|line| line.trim() == "- name: results")
+    else {
+        return Vec::new();
+    };
+    let indent = |line: &str| line.len() - line.trim_start().len();
+    let step_indent = indent(lines[start]);
+    lines[start + 1..]
+        .iter()
+        .copied()
+        .take_while(|line| line.trim().is_empty() || indent(line) > step_indent)
+        .collect()
+}
+
+/// Returns the name of the env variable that an env line of `lines` sets
+/// to `${{ needs.<lane>.result }}`.
+fn result_variable<'a>(lines: &[&'a str], lane: &str) -> Option<&'a str> {
+    let value = format!("${{{{ needs.{lane}.result }}}}");
+    lines.iter().find_map(|line| {
+        let (name, rest) = line.trim().split_once(':')?;
+        let is_name =
+            !name.is_empty() && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
+        (is_name && rest.trim() == value).then_some(name)
+    })
+}
+
+/// Returns each quoted `"<lane>=..."` argument in `lines`, without quotes.
+fn lane_arguments(lines: &[&str], lane: &str) -> Vec<String> {
+    let open = format!("\"{lane}=");
+    lines
+        .iter()
+        .flat_map(|line| {
+            line.match_indices(open.as_str())
+                .map(|(at, _)| &line[at + 1..])
+        })
+        .filter_map(|rest| {
+            rest.split_once('"')
+                .map(|(argument, _)| argument.to_owned())
+        })
+        .collect()
+}
+
+/// Returns each way the results step of the job `job` in a workflow's
+/// `text` fails to pass a name in [`LANES`] to scripts/compliance-results.sh:
+/// it needs an env line `NAME: ${{ needs.<lane>.result }}` and the argument
+/// `"<lane>=$NAME"` or `"<lane>=${NAME}"` with the same NAME.
+fn lane_wiring_problems(text: &str, job: &str) -> Vec<String> {
+    let step = results_step_lines(text, job);
     LANES
         .iter()
-        .flat_map(|lane| [format!("needs.{lane}.result"), format!("\"{lane}=$")])
-        .filter(|wiring| !body.contains(wiring.as_str()))
+        .filter_map(|lane| {
+            let Some(name) = result_variable(&step, lane) else {
+                return Some(format!(
+                    "{lane}: the results step has no env line reading needs.{lane}.result"
+                ));
+            };
+            let accepted = [format!("{lane}=${name}"), format!("{lane}=${{{name}}}")];
+            let arguments = lane_arguments(&step, lane);
+            (!arguments.iter().any(|argument| accepted.contains(argument)))
+                .then(|| format!("{lane}: the results step passes no \"{lane}=${name}\" argument"))
+        })
         .collect()
 }
 
@@ -292,23 +354,109 @@ fn the_compliance_job_needs_exactly_the_lanes_the_script_judges() {
     assert_eq!(job_needs(&workflow("ci.yml"), "compliance"), LANES);
 }
 
+/// A `compliance` job whose results step wires both lanes correctly, for
+/// the twins below to alter one piece at a time.
+const WIRED_JOB: &str = r#"  compliance:
+    needs: [lane, contract]
+    steps:
+      # Each job's result reaches the script through env.
+      - name: results
+        env:
+          LANE: ${{ needs.lane.result }}
+          CONTRACT: ${{ needs.contract.result }}
+        run: |
+          sh scripts/compliance-results.sh \
+            "lane=$LANE" "contract=$CONTRACT" > "$RUNNER_TEMP/results.json"
+      - name: validate
+        run: target/debug/trew validate
+"#;
+
+/// Returns the problems [`lane_wiring_problems`] finds in [`WIRED_JOB`]
+/// after replacing `from` with `to`, which must occur in it.
+fn problems_after(from: &str, to: &str) -> Vec<String> {
+    assert!(WIRED_JOB.contains(from), "{from}");
+    lane_wiring_problems(&WIRED_JOB.replace(from, to), "compliance")
+}
+
 #[test]
 fn the_compliance_jobs_results_step_passes_every_lane_the_script_judges() {
     // A lane in `needs` but missing from the results step makes the script
     // refuse a missing lane in CI, so the job uploads no report.
-    let text = workflow("ci.yml");
     assert_eq!(
-        missing_lane_wiring(&text, "compliance"),
+        lane_wiring_problems(&workflow("ci.yml"), "compliance"),
         Vec::<String>::new()
     );
-    let without_contract = text
-        .lines()
-        .filter(|line| !line.contains("needs.contract.result"))
-        .map(|line| line.replace(" \"contract=$CONTRACT\"", ""))
-        .collect::<Vec<_>>()
-        .join("\n");
     assert_eq!(
-        missing_lane_wiring(&without_contract, "compliance"),
-        ["needs.contract.result", "\"contract=$"]
+        lane_wiring_problems(WIRED_JOB, "compliance"),
+        Vec::<String>::new()
+    );
+}
+
+#[test]
+fn the_lane_wiring_check_admits_a_braced_variable() {
+    assert_eq!(
+        problems_after("\"contract=$CONTRACT\"", "\"contract=${CONTRACT}\""),
+        Vec::<String>::new()
+    );
+}
+
+#[test]
+fn the_lane_wiring_check_refuses_a_lane_without_its_env_line() {
+    assert_eq!(
+        problems_after("          CONTRACT: ${{ needs.contract.result }}\n", ""),
+        ["contract: the results step has no env line reading needs.contract.result"]
+    );
+}
+
+#[test]
+fn the_lane_wiring_check_refuses_a_lane_without_its_argument() {
+    assert_eq!(
+        problems_after(" \"contract=$CONTRACT\"", ""),
+        ["contract: the results step passes no \"contract=$CONTRACT\" argument"]
+    );
+}
+
+#[test]
+fn the_lane_wiring_check_refuses_an_env_key_the_argument_does_not_expand() {
+    assert_eq!(
+        problems_after("CONTRACT: ${{", "CONTRACTS: ${{"),
+        ["contract: the results step passes no \"contract=$CONTRACTS\" argument"]
+    );
+}
+
+#[test]
+fn the_lane_wiring_check_refuses_an_argument_that_expands_another_lanes_variable() {
+    assert_eq!(
+        problems_after("\"contract=$CONTRACT\"", "\"contract=$LANE\""),
+        ["contract: the results step passes no \"contract=$CONTRACT\" argument"]
+    );
+}
+
+#[test]
+fn the_lane_wiring_check_refuses_an_env_line_in_another_step() {
+    let moved = WIRED_JOB
+        .replace("          CONTRACT: ${{ needs.contract.result }}\n", "")
+        .replace(
+            "        run: target/debug/trew validate\n",
+            "        env:\n          CONTRACT: ${{ needs.contract.result }}\n        run: target/debug/trew validate\n",
+        );
+    assert_eq!(
+        lane_wiring_problems(&moved, "compliance"),
+        ["contract: the results step has no env line reading needs.contract.result"]
+    );
+}
+
+#[test]
+fn the_lane_wiring_check_ignores_wiring_in_a_comment() {
+    let commented = WIRED_JOB
+        .replace("          CONTRACT: ${{ needs.contract.result }}\n", "")
+        .replace(" \"contract=$CONTRACT\"", "")
+        .replace(
+            "      # Each job's",
+            "      # CONTRACT: ${{ needs.contract.result }} \"contract=$CONTRACT\"\n      # Each job's",
+        );
+    assert_eq!(
+        lane_wiring_problems(&commented, "compliance"),
+        ["contract: the results step has no env line reading needs.contract.result"]
     );
 }
