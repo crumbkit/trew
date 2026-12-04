@@ -38,7 +38,9 @@ const RESULTS: [&str; 14] = [
 /// Each rule is `/rules/<group>/<id>`, from the imposed set, with no
 /// checker, so the page shows it in its written section; its `result` is
 /// `within`, `over`, `unreadable`, `stale` or `no_run`. Each group is
-/// `/rules/groups/<name>`. `board.version` is `trew <version>`, which is
+/// `/rules/groups/<name>`. An adopted rule's `groups` names its standard,
+/// then its concern group when trew's index names one, and a group counts
+/// every rule whose `groups` names it. `board.version` is `trew <version>`, which is
 /// not the number Board's own schema asks for, and `board.rules_from` is
 /// standards.toml's `set`. Every other field is empty, zero or null.
 #[must_use]
@@ -92,7 +94,10 @@ fn rule(result: &Judged) -> Value {
     json!({
         "id": format!("{IMPOSED_ROOT}/{}/{}", result.group, result.id),
         "source": "imposed",
-        "groups": [group_id(&result.group)],
+        "groups": std::iter::once(&result.group)
+            .chain(&result.concern)
+            .map(|name| group_id(name))
+            .collect::<Vec<_>>(),
         "requirement": result.text,
         "purpose": Value::Null,
         "kind": "standing",
@@ -139,7 +144,11 @@ fn groups(standards: &Standards, judged: &[Judged]) -> Vec<Value> {
             for word in RESULTS {
                 let count = judged
                     .iter()
-                    .filter(|rule| rule.group == group.name && rule.verdict.word() == word)
+                    .filter(|rule| {
+                        (rule.group == group.name
+                            || rule.concern.as_deref() == Some(group.name.as_str()))
+                            && rule.verdict.word() == word
+                    })
                     .count();
                 counts.insert(word.to_owned(), json!(count));
             }

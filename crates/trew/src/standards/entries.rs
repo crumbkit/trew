@@ -6,8 +6,9 @@ use std::path::Path;
 
 use toml::Spanned;
 
+use super::concern::shared_group;
 use super::file::{File, ReviewedEntry, date_of, line_of};
-use super::{LOCAL_GROUP, RESERVED_GROUP, STANDARDS_FILE, StandardsError};
+use super::{LOCAL_GROUP, RESERVED_GROUP, STANDARDS_FILE, StandardsError, StandardsWarning};
 use crate::rule::{DEFAULT_MAX_AGE_DAYS, MAX_AGE_DAYS_CAP, is_word};
 use crate::{Group, Reviewed, Rule};
 
@@ -108,11 +109,14 @@ fn reviewed_of(reviewed: &Spanned<ReviewedEntry>, text: &str) -> Result<Reviewed
 
 /// Returns the groups that `file` declares with `[[group]]`. A group's
 /// name is a word that no other group, adopted standard or `local` has,
-/// and is not `groups`.
+/// and is not `groups`. A group named with a shared concern group's id is
+/// that group and takes its title; a different `title` adds a warning to
+/// `warnings`.
 pub(super) fn groups(
     file: &File,
     text: &str,
     adopted: &[String],
+    warnings: &mut Vec<StandardsWarning>,
 ) -> Result<Vec<Group>, StandardsError> {
     let mut names: BTreeSet<String> = adopted.iter().cloned().collect();
     file.group
@@ -139,7 +143,21 @@ pub(super) fn groups(
                     format!("the group name {name} is taken by another group or an adopted standard"),
                 ));
             }
-            let title = entry.title.clone().unwrap_or_else(|| name.clone());
+            let title = match (shared_group(name), &entry.title) {
+                (Some(shared), Some(title)) if *title != shared.title => {
+                    warnings.push(StandardsWarning::new(
+                        "group_title",
+                        line_of(text, start),
+                        format!(
+                            "the group {name} is the shared concern group titled {:?}, so trew uses that title and not {title:?}; remove `title`, or give the group a name of its own",
+                            shared.title
+                        ),
+                    ));
+                    shared.title.clone()
+                }
+                (Some(shared), _) => shared.title.clone(),
+                (None, title) => title.clone().unwrap_or_else(|| name.clone()),
+            };
             Ok(Group::new(name.clone(), title, true))
         })
         .collect()

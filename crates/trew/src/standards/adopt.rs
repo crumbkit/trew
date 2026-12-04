@@ -6,8 +6,9 @@ use std::io;
 use std::path::Path;
 
 use super::adoption::{self, Unread};
+use super::concern::{self, Lookup};
 use super::file::{File, line_of};
-use super::{Inside, LOCAL_GROUP, RESERVED_GROUP, StandardsError, inside};
+use super::{Inside, LOCAL_GROUP, RESERVED_GROUP, StandardsError, StandardsWarning, inside};
 use crate::Rule;
 
 /// The rules of every adopted file and their groups, in `[[adopt]]` order.
@@ -16,6 +17,8 @@ pub(super) struct Adopted {
     pub(super) rules: Vec<Rule>,
     /// Each group, once, in the order its first rule came.
     pub(super) groups: Vec<String>,
+    /// Each adopted rule that trew's index of its standard lacks.
+    pub(super) warnings: Vec<StandardsWarning>,
 }
 
 /// Reads each file that `file`, the standards.toml whose text is `text`,
@@ -25,6 +28,7 @@ pub(super) fn read_all(root: &Path, file: &File, text: &str) -> Result<Adopted, 
     let mut adopted = Adopted {
         rules: Vec::new(),
         groups: Vec::new(),
+        warnings: Vec::new(),
     };
     let mut names = BTreeSet::new();
     for entry in &file.adopt {
@@ -91,7 +95,7 @@ pub(super) fn read_all(root: &Path, file: &File, text: &str) -> Result<Adopted, 
                 format!("the adopted file {}: {message}", path.display()),
             ),
         })?;
-        for rule in rules {
+        for mut rule in rules {
             if rule.group == LOCAL_GROUP || rule.group == RESERVED_GROUP {
                 return Err(at(
                     "adopted_invalid",
@@ -114,6 +118,20 @@ pub(super) fn read_all(root: &Path, file: &File, text: &str) -> Result<Adopted, 
             }
             if !adopted.groups.contains(&rule.group) {
                 adopted.groups.push(rule.group.clone());
+            }
+            match concern::lookup(&rule.group, &rule.id) {
+                Lookup::Group(group) => rule.concern = Some(group),
+                Lookup::Missing { commit } => adopted.warnings.push(StandardsWarning::new(
+                    "not_indexed",
+                    line_of(text, entry.span().start),
+                    format!(
+                        "{} is not in trew's index of {} at commit {commit}, so the report shows it only under {}; a trew release with a newer index puts it in its concern group",
+                        rule.name(),
+                        rule.group,
+                        rule.group
+                    ),
+                )),
+                Lookup::NoIndex => {}
             }
             adopted.rules.push(rule);
         }

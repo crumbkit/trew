@@ -75,3 +75,17 @@ fn a_rule_id_that_is_not_a_word_is_refused_and_its_twin_is_read() {
         .is_ok()
     );
 }
+
+#[test]
+fn a_swift_standards_map_is_read_into_its_own_group_and_an_unknown_schema_is_still_refused() {
+    let text = "[[binding]]\nrule = \"BASE-44\"\n";
+    let rules = read("swift-standards/adoption/v1", text).unwrap();
+    let names: Vec<String> = rules.iter().map(Rule::name).collect();
+    assert_eq!(names, ["swift-standards/BASE-44"]);
+    assert_eq!(
+        read("kotlin-standards/adoption/v1", text),
+        Err(Unread::UnknownSchema(
+            "kotlin-standards/adoption/v1".to_owned()
+        ))
+    );
+}

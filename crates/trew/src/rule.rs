@@ -20,6 +20,11 @@ pub struct Rule {
     pub group: String,
     /// The rule's id within its group, such as `BASE-50` or `readme`.
     pub id: String,
+    /// The concern group that the rule's standard names for it, such as
+    /// `language-version` for `rust-standards/BASE-58`, from trew's index
+    /// of the standard. `None` for a rule standards.toml writes itself, and
+    /// for an adopted rule that the index lacks.
+    pub concern: Option<String>,
     /// What the rule requires, as prose.
     pub text: String,
     /// How the rule is checked, as prose. trew never runs it.
@@ -63,7 +68,8 @@ pub struct Group {
 
 impl Rule {
     /// Returns the rule `id` of `group`, requiring `text` and checked as
-    /// `check` says, with the default maximum age and no review.
+    /// `check` says, with no concern group, the default maximum age and no
+    /// review.
     #[must_use]
     pub fn new(
         group: impl Into<String>,
@@ -74,6 +80,7 @@ impl Rule {
         Self {
             group: group.into(),
             id: id.into(),
+            concern: None,
             text: text.into(),
             check: check.into(),
             max_age_days: DEFAULT_MAX_AGE_DAYS,

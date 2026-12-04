@@ -55,6 +55,32 @@
         "written": 0,
         "zero": 0
       },
+      "id": "/rules/groups/concurrency",
+      "state": "passing",
+      "suites": {
+        "fail": 0,
+        "no_run": 0,
+        "pass": 0
+      },
+      "title": "Concurrency and deadlines"
+    },
+    {
+      "counts": {
+        "behind": 0,
+        "matched": 0,
+        "missing": 0,
+        "missing_measure": 0,
+        "no_run": 0,
+        "not_zero": 0,
+        "over": 0,
+        "stale": 0,
+        "unlinked": 0,
+        "unmeasured": 0,
+        "unreadable": 0,
+        "within": 1,
+        "written": 0,
+        "zero": 0
+      },
       "id": "/rules/groups/scan",
       "state": "passing",
       "suites": {
@@ -110,7 +136,8 @@
       "files": [],
       "findings": [],
       "groups": [
-        "/rules/groups/rust-standards"
+        "/rules/groups/rust-standards",
+        "/rules/groups/concurrency"
       ],
       "id": "/rules/rust-standards/BASE-50",
       "judged_by": null,

@@ -39,7 +39,10 @@ test keeps equal.
   refusing unknown keys, and keeps each value's position so a refusal
   names its line. A path that standards.toml names, an adopted file or a
   layout folder, must resolve under the repository's root, links
-  included. `standards/adoption.rs` reads the adoption maps.
+  included. `standards/adoption.rs` reads the adoption maps, and
+  `standards/concern.rs` gives each adopted rule its concern group from
+  the copies under `crates/trew/standards/`, which are compiled into the
+  library and read once.
 - **Processes.** `git.rs` is the one module that starts a process: git,
   with fixed arguments, through crumbkit-process, in a process group of
   its own with a 30-second deadline and a 64 KiB limit on each stream.

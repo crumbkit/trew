@@ -22,6 +22,7 @@ fn standards() -> Standards {
             Group::new("local", "Local rules", false),
         ],
         layout: None,
+        warnings: Vec::new(),
     }
 }
 

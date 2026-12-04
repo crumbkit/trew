@@ -1,0 +1,101 @@
+#!/bin/sh
+# Writes trew's embedded copies of crumbkit's shared concern groups and of
+# each language standard's rule groups, under crates/trew/standards/:
+#
+#   scripts/refresh-standards <dir> standards=<commit> \
+#     rust-standards=<commit> typescript-standards=<commit> \
+#     swift-standards=<commit>
+#
+# <dir> holds a clone of each repository under its own name, such as
+# <dir>/rust-standards, and each clone must already hold its commit (fetch
+# first). The script reads each commit with `git archive`, so it never
+# changes a clone's checkout.
+#
+# groups.toml is crumbkit/standards' groups.toml at its commit, with
+# `source` and `commit` keys in front. <standard>.toml maps each rule id of
+# the standard's profiles to its concern group, as crumbkit/standards'
+# bin/rule-groups prints them at the standards commit, and names both
+# commits. The script stops with 2 and writes nothing when an argument is
+# missing or unknown, a commit cannot be read, or rule-groups fails.
+set -eu
+
+refuse() {
+  echo "refresh-standards: $1" >&2
+  exit 2
+}
+
+[ $# -eq 5 ] || refuse "usage: refresh-standards <dir> standards=<commit> rust-standards=<commit> typescript-standards=<commit> swift-standards=<commit>"
+dir=$1
+shift
+
+standards_commit=
+rust_commit=
+typescript_commit=
+swift_commit=
+for pair in "$@"; do
+  name=${pair%%=*}
+  commit=${pair#*=}
+  case $commit in
+    *[!0-9a-f]* | "") refuse "$pair does not name a commit as 40 lowercase hex digits" ;;
+  esac
+  [ ${#commit} -eq 40 ] || refuse "$pair does not name a commit as 40 lowercase hex digits"
+  case $name in
+    standards) standards_commit=$commit ;;
+    rust-standards) rust_commit=$commit ;;
+    typescript-standards) typescript_commit=$commit ;;
+    swift-standards) swift_commit=$commit ;;
+    *) refuse "$name is not one of standards, rust-standards, typescript-standards and swift-standards" ;;
+  esac
+done
+[ -n "$standards_commit" ] && [ -n "$rust_commit" ] && [ -n "$typescript_commit" ] && [ -n "$swift_commit" ] ||
+  refuse "name each of standards, rust-standards, typescript-standards and swift-standards once"
+
+out=$(cd "$(dirname "$0")/.." && pwd)/crates/trew/standards
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+
+# extract <repository> <commit> copies the repository's tree at the commit
+# into $work/<repository>.
+extract() {
+  mkdir "$work/$1"
+  git -C "$dir/$1" archive --format=tar "$2" | tar -x -C "$work/$1" ||
+    refuse "cannot read $1 at $2 in $dir/$1; fetch it first"
+}
+
+extract standards "$standards_commit"
+mkdir "$work/out"
+{
+  echo "# Copied by scripts/refresh-standards from crumbkit/standards' groups.toml"
+  echo "# at the commit below. Do not edit; run the script."
+  echo "source = \"crumbkit/standards\""
+  echo "commit = \"$standards_commit\""
+  echo
+  cat "$work/standards/groups.toml"
+} >"$work/out/groups.toml"
+
+for pair in "rust-standards $rust_commit" "typescript-standards $typescript_commit" "swift-standards $swift_commit"; do
+  standard=${pair% *}
+  commit=${pair#* }
+  extract "$standard" "$commit"
+  sh "$work/standards/bin/rule-groups" "$work/$standard" "$work/standards/groups.toml" >"$work/$standard.groups" ||
+    refuse "rule-groups refused $standard at $commit"
+  {
+    echo "# Written by scripts/refresh-standards from crumbkit/$standard at"
+    echo "# \`commit\`, with bin/rule-groups of crumbkit/standards at"
+    echo "# \`groups_commit\`. Each rule id of the standard's profiles names its"
+    echo "# concern group. Do not edit; run the script."
+    echo "standard = \"$standard\""
+    echo "source = \"crumbkit/$standard\""
+    echo "commit = \"$commit\""
+    echo "groups_commit = \"$standards_commit\""
+    echo
+    echo "[rules]"
+    awk '{ printf "\"%s\" = \"%s\"\n", $1, $2 }' "$work/$standard.groups"
+  } >"$work/out/$standard.toml"
+done
+
+mkdir -p "$out"
+for file in "$work/out"/*.toml; do
+  cp "$file" "$out/"
+done
+echo "refresh-standards: wrote groups.toml and the three standards' indexes to $out"

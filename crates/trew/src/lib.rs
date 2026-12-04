@@ -55,7 +55,7 @@ pub use self::rule::{DEFAULT_MAX_AGE_DAYS, Group, MAX_AGE_DAYS_CAP, Reviewed, Ru
 pub use self::schemas::{results_schema, standards_schema};
 pub use self::standards::{
     LAYOUT_WARN_PERCENT, LOCAL_GROUP, Layout, STANDARDS_FILE, STANDARDS_SCHEMA, STARTER,
-    SizeWarning, Standards, StandardsError, parse, read, size_warnings,
+    SizeWarning, Standards, StandardsError, StandardsWarning, parse, read, size_warnings,
 };
 
 /// Replaces the file at `path` with `bytes` through a temporary file, a

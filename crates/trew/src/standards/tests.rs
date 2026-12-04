@@ -217,7 +217,7 @@ fn a_rule_records_its_own_review_inline() {
 }
 
 #[test]
-fn a_group_is_read_between_the_adopted_groups_and_local_with_its_title() {
+fn a_group_is_read_between_the_adopted_and_concern_groups_and_local_with_its_title() {
     let declarations = read_files(&[
         (
             "standards.toml",
@@ -237,6 +237,7 @@ fn a_group_is_read_between_the_adopted_groups_and_local_with_its_title() {
         groups,
         [
             ("rust-standards", "rust-standards", false),
+            ("security", "Secrets and safety", false),
             ("scan", "Secret scan", true),
             ("audit", "audit", true),
             ("local", "Local rules", false),
@@ -600,4 +601,162 @@ fn the_adopted_files_are_kept_in_adopt_order() {
     ])
     .unwrap();
     assert_eq!(standards.adopted, [Path::new("r.toml")]);
+}
+
+/// Returns a rust-standards adoption map that binds each of `rules`.
+fn map_binding(schema: &str, rules: &[&str]) -> String {
+    let mut map = format!("schema = \"{schema}\"\n");
+    for rule in rules {
+        map.push_str(&format!("[[binding]]\nrule = \"{rule}\"\n"));
+    }
+    map
+}
+
+/// Reads a standards.toml of `HEAD`, an `[[adopt]]` of `r.toml` and
+/// `body`, beside `r.toml` holding `map`.
+fn read_adopting(map: &str, body: &str) -> Standards {
+    read_files(&[
+        (
+            "standards.toml",
+            &format!("{HEAD}[[adopt]]\nfile = \"r.toml\"\n{body}"),
+        ),
+        ("r.toml", map),
+    ])
+    .unwrap()
+}
+
+/// Returns each group's name and title.
+fn groups_of(standards: &Standards) -> Vec<(&str, &str)> {
+    standards
+        .groups
+        .iter()
+        .map(|group| (group.name.as_str(), group.title.as_str()))
+        .collect()
+}
+
+#[test]
+fn a_bound_adopted_rule_carries_its_concern_group_and_its_twin_missing_from_the_index_warns() {
+    let map = map_binding("rust-standards/adoption/v1", &["BASE-58", "BASE-9999"]);
+    let standards = read_adopting(&map, "");
+    let concerns: Vec<(String, Option<&str>)> = standards
+        .rules
+        .iter()
+        .map(|rule| (rule.name(), rule.concern.as_deref()))
+        .collect();
+    assert_eq!(
+        concerns,
+        [
+            (
+                "rust-standards/BASE-58".to_owned(),
+                Some("language-version")
+            ),
+            ("rust-standards/BASE-9999".to_owned(), None),
+        ]
+    );
+    let warnings: Vec<(&str, Option<usize>)> = standards
+        .warnings
+        .iter()
+        .map(|warning| (warning.code.as_str(), warning.line))
+        .collect();
+    assert_eq!(warnings, [("trew::standards::not_indexed", Some(4))]);
+    let message = &standards.warnings.first().unwrap().message;
+    assert!(message.contains("rust-standards/BASE-9999"), "{message}");
+    assert!(
+        message.contains("3ecc7f5764b4cb3b0be4a3327b21512e0a1c1361"),
+        "{message}"
+    );
+    let indexed = read_adopting(&map_binding("rust-standards/adoption/v1", &["BASE-58"]), "");
+    assert_eq!(indexed.warnings, []);
+}
+
+#[test]
+fn a_concern_group_with_an_adopted_member_follows_the_standards_and_one_with_none_is_not_listed() {
+    let standards = read_adopting(
+        &map_binding("rust-standards/adoption/v1", &["BASE-58", "LIB-4"]),
+        "",
+    );
+    assert_eq!(
+        groups_of(&standards),
+        [
+            ("rust-standards", "rust-standards"),
+            ("language-version", "Language version"),
+            ("local", "Local rules"),
+        ]
+    );
+    let none = read_adopting(
+        &map_binding("rust-standards/adoption/v1", &["BASE-9999"]),
+        "",
+    );
+    assert_eq!(
+        groups_of(&none),
+        [
+            ("rust-standards", "rust-standards"),
+            ("local", "Local rules")
+        ]
+    );
+}
+
+#[test]
+fn a_group_named_with_a_shared_id_is_that_concern_group_with_the_shared_title() {
+    let map = map_binding("rust-standards/adoption/v1", &["BASE-58"]);
+    for body in [
+        "[[group]]\nname = \"language-version\"\n",
+        "[[group]]\nname = \"language-version\"\ntitle = \"Language version\"\n",
+    ] {
+        let standards = read_adopting(&map, body);
+        assert_eq!(
+            groups_of(&standards),
+            [
+                ("rust-standards", "rust-standards"),
+                ("language-version", "Language version"),
+                ("local", "Local rules"),
+            ],
+            "{body}"
+        );
+        assert!(standards.group("language-version").unwrap().supplied);
+        assert_eq!(standards.warnings, [], "{body}");
+    }
+}
+
+#[test]
+fn a_shared_group_given_another_title_warns_and_keeps_the_shared_title_and_a_local_group_keeps_its_own()
+ {
+    let map = map_binding("rust-standards/adoption/v1", &[]);
+    let standards = read_adopting(
+        &map,
+        "[[group]]\nname = \"language-version\"\ntitle = \"Pinned versions\"\n",
+    );
+    assert_eq!(
+        standards.group("language-version").unwrap().title,
+        "Language version"
+    );
+    let warnings: Vec<(&str, Option<usize>)> = standards
+        .warnings
+        .iter()
+        .map(|warning| (warning.code.as_str(), warning.line))
+        .collect();
+    assert_eq!(warnings, [("trew::standards::group_title", Some(7))]);
+    let local = read_adopting(
+        &map,
+        "[[group]]\nname = \"scan\"\ntitle = \"Secret scan\"\n",
+    );
+    assert_eq!(local.group("scan").unwrap().title, "Secret scan");
+    assert_eq!(local.warnings, []);
+}
+
+#[test]
+fn a_swift_standards_map_is_read_with_its_concern_groups() {
+    let standards = read_adopting(
+        &map_binding("swift-standards/adoption/v1", &["BASE-44"]),
+        "",
+    );
+    let rule = standards.rule("swift-standards/BASE-44").unwrap();
+    assert_eq!(rule.concern.as_deref(), Some("language-version"));
+}
+
+#[test]
+fn a_local_rule_has_no_concern_group() {
+    let standards = read_body(README).unwrap();
+    assert_eq!(standards.rule("local/readme").unwrap().concern, None);
+    assert_eq!(standards.warnings, []);
 }

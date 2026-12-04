@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "trew/validate/v1",
-  "description": "How many rules and groups standards.toml declares, and each layout file past 80% of max_words.",
+  "description": "How many rules and groups standards.toml declares, each layout file past 80% of max_words, and each group warning.",
   "type": "object",
   "properties": {
     "data": {
@@ -631,6 +631,39 @@
     "failures"
   ],
   "$defs": {
+    "GroupWarning": {
+      "description": "A warning about a group, as `trew validate` prints it: an adopted rule\nmissing from trew's index of its standard, or a `[[group]]` whose\ntitle differs from its shared concern group's.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "description": "Why, `trew::standards::not_indexed` or `trew::standards::group_title`.",
+          "type": "string"
+        },
+        "file": {
+          "description": "The file, from the repository's root.",
+          "type": "string"
+        },
+        "line": {
+          "description": "The line, from 1.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint",
+          "minimum": 0
+        },
+        "message": {
+          "description": "What trew did and what to do next.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "file",
+        "line",
+        "message"
+      ]
+    },
     "SizeLine": {
       "description": "A layout file past 80% of `max_words`, as `trew validate` prints it.",
       "type": "object",
@@ -662,6 +695,13 @@
       "description": "What `trew validate` read.",
       "type": "object",
       "properties": {
+        "group_warnings": {
+          "description": "Each warning about a group. None fails a run.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/GroupWarning"
+          }
+        },
         "groups": {
           "description": "The groups, in order.",
           "type": "array",
@@ -701,7 +741,8 @@
         "reviewed",
         "groups",
         "layout",
-        "warnings"
+        "warnings",
+        "group_warnings"
       ]
     }
   }

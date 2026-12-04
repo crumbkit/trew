@@ -143,7 +143,10 @@ pub(super) struct GroupEntry {
     /// group of an adopted file.
     #[schemars(with = "String")]
     pub(super) name: Spanned<String>,
-    /// The group's title on the compliance page, its name unless set.
+    /// The group's title on the compliance page, its name unless set. A
+    /// group named with a shared concern group's id, such as
+    /// `language-version`, takes that group's title, and trew warns when
+    /// this differs.
     #[serde(default)]
     pub(super) title: Option<String>,
 }
