@@ -193,3 +193,24 @@ fn a_review_dated_after_today_is_flagged_and_its_twin_dated_today_is_not() {
     let today = judge(&standards(Some(TODAY)), &Supplied::default(), TODAY);
     assert!(!today.first().unwrap().review_after_today());
 }
+
+/// Names every verdict with no wildcard arm, so adding a verdict fails to
+/// compile here. When it does, also name the new verdict in trew-cli's
+/// `row()` in crates/trew-cli/src/rows.rs, whose wildcard arm would
+/// otherwise show it as stale.
+#[test]
+fn every_verdict_is_named_where_trew_cli_maps_verdicts_to_states() {
+    for verdict in [
+        Verdict::Over,
+        Verdict::Unreadable,
+        Verdict::Stale,
+        Verdict::NoRun,
+        Verdict::Within,
+    ] {
+        let current = match verdict {
+            Verdict::Over | Verdict::Unreadable | Verdict::Stale | Verdict::NoRun => false,
+            Verdict::Within => true,
+        };
+        assert_eq!(current, verdict == Verdict::Within);
+    }
+}

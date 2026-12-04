@@ -39,9 +39,23 @@ pub(crate) struct ResultsFile {
     rules: Vec<ResultEntry>,
 }
 
-/// What a script found for one rule.
+/// What a script found for one rule. A blank `output`, `code` or
+/// `message` counts as absent, so the schema allows one with any result.
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
+#[schemars(extend("allOf" = [
+    {
+        "if": {"required": ["result"], "properties": {"result": {"not": {"const": "fail"}}}},
+        "then": {"properties": {"output": {"pattern": "^\\s*$"}}}
+    },
+    {
+        "if": {"required": ["result"], "properties": {"result": {"not": {"const": "not_run"}}}},
+        "then": {"properties": {
+            "code": {"pattern": "^\\s*$"},
+            "message": {"pattern": "^\\s*$"}
+        }}
+    }
+]))]
 struct ResultEntry {
     /// The rule's full name, `<group>/<id>`: a rule that standards.toml or
     /// an adopted file declares, such as `local/readme`, or a rule of a
@@ -54,14 +68,16 @@ struct ResultEntry {
     text: Option<String>,
     /// What the script found: `pass`, `fail` or `not_run`.
     result: Word,
-    /// For `fail` only, what the script printed about the failure.
+    /// For `fail` only, what the script printed about the failure. A
+    /// blank value counts as absent.
     #[serde(default)]
     output: Option<String>,
     /// For `not_run` only, why, as a failure code such as
-    /// `team::scans::timeout`.
+    /// `team::scans::timeout`. A blank value counts as absent.
     #[serde(default)]
     code: Option<String>,
-    /// For `not_run` only, what happened, as one sentence.
+    /// For `not_run` only, what happened, as one sentence. A blank value
+    /// counts as absent.
     #[serde(default)]
     message: Option<String>,
 }
@@ -276,8 +292,9 @@ fn too_large(bytes: u64) -> Result<(), String> {
 /// `unreadable` when a file cannot be read; `too_large` when it holds more
 /// than [`RESULTS_MAX_BYTES`]; `invalid` when it is not JSON, breaks the
 /// schema, gives `text` for a declared rule or none for a group's rule,
-/// gives a code that is not a failure code, or gives `output` with a result
-/// other than `fail` or `code` or `message` with one other than `not_run`; `unknown_id` for a rule that
+/// gives a code that is not a failure code, or gives a non-blank `output`
+/// with a result other than `fail` or a non-blank `code` or `message`
+/// with one other than `not_run`; `unknown_id` for a rule that
 /// standards.toml neither declares nor puts in a `[[group]]`; and
 /// `duplicate_id` for a rule given twice, in one file or across files.
 pub fn read_results(
@@ -312,7 +329,7 @@ fn unreadable(error: &io::Error) -> String {
 
 /// Returns the result that `entry` gives, or the reason and the sentence
 /// that refuse it.
-fn found(entry: ResultEntry, standards: &Standards) -> Result<Found, (&'static str, String)> {
+fn found(mut entry: ResultEntry, standards: &Standards) -> Result<Found, (&'static str, String)> {
     let Some((group, id)) = entry
         .id
         .split_once('/')
@@ -359,6 +376,12 @@ fn found(entry: ResultEntry, standards: &Standards) -> Result<Found, (&'static s
             ),
         ));
     }
+    // A blank field counts as absent, so a script that writes every field
+    // for every entry, empty where it has nothing to say, is read.
+    let given = |value: Option<String>| value.filter(|value| !value.trim().is_empty());
+    entry.output = given(entry.output);
+    entry.code = given(entry.code);
+    entry.message = given(entry.message);
     let fields = [
         (&entry.output, Word::Fail, "output", "fail"),
         (&entry.code, Word::NotRun, "code", "not_run"),

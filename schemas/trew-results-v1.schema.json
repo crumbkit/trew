@@ -2,10 +2,57 @@
   "$defs": {
     "ResultEntry": {
       "additionalProperties": false,
-      "description": "What a script found for one rule.",
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "result": {
+                "not": {
+                  "const": "fail"
+                }
+              }
+            },
+            "required": [
+              "result"
+            ]
+          },
+          "then": {
+            "properties": {
+              "output": {
+                "pattern": "^\\s*$"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "result": {
+                "not": {
+                  "const": "not_run"
+                }
+              }
+            },
+            "required": [
+              "result"
+            ]
+          },
+          "then": {
+            "properties": {
+              "code": {
+                "pattern": "^\\s*$"
+              },
+              "message": {
+                "pattern": "^\\s*$"
+              }
+            }
+          }
+        }
+      ],
+      "description": "What a script found for one rule. A blank `output`, `code` or\n`message` counts as absent, so the schema allows one with any result.",
       "properties": {
         "code": {
-          "description": "For `not_run` only, why, as a failure code such as\n`team::scans::timeout`.",
+          "description": "For `not_run` only, why, as a failure code such as\n`team::scans::timeout`. A blank value counts as absent.",
           "type": "string"
         },
         "id": {
@@ -13,11 +60,11 @@
           "type": "string"
         },
         "message": {
-          "description": "For `not_run` only, what happened, as one sentence.",
+          "description": "For `not_run` only, what happened, as one sentence. A blank value\ncounts as absent.",
           "type": "string"
         },
         "output": {
-          "description": "For `fail` only, what the script printed about the failure.",
+          "description": "For `fail` only, what the script printed about the failure. A\nblank value counts as absent.",
           "type": "string"
         },
         "result": {

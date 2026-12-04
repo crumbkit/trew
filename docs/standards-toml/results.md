@@ -14,13 +14,18 @@ Schema is `schemas/trew-results-v1.schema.json`:
 
 `id` is a declared rule's full name, or a rule of a `[[group]]`, which
 also gives its `text`. `result` is `pass`, `fail` or `not_run`. Only
-`fail` takes `output`, and only `not_run` takes `code` and `message`. `trew
-report` refuses the file, writes no report and exits with 1 when it holds
-more than 16 MiB (`trew::results::too_large`), is not such a document or gives a field
-its result does not take (`trew::results::invalid`), names a rule that is neither declared nor in
-a group (`trew::results::unknown_id`), or gives one rule twice, in one
-file or across files (`trew::results::duplicate_id`). It warns about a
-file past 8 MiB.
+`fail` takes `output`, and only `not_run` takes `code` and `message`. A
+blank `output`, `code` or `message` counts as absent, so a script may
+write every field for every entry and leave the ones it does not need
+empty.
+
+`trew report` refuses the file, writes no report and exits with 1 when
+it holds more than 16 MiB (`trew::results::too_large`), is not such a
+document or gives a field its result does not take
+(`trew::results::invalid`), names a rule that is neither declared nor
+in a group (`trew::results::unknown_id`), or gives one rule twice, in
+one file or across files (`trew::results::duplicate_id`). It warns
+about a file past 8 MiB.
 
 ## What the report says
 
