@@ -3,7 +3,7 @@
 //! other standard with the index the repository commits and names in
 //! `[[adopt]] index` (ADR 6).
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io;
 use std::path::{Path, PathBuf};
 
@@ -43,6 +43,7 @@ pub(super) fn read_all(root: &Path, file: &File, text: &str) -> Result<Adopted, 
         warnings: Vec::new(),
     };
     let mut names = BTreeSet::new();
+    let mut index_paths: BTreeMap<String, PathBuf> = BTreeMap::new();
     for entry in &file.adopt {
         let line = line_of(text, entry.span().start);
         let path = Path::new(&entry.get_ref().file);
@@ -50,6 +51,9 @@ pub(super) fn read_all(root: &Path, file: &File, text: &str) -> Result<Adopted, 
             StandardsError::new(reason, standards, Some(line), message)
         };
         let (rules, indexed) = read_one(root, entry.get_ref(), &at)?;
+        if let Indexed::Committed(index, index_path) = &indexed {
+            check_one_index(&mut index_paths, index, index_path, &at)?;
+        }
         for mut rule in rules {
             if rule.group == LOCAL_GROUP || rule.group == RESERVED_GROUP {
                 return Err(at(
@@ -249,6 +253,33 @@ fn check_index(
     Ok(())
 }
 
+/// Refuses `index`, read from `path`, when an earlier `[[adopt]]` entry
+/// named another index of the same standard, so that one standard's rules
+/// are never joined from two indexes or two commits; records it otherwise.
+fn check_one_index(
+    index_paths: &mut BTreeMap<String, PathBuf>,
+    index: &Index,
+    path: &Path,
+    at: &impl Fn(&str, String) -> StandardsError,
+) -> Result<(), StandardsError> {
+    match index_paths.get(&index.standard) {
+        Some(first) if first != path => Err(at(
+            "index_mismatch",
+            format!(
+                "the index {} is a second index of {}, which {} already indexes; name one index for every map of a standard",
+                path.display(),
+                index.standard,
+                first.display()
+            ),
+        )),
+        Some(_) => Ok(()),
+        None => {
+            index_paths.insert(index.standard.clone(), path.to_path_buf());
+            Ok(())
+        }
+    }
+}
+
 /// Gives `rule` the concern group its index names, or returns the warning
 /// at standards.toml's `line` that leaves it under its standard only.
 fn join_concern(rule: &mut Rule, indexed: &Indexed, line: usize) -> Option<StandardsWarning> {
@@ -264,7 +295,7 @@ fn join_concern(rule: &mut Rule, indexed: &Indexed, line: usize) -> Option<Stand
                 "unknown_concern",
                 line,
                 format!(
-                    "{} is in the concern group {group} in the index {}, which trew's list of concern groups lacks, so the report shows it only under {}; a trew release with a newer list of groups puts it there",
+                    "{} is in the concern group {group} in the index {}, which trew's list of concern groups lacks, so the report shows it only under {}; fix the index if it was edited by hand, or write it again with scripts/write-index, and if the group is new, a trew release with a newer list of groups puts it there",
                     rule.name(),
                     path.display(),
                     rule.group

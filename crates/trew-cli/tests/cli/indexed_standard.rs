@@ -335,3 +335,57 @@ fn an_index_naming_an_unknown_concern_group_warns_and_reports_the_rule_under_its
     );
     assert_eq!(warning_codes(example(&[]).path()), Vec::<String>::new());
 }
+
+#[test]
+fn two_maps_of_one_standard_naming_different_indexes_are_refused_and_their_twin_sharing_one_validates()
+ {
+    let second_map = map_of("example-standards/adoption/v1", &["EX-3"]);
+    let other_commit = index_of(
+        "example-standards",
+        &[("EX-1", "language-version"), ("EX-3", "testing")],
+    )
+    .replace(COMMIT, "3333333333333333333333333333333333333333");
+    let standards_two = |second_index: &str| {
+        format!(
+            "{}[[adopt]]\nfile = \"second.toml\"\nindex = \"{second_index}\"\n",
+            standards()
+        )
+    };
+    let dir = example(&[
+        ("standards.toml", &standards_two("standards/second.toml")),
+        ("second.toml", &second_map),
+        ("standards/second.toml", &other_commit),
+    ]);
+    let stderr = refused(dir.path(), "trew::standards::index_mismatch");
+    assert!(stderr.contains("standards/second.toml"), "{stderr}");
+    assert!(stderr.contains(INDEX_PATH), "{stderr}");
+    let shared = index_of(
+        "example-standards",
+        &[
+            ("EX-1", "language-version"),
+            ("EX-2", "testing"),
+            ("EX-3", "testing"),
+        ],
+    );
+    let twin = example(&[
+        ("standards.toml", &standards_two(INDEX_PATH)),
+        ("second.toml", &second_map),
+        (INDEX_PATH, &shared),
+    ]);
+    assert_eq!(warning_codes(twin.path()), Vec::<String>::new());
+}
+
+#[test]
+fn the_unknown_concern_warning_says_to_fix_the_index_as_well_as_to_update_trew() {
+    let unknown = index_of(
+        "example-standards",
+        &[("EX-1", "language-version"), ("EX-2", "flying")],
+    );
+    let dir = example(&[(INDEX_PATH, &unknown)]);
+    let message = validated(dir.path())["group_warnings"][0]["message"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    assert!(message.contains("fix the index"), "{message}");
+    assert!(message.contains("scripts/write-index"), "{message}");
+}

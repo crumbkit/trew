@@ -9,8 +9,9 @@
   index from clones of the standard and of crumbkit/standards, and
   `scripts/refresh-standards` writes the built-in indexes with it. trew
   refuses a missing index (`trew::standards::index_missing`), a malformed
-  one (`index_invalid`), one of another standard (`index_mismatch`) and an
-  index on or of a built-in standard (`index_built_in`), and warns about
+  one (`index_invalid`), one of another standard or a second index of
+  one standard (`index_mismatch`) and an index on or of a built-in
+  standard (`index_built_in`), and warns about
   a rule whose concern group it does not know
   (`trew::standards::unknown_concern`).
   `schemas/trew-index-v1.schema.json` describes the index.

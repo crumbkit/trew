@@ -64,8 +64,12 @@ names.
 | `trew::standards::index_missing` | The index does not exist. |
 | `trew::standards::unreadable` | The index cannot be read. |
 | `trew::standards::index_invalid` | The index is not TOML, has an unknown or missing key, a bad commit or an id that is not a word. |
-| `trew::standards::index_mismatch` | The index's `standard` differs from the map's. |
+| `trew::standards::index_mismatch` | The index's `standard` differs from the map's, or two maps of one standard name different indexes. |
 | `trew::standards::adopted_invalid` | The map breaks its schema, or its standard is named `local`, `groups` or a shared concern group's id. |
+
+trew trusts a committed index: it never checks `commit`, so an edited
+index can put a rule the standard lacks into a concern group. CI can run
+`scripts/write-index` at the named commits and compare.
 
 ## `[[review]]`: a review of a declared rule
 

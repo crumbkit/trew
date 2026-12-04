@@ -31,8 +31,9 @@ adopting repository for no present need, so it waits for one.
 
 - An `index` on a map of a built-in standard, and an index whose
   `standard` is built in: trew refuses both with
-  `trew::standards::index_built_in`, so one standard never has two
-  indexes.
+  `trew::standards::index_built_in`. Two maps of one standard that name
+  different indexes are refused with `trew::standards::index_mismatch`.
+  So one standard never has two indexes.
 - An index read from outside the repository or fetched at run time.
 - A standard named `local`, `groups` or a shared concern group's id,
   because the report names every group `/rules/groups/<name>`.
@@ -40,3 +41,12 @@ adopting repository for no present need, so it waits for one.
   reported under its standard only, with the warning
   `trew::standards::unknown_concern`, until a trew release with a newer
   list.
+
+## Consequences
+
+trew trusts a committed index. It never checks that `commit` exists or
+that the standard at that commit defines each rule, so a hand-edited
+index can put a rule the standard lacks into a shared concern group, and
+the report shows it there with no warning. Checking the commits is out
+of scope. A repository that wants the check runs `scripts/write-index`
+at the named commits in CI and compares the output with its index.

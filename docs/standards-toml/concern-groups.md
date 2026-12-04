@@ -45,11 +45,14 @@ clone.
 A repository that adopts any other standard commits that standard's
 index and names it in `[[adopt]] index` (ADR 6). `scripts/write-index`
 prints it, in the format of the embedded indexes, from clones of the
-standard and of crumbkit/standards:
+standard and of crumbkit/standards. Run it from a checkout of trew,
+because the adopting repository does not have the script, and move its
+output into place only when it succeeds:
 
 ```sh
 scripts/write-index ~/src standards=<commit> ruby-standards=<commit> \
-  source=acme/ruby-standards >standards/ruby-standards.toml
+  source=acme/ruby-standards >/tmp/index.toml &&
+  mv /tmp/index.toml ~/acme/widgets/standards/ruby-standards.toml
 ```
 
 The index holds `standard`, `source` (crumbkit/<standard> unless given),
@@ -57,7 +60,7 @@ The index holds `standard`, `source` (crumbkit/<standard> unless given),
 `[rules]` table of rule ids and concern group ids.
 `schemas/trew-index-v1.schema.json` is its JSON Schema. The script stops
 with 2 and prints nothing when it cannot read a commit or rule-groups
-fails.
+fails, so a redirect straight into the committed index would empty it.
 
 ## Warnings
 
@@ -68,5 +71,5 @@ in its note.
 | Code | When | Next step |
 | --- | --- | --- |
 | `trew::standards::not_indexed` | An adoption map binds a rule that its standard's index lacks, because the rule is newer than the commit the index names. The warning names a committed index's path and commit. The rule is reported under its standard only. | For a built-in standard, use a trew release whose index is newer. For a committed index, run `scripts/write-index` at a newer commit. |
-| `trew::standards::unknown_concern` | A committed index puts a rule in a concern group that trew's copy of `groups.toml` lacks. The rule is reported under its standard only. | Use a trew release with a newer `groups.toml`. |
+| `trew::standards::unknown_concern` | A committed index puts a rule in a concern group that trew's copy of `groups.toml` lacks. The rule is reported under its standard only. | Fix the index if it was edited by hand, or write it again with `scripts/write-index`. If the group is new, use a trew release with a newer `groups.toml`. |
 | `trew::standards::group_title` | A `[[group]]` named with a shared id sets another `title`. trew uses the shared title. | Remove `title`, or give the group a name of its own. |
