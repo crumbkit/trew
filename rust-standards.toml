@@ -1,10 +1,12 @@
 # trew's adoption map of the Rust standards (adoption.md of
 # https://github.com/crumbkit/rust-standards). The standards have no released
-# version yet, so the map names the draft and the commit it was reviewed
-# against, which is also the commit of the shared lane in ci.yml.
+# version yet, so the map names the draft and the commit of its committed
+# index, standards/rust-standards.toml, the first commit with concern groups
+# and version pins. The shared lane in ci.yml stays at an older commit,
+# 375a165, until a change moves it.
 
 schema = "rust-standards/adoption/v1"
-standards = { version = "draft", commit = "375a165a6da33aef97c8ead85f52dfe2756947bf" }
+standards = { version = "draft", commit = "c48abc89c8d209c3ee70daebd296081bc5d24fe3" }
 
 # trew is a library, crates/trew, which reads standards.toml and results
 # files and writes the report, and the `trew` command, crates/trew-cli. It
