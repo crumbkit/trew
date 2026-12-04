@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- trew's own report on main also holds `rust-standards/BASE-58`, which
+  rust-standards.toml binds to rust-toolchain.toml: CI's `compliance` job
+  runs `scripts/language-version.sh` from the checkout and passes its
+  results file to `trew report` beside the lanes' results (ADR 5).
+
 ## 0.1.0
 
 - Each `v*` tag publishes a GitHub release with a Linux x86_64 `trew`

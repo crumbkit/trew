@@ -18,6 +18,18 @@ profiles = ["base", "library", "cli", "child-process"]
 # on the terms the first pull request's review recommended. `owner` names
 # the role that decided, because this public repository names no person.
 
+# The language-version rule, which the rollout plan the owner approved in
+# /projects/compliance-site/answers/20261204T1408Z-2655 binds in every
+# crumbkit repository on the compliance page.
+[[binding]]
+rule = "BASE-58"
+owners = ["rust-toolchain.toml"]
+checks = [
+  "scripts/language-version.sh, which the `compliance` job in .github/workflows/ci.yml runs from the checkout after each push to main and each run started by hand on main",
+  "review of the `rustup toolchain install` steps in .github/workflows/ci.yml, .github/workflows/release.yml and .github/workflows/advisories.yml",
+]
+note = "rust-toolchain.toml's `channel` names an exact Rust release, and every job in ci.yml, release.yml and advisories.yml that builds runs `rustup toolchain install`, which installs the release it names. Dependabot proposes each new release."
+
 # Accepted by the owner with the corrected wording. The change that made
 # CI publish trew's own report later added the `compliance` line and moved
 # the `advisories` line to advisories.yml; the owner's acceptance above
@@ -31,7 +43,7 @@ requirement = """
 - Lane: `contract` in .github/workflows/ci.yml, on each pull request and each push to main. It installs compliance-site at a pinned commit and runs tests/compliance_site.rs, which builds a compliance page from trew's report. Its budget is twenty minutes, most of it the install.
 - Lane: `semver` in .github/workflows/ci.yml, on each pull request once trew has a published release (LIB-7). It runs cargo-semver-checks against the newest `v<major>.<minor>.<patch>` release tag, never a prerelease. Its budget is fifteen minutes.
 - Lane: `advisories` in .github/workflows/advisories.yml, on each push to main, daily at 06:43 UTC and on demand (BASE-29). It does not run on pull requests, and nothing waits for it. It has a workflow of its own so that ci.yml has no scheduled run on main, which would upload no report (ADR 4).
-- Lane: `compliance` in .github/workflows/ci.yml, on each push to main and each run started by hand on main, after `lane` and `contract` whatever their results, unless a newer push cancelled the run. It writes trew's own report from their results with scripts/compliance-results.sh and uploads it as the artifact `compliance`, which compliance-site reads. Nothing waits for it. Its budget is ten minutes.
+- Lane: `compliance` in .github/workflows/ci.yml, on each push to main and each run started by hand on main, after `lane` and `contract` whatever their results, unless a newer push cancelled the run. It writes trew's own report from their results with scripts/compliance-results.sh and from the BASE-58 result of scripts/language-version.sh, run from the checkout, and uploads it as the artifact `compliance`, which compliance-site reads. Nothing waits for it. Its budget is ten minutes.
 - Lane: `release` in .github/workflows/release.yml, on each pushed `v*` tag. It checks advisories (BASE-29), builds the Linux x86_64 binary with `cargo auditable` (BASE-30), refuses a tag that differs from the binary's version, and publishes the binary and its SHA-256 as a GitHub release. Its budget is twenty minutes.
 - Branch protection requires no check yet. The owner sets the required checks to `lane / lane`, `contract` and `semver` once the first pull request has run them.
 """
