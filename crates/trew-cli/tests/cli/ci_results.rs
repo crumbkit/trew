@@ -1,6 +1,7 @@
 //! scripts/compliance-results.sh, which CI's `compliance` job runs to turn
-//! each lane job's result into trew's own results file. Each refusal has an
-//! admitted twin.
+//! each lane job's result into trew's own results file, and the job's
+//! wiring of it and of scripts/language-version.sh into trew's own report.
+//! Each refusal has an admitted twin.
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
@@ -12,6 +13,11 @@ use crate::support::{assert_exit, json_of, trew};
 /// The lanes the script, trew's standards.toml and the `needs` of ci.yml's
 /// `compliance` job all name.
 const LANES: [&str; 2] = ["lane", "contract"];
+
+/// The language-version rules that trew's rust-standards.toml binds and
+/// the `language version` step of ci.yml's `compliance` job judges with
+/// scripts/language-version.sh.
+const LANGUAGE_RULES: [&str; 1] = ["rust-standards/BASE-58"];
 
 /// The repository's root.
 fn root() -> PathBuf {
@@ -83,6 +89,15 @@ fn states(report: &Value) -> Vec<(String, String)> {
     states
 }
 
+/// Returns the states of the `local/` rows of `report`, the rules of the
+/// lanes, by rule.
+fn lane_states(report: &Value) -> Vec<(String, String)> {
+    states(report)
+        .into_iter()
+        .filter(|(rule, _)| rule.starts_with("local/"))
+        .collect()
+}
+
 #[test]
 fn the_script_writes_results_that_the_schema_and_trew_report_accept_for_every_result() {
     let document = document_of(&["lane=success", "contract=failure"]);
@@ -103,7 +118,7 @@ fn the_script_writes_results_that_the_schema_and_trew_report_accept_for_every_re
     );
     assert_exit(&output, 0);
     assert_eq!(
-        states(&json_of(&output)),
+        lane_states(&json_of(&output)),
         [
             ("local/contract".to_owned(), "failing".to_owned()),
             ("local/lane".to_owned(), "current".to_owned()),
@@ -117,7 +132,7 @@ fn the_script_writes_results_that_the_schema_and_trew_report_accept_for_every_re
     );
     assert_exit(&output, 0);
     assert_eq!(
-        states(&json_of(&output)),
+        lane_states(&json_of(&output)),
         [
             ("local/contract".to_owned(), "not_readable".to_owned()),
             ("local/lane".to_owned(), "not_readable".to_owned()),
@@ -169,9 +184,16 @@ fn trews_standards_toml_declares_exactly_the_lanes_the_script_judges() {
         .map(|row| row["rule"].as_str().unwrap().to_owned())
         .collect();
     declared.sort();
-    let mut expected: Vec<String> = LANES.iter().map(|lane| format!("local/{lane}")).collect();
+    let mut lanes: Vec<String> = LANES.iter().map(|lane| format!("local/{lane}")).collect();
+    lanes.sort();
+    let mut expected: Vec<String> = lanes
+        .iter()
+        .cloned()
+        .chain(LANGUAGE_RULES.iter().map(|rule| (*rule).to_owned()))
+        .collect();
     expected.sort();
     assert_eq!(declared, expected);
+    let expected = lanes;
     let document = document_of(&["lane=success", "contract=success"]);
     let mut judged: Vec<String> = document["rules"]
         .as_array()
@@ -256,19 +278,23 @@ fn job_lines<'a>(text: &'a str, job: &str) -> Vec<&'a str> {
 }
 
 /// Returns the lines of the step named `results` in the job `job` of a
+/// workflow's `text`, as [`step_lines`] reads them.
+fn results_step_lines<'a>(text: &'a str, job: &str) -> Vec<&'a str> {
+    step_lines(text, job, "results")
+}
+
+/// Returns the lines of the step named `name` in the job `job` of a
 /// workflow's `text`, leaving out comment lines: the lines after its
-/// `- name: results` up to the next line indented no deeper than that one.
+/// `- name: <name>` up to the next line indented no deeper than that one.
 /// Like [`workflow_events`], this reads lines, not YAML, and misses a step
 /// whose `name` is not its first key.
-fn results_step_lines<'a>(text: &'a str, job: &str) -> Vec<&'a str> {
+fn step_lines<'a>(text: &'a str, job: &str, name: &str) -> Vec<&'a str> {
     let lines: Vec<&str> = job_lines(text, job)
         .into_iter()
         .filter(|line| !line.trim_start().starts_with('#'))
         .collect();
-    let Some(start) = lines
-        .iter()
-        .position(|line| line.trim() == "- name: results")
-    else {
+    let key = format!("- name: {name}");
+    let Some(start) = lines.iter().position(|line| line.trim() == key) else {
         return Vec::new();
     };
     let indent = |line: &str| line.len() - line.trim_start().len();
@@ -459,4 +485,221 @@ fn the_lane_wiring_check_ignores_wiring_in_a_comment() {
         lane_wiring_problems(&commented, "compliance"),
         ["contract: the results step has no env line reading needs.contract.result"]
     );
+}
+
+/// Returns the rules that a step's `lines` pass to
+/// scripts/language-version.sh: the words after the script's path up to a
+/// `>`, or `None` when no line runs the script. Like [`workflow_events`],
+/// this reads lines, not shell, and misses a command split across lines.
+fn language_rules(lines: &[&str]) -> Option<Vec<String>> {
+    let rest = lines
+        .iter()
+        .find_map(|line| line.split_once("scripts/language-version.sh"))?
+        .1;
+    Some(
+        rest.split_whitespace()
+            .take_while(|word| *word != ">")
+            .map(str::to_owned)
+            .collect(),
+    )
+}
+
+/// Returns the word after the first `>` in a step's `lines`, the file the
+/// step writes its results to.
+fn redirect_target(lines: &[&str]) -> Option<String> {
+    lines
+        .iter()
+        .flat_map(|line| {
+            line.split_whitespace()
+                .skip_while(|word| *word != ">")
+                .nth(1)
+        })
+        .next()
+        .map(str::to_owned)
+}
+
+/// Returns each word after a `--results` in a step's `lines`.
+fn results_arguments(lines: &[&str]) -> Vec<String> {
+    lines
+        .iter()
+        .flat_map(|line| {
+            let words: Vec<&str> = line.split_whitespace().collect();
+            words
+                .windows(2)
+                .filter(|pair| pair[0] == "--results")
+                .map(|pair| pair[1].to_owned())
+                .collect::<Vec<_>>()
+        })
+        .collect()
+}
+
+/// Returns each way the job `job` in a workflow's `text` fails to report
+/// trew's language-version rules: its `language version` step must run
+/// scripts/language-version.sh with exactly [`LANGUAGE_RULES`], and its
+/// `report` step must pass `--results` with the file that step writes and
+/// with the file the `results` step writes.
+fn report_wiring_problems(text: &str, job: &str) -> Vec<String> {
+    let mut problems = Vec::new();
+    let language = step_lines(text, job, "language version");
+    match language_rules(&language) {
+        None => problems.push(
+            "the job has no language version step that runs scripts/language-version.sh".to_owned(),
+        ),
+        Some(rules) if rules != LANGUAGE_RULES => problems.push(format!(
+            "the language version step judges {rules:?}, not {LANGUAGE_RULES:?}"
+        )),
+        Some(_) => {}
+    }
+    let passed = results_arguments(&step_lines(text, job, "report"));
+    for step in ["results", "language version"] {
+        match redirect_target(&step_lines(text, job, step)) {
+            None => problems.push(format!("the {step} step writes no results file")),
+            Some(file) if !passed.contains(&file) => problems.push(format!(
+                "the report step passes no --results {file} from the {step} step"
+            )),
+            Some(_) => {}
+        }
+    }
+    problems
+}
+
+/// A `compliance` job whose steps report both results files, for the
+/// twins below to alter one piece at a time.
+const REPORTED_JOB: &str = r#"  compliance:
+    needs: [lane, contract]
+    steps:
+      - name: results
+        env:
+          LANE: ${{ needs.lane.result }}
+          CONTRACT: ${{ needs.contract.result }}
+        run: |
+          sh scripts/compliance-results.sh \
+            "lane=$LANE" "contract=$CONTRACT" > "$RUNNER_TEMP/results.json"
+      - name: language version
+        run: sh scripts/language-version.sh rust-standards/BASE-58 > "$RUNNER_TEMP/language-version.json"
+      - name: report
+        run: |
+          target/debug/trew report --results "$RUNNER_TEMP/results.json" \
+            --results "$RUNNER_TEMP/language-version.json" --out compliance.json
+"#;
+
+/// Returns the problems [`report_wiring_problems`] finds in
+/// [`REPORTED_JOB`] after replacing `from` with `to`, which must occur in
+/// it.
+fn report_problems_after(from: &str, to: &str) -> Vec<String> {
+    assert!(REPORTED_JOB.contains(from), "{from}");
+    report_wiring_problems(&REPORTED_JOB.replace(from, to), "compliance")
+}
+
+#[test]
+fn the_compliance_job_judges_the_bound_language_rules_and_reports_both_results_files() {
+    // A rule bound in rust-standards.toml but not judged reads stale on the
+    // page, and a results file not passed to `trew report` reaches no row.
+    assert_eq!(
+        report_wiring_problems(&workflow("ci.yml"), "compliance"),
+        Vec::<String>::new()
+    );
+    assert_eq!(
+        report_wiring_problems(REPORTED_JOB, "compliance"),
+        Vec::<String>::new()
+    );
+}
+
+#[test]
+fn the_report_wiring_check_refuses_a_report_step_without_the_language_results() {
+    assert_eq!(
+        report_problems_after(
+            " \\\n            --results \"$RUNNER_TEMP/language-version.json\"",
+            ""
+        ),
+        [
+            "the report step passes no --results \"$RUNNER_TEMP/language-version.json\" from the language version step"
+        ]
+    );
+}
+
+#[test]
+fn the_report_wiring_check_refuses_a_report_step_without_the_lane_results() {
+    assert_eq!(
+        report_problems_after(
+            "report --results \"$RUNNER_TEMP/results.json\" \\\n            ",
+            "report "
+        ),
+        ["the report step passes no --results \"$RUNNER_TEMP/results.json\" from the results step"]
+    );
+}
+
+#[test]
+fn the_report_wiring_check_refuses_a_language_rule_the_map_does_not_bind() {
+    assert_eq!(
+        report_problems_after(
+            "rust-standards/BASE-58 >",
+            "rust-standards/BASE-58 language-version/rust-version >"
+        ),
+        [
+            "the language version step judges [\"rust-standards/BASE-58\", \"language-version/rust-version\"], not [\"rust-standards/BASE-58\"]"
+        ]
+    );
+}
+
+#[test]
+fn the_report_wiring_check_refuses_a_job_without_a_language_version_step() {
+    assert_eq!(
+        report_problems_after("- name: language version", "- name: language"),
+        [
+            "the job has no language version step that runs scripts/language-version.sh",
+            "the language version step writes no results file",
+        ]
+    );
+}
+
+#[test]
+fn trews_own_checkout_passes_its_language_rules_and_the_report_reads_them_current() {
+    let output = Command::new("/bin/sh")
+        .arg(root().join("scripts/language-version.sh"))
+        .args(LANGUAGE_RULES)
+        .current_dir(root())
+        .env_clear()
+        .env("PATH", "/usr/bin:/bin")
+        .output()
+        .unwrap();
+    assert_exit(&output, 0);
+    let language: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert!(schema_problems(&language).is_empty());
+    let results: Vec<&str> = language["rules"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|rule| rule["result"].as_str().unwrap())
+        .collect();
+    assert_eq!(results, ["pass"; LANGUAGE_RULES.len()]);
+
+    let dir = tempfile::tempdir().unwrap();
+    let lanes = dir.path().join("results.json");
+    std::fs::write(
+        &lanes,
+        document_of(&["lane=success", "contract=success"]).to_string(),
+    )
+    .unwrap();
+    let language_file = dir.path().join("language-version.json");
+    std::fs::write(&language_file, language.to_string()).unwrap();
+    let output = trew(
+        &root(),
+        &[
+            "report",
+            "--results",
+            lanes.to_str().unwrap(),
+            "--results",
+            language_file.to_str().unwrap(),
+            "--json",
+        ],
+    );
+    assert_exit(&output, 0);
+    let states = states(&json_of(&output));
+    for rule in LANGUAGE_RULES {
+        assert!(
+            states.contains(&(rule.to_owned(), "current".to_owned())),
+            "{states:?}"
+        );
+    }
 }
