@@ -11,8 +11,8 @@ file = "rust-standards.toml"
 [[review]]
 rule = "rust-standards/BASE-50"
 by = "a.person"
-on = 2020-01-01
-max_age_days = 100000
+on = 2026-06-01
+max_age_days = 3650
 
 [[group]]
 name = "scan"

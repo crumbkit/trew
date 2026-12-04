@@ -124,11 +124,11 @@
           "format": "int64"
         },
         "detail": {
-          "description": "Why the row is not current, or that its review ends soon, in one\nline.",
+          "description": "Why the row is not current, or that its review ends soon or is\ndated after today, in one line of at most 200 characters.",
           "type": "string"
         },
         "lines": {
-          "description": "The last lines a failure's output holds, or the lines to add to\nstandards.toml after a review.",
+          "description": "The last lines a failure's output holds, each cut to 200\ncharacters, or the lines to add to standards.toml after a review.",
           "type": "array",
           "items": {
             "type": "string"
@@ -139,7 +139,7 @@
           "type": "string"
         },
         "state": {
-          "description": "`failing`, `not_readable`, `stale` or `current`. A row that is not\ncurrent warns; no row fails the run, which exits with 0 once the\nreport is written.",
+          "description": "`failing`, `not_readable`, `stale` or `current`. No state fails\nthe run, which exits with 0 once the report is written; a caller\nthat gates on the rules reads this field.",
           "$ref": "#/$defs/State"
         }
       },

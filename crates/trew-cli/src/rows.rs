@@ -11,6 +11,11 @@ mod tests;
 /// The most lines of a failure's output that a row shows.
 const OUTPUT_LINES: usize = 20;
 
+/// The most characters a row's detail or one of its lines shows, so a huge
+/// line of a failure's output cannot fill the output budget and hide the
+/// row itself.
+pub(crate) const LINE_CHARS: usize = 200;
+
 /// How a rule shows on the compliance page, worst first.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
@@ -31,9 +36,9 @@ pub enum State {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema, crumbkit::Row)]
 #[non_exhaustive]
 pub struct ReportRow {
-    /// `failing`, `not_readable`, `stale` or `current`. A row that is not
-    /// current warns; no row fails the run, which exits with 0 once the
-    /// report is written.
+    /// `failing`, `not_readable`, `stale` or `current`. No state fails
+    /// the run, which exits with 0 once the report is written; a caller
+    /// that gates on the rules reads this field.
     #[row(column, warning_by = ReportRow::warns)]
     pub state: State,
     /// The rule's full name, such as `local/readme`.
@@ -42,12 +47,12 @@ pub struct ReportRow {
     /// How the rule is checked, as standards.toml says.
     #[row(long)]
     pub check: String,
-    /// Why the row is not current, or that its review ends soon, in one
-    /// line.
+    /// Why the row is not current, or that its review ends soon or is
+    /// dated after today, in one line of at most 200 characters.
     #[row(column)]
     pub detail: String,
-    /// The last lines a failure's output holds, or the lines to add to
-    /// standards.toml after a review.
+    /// The last lines a failure's output holds, each cut to 200
+    /// characters, or the lines to add to standards.toml after a review.
     #[row(children)]
     pub lines: Vec<String>,
     /// The days until the rule's review goes out of date, for a review in
@@ -63,20 +68,33 @@ impl ReportRow {
         matches!(self.state, State::Failing | State::NotReadable)
     }
 
-    /// Returns true when the row is not current, or its review is in date
-    /// with at most 14 days left. A warning never fails the run.
+    /// Returns true when the row is current and still needs attention:
+    /// its review has at most 14 days left or is dated after today. A row
+    /// that is not current is named by its state instead.
     #[must_use]
     pub fn warns(&self) -> bool {
-        self.state != State::Current || self.days_left.is_some_and(|days| days <= REVIEW_WARN_DAYS)
+        self.state == State::Current && !self.detail.is_empty()
     }
 }
 
-/// Returns the rows of `judged` on `today`, failing rows first.
+/// Returns the rows of `judged` on `today`, failing rows first, and of the
+/// current rows those that warn first.
 #[must_use]
 pub(crate) fn rows(judged: &[Judged], today: Date) -> Vec<ReportRow> {
     let mut rows: Vec<ReportRow> = judged.iter().map(|rule| row(rule, today)).collect();
-    rows.sort_by_key(|row| row.state);
+    rows.sort_by_key(|row| (row.state, !row.warns()));
     rows
+}
+
+/// Returns `line` cut to [`LINE_CHARS`] characters, with a marker that says
+/// how many it left out.
+fn cut(line: String) -> String {
+    let count = line.chars().count();
+    if count <= LINE_CHARS {
+        return line;
+    }
+    let kept: String = line.chars().take(LINE_CHARS).collect();
+    format!("{kept}… ({} more characters)", count - LINE_CHARS)
 }
 
 /// Returns the row of `rule`.
@@ -107,8 +125,13 @@ fn row(rule: &Judged, today: Date) -> ReportRow {
             reviewed,
             max_age_days,
             days_left,
+            after_today,
         } => {
             let detail = match (rule.verdict, reviewed, days_left) {
+                (_, Some(reviewed), _) if *after_today => format!(
+                    "reviewed by {} on {}, a date after today; correct the date in standards.toml",
+                    reviewed.by, reviewed.on
+                ),
                 (Verdict::Stale, Some(reviewed), _) => format!(
                     "reviewed by {} on {}, more than {max_age_days} days ago",
                     reviewed.by, reviewed.on
@@ -120,7 +143,7 @@ fn row(rule: &Judged, today: Date) -> ReportRow {
                 ),
                 _ => String::new(),
             };
-            let lines = if detail.is_empty() {
+            let lines = if detail.is_empty() || *after_today {
                 Vec::new()
             } else {
                 vec![
@@ -142,8 +165,8 @@ fn row(rule: &Judged, today: Date) -> ReportRow {
             .check
             .clone()
             .unwrap_or_else(|| "supplied by a results file".to_owned()),
-        detail,
-        lines,
+        detail: cut(detail),
+        lines: lines.into_iter().map(cut).collect(),
         days_left,
     }
 }

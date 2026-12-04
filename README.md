@@ -4,7 +4,7 @@ trew documents the standards a repository declares in `standards.toml`,
 lints that file, and turns the results that the team's own scripts write
 into a compliance report. The report is the `rules/report/v3` document
 that [compliance-site](https://github.com/crumbkit/compliance-site) builds
-its page from, so a team can see every repository's standing on one page.
+its page from.
 
 trew runs nothing that standards.toml names. A rule's `check` says in
 words how the rule is checked; a script that the team writes does the
@@ -77,7 +77,7 @@ A result of `pass` is `within` in the report, `fail` is `over` and
 `not_run` is `unreadable`. A rule that no results file names takes its
 newest review: `within` while the review is in date, `stale` once it is
 older than `max_age_days` (90 unless set), and `no_run` when nobody has
-reviewed it. A row warns when its review has 14 days left.
+reviewed it.
 
 | Exit | Meaning |
 | --- | --- |
@@ -91,16 +91,26 @@ Every command takes `--json`.
 
 - A results file holds at most 16 MiB. `trew report` warns past 8 MiB;
   the next step is one results file per group.
-- A row warns when its review has 14 days left; the next step is a new
-  review.
+- A current row warns when its review has 14 days left or is dated after
+  today; the next step is a new review.
 - `trew validate` warns when a Markdown file in a layout folder passes 80%
   of `max_words`; the next step is a folder of the same name with an
   `index.md`. Size never fails a run.
 
 ## In CI
 
-Run the team's scripts, then `trew report --results ... --out
+Run the team's scripts, then `trew validate`, which warns about layout
+files near `max_words`, then `trew report --results ... --out
 compliance.json`, and upload the file as a build artifact.
+
+Exit 0 does not mean the rules pass. To fail the build on failing rules,
+read each row's `state`:
+
+```sh
+trew report --results results.json --json \
+  | jq -e '[.data[] | select(.state == "failing" or .state == "not_readable")] | length == 0'
+```
+
 compliance-site's config names the workflow, the artifact and the branch
 it fetches the report from. The report's `repository` and `set` must
 equal the repository's name and the `imposed.from` of that config.

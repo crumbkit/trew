@@ -10,7 +10,7 @@ use serde::Serialize;
 use trew::{About, RESULTS_WARN_BYTES, SourceRun, Standards};
 
 use super::{CliError, Environment, ListArgs, ReportArgs};
-use crate::rows::{ReportRow, rows};
+use crate::rows::{ReportRow, State, rows};
 
 /// The document that `trew validate` prints.
 pub(super) const TREW_VALIDATE: Document<Prose<Validated>> = Document::new(
@@ -144,7 +144,7 @@ pub(super) fn validate(environment: &Environment) -> Result<Prose<Validated>, Cl
         reviewed: standards
             .rules
             .iter()
-            .filter(|rule| rule.reviewed.is_some())
+            .filter(|rule| !rule.reviews.is_empty())
             .count(),
         groups: standards
             .groups
@@ -227,10 +227,47 @@ pub(super) fn report(
         })?;
         notes.push(format!("Wrote rules/report/v3 to {}.", out.display()));
     }
-    let listing = Listing::from_all(rows(&judged, today), None).described("rules");
+    let rows = rows(&judged, today);
+    if let Some(note) = states_note(&rows) {
+        notes.push(note);
+    }
+    let listing = Listing::from_all(rows, None).described("rules");
     Ok(if notes.is_empty() {
         listing
     } else {
         listing.note(notes.join(" "))
     })
+}
+
+/// Returns the note that counts the rows that are not current by their
+/// state, such as `1 rule is failing and 2 are stale.`, and says that the
+/// exit code does not follow them, or `None` when every row is current.
+fn states_note(rows: &[ReportRow]) -> Option<String> {
+    let counts: Vec<(usize, &str)> = [
+        (State::Failing, "failing"),
+        (State::NotReadable, "not_readable"),
+        (State::Stale, "stale"),
+    ]
+    .into_iter()
+    .map(|(state, word)| (rows.iter().filter(|row| row.state == state).count(), word))
+    .filter(|(count, _)| *count > 0)
+    .collect();
+    let mut parts = Vec::new();
+    for (index, (count, word)) in counts.iter().enumerate() {
+        let verb = match (index, count) {
+            (0, 1) => "rule is",
+            (0, _) => "rules are",
+            (_, 1) => "is",
+            _ => "are",
+        };
+        parts.push(format!("{count} {verb} {word}"));
+    }
+    let list = match parts.split_last() {
+        None => return None,
+        Some((last, [])) => last.clone(),
+        Some((last, rest)) => format!("{} and {last}", rest.join(", ")),
+    };
+    Some(format!(
+        "{list}. trew report exits with 0 whatever state the rules are in; to gate on them, read `state` from --json."
+    ))
 }

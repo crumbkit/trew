@@ -89,9 +89,9 @@ trew report --results results.json --out compliance.json
 
 ### Columns
 
-- `state`: `failing`, `not_readable`, `stale` or `current`. A row that is not current warns; no row fails the run, which exits with 0 once the report is written.
+- `state`: `failing`, `not_readable`, `stale` or `current`. No state fails the run, which exits with 0 once the report is written; a caller that gates on the rules reads this field.
 - `rule`: The rule's full name, such as `local/readme`.
-- `detail`: Why the row is not current, or that its review ends soon, in one line.
+- `detail`: Why the row is not current, or that its review ends soon or is dated after today, in one line of at most 200 characters.
 
 ### Columns that `--long` adds
 

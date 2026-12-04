@@ -52,6 +52,7 @@ fn review(on: Option<Date>, days_left: Option<i64>) -> Basis {
         reviewed: on.map(|on| Reviewed::new("a.person", on)),
         max_age_days: 90,
         days_left,
+        after_today: false,
     }
 }
 
@@ -90,7 +91,7 @@ fn judged(id: &str, verdict: Verdict, basis: Basis) -> Judged {
 }
 
 #[test]
-fn failing_rows_come_first_then_unreadable_then_stale_then_current() {
+fn failing_rows_come_first_then_unreadable_then_stale_then_current_with_warnings_first() {
     let order: Vec<(State, String)> = sample()
         .into_iter()
         .map(|row| (row.state, row.rule))
@@ -102,8 +103,8 @@ fn failing_rows_come_first_then_unreadable_then_stale_then_current() {
             (State::NotReadable, "local/unreadable".to_owned()),
             (State::Stale, "local/stale".to_owned()),
             (State::Stale, "local/never".to_owned()),
-            (State::Current, "local/within".to_owned()),
             (State::Current, "local/soon".to_owned()),
+            (State::Current, "local/within".to_owned()),
             (State::Current, "local/later".to_owned()),
         ]
     );
@@ -122,7 +123,7 @@ fn a_failing_row_shows_the_first_line_of_its_output_and_the_rest_as_lines() {
     let row = row("over");
     assert_eq!(row.detail, "error: one");
     assert_eq!(row.lines, ["line 2", "line 3"]);
-    assert!(row.fails() && row.warns());
+    assert!(row.fails() && !row.warns());
 }
 
 #[test]
@@ -141,9 +142,10 @@ fn a_passing_row_shows_nothing_and_neither_fails_nor_warns() {
 }
 
 #[test]
-fn a_stale_row_warns_and_prints_the_review_entry_to_add() {
+fn a_stale_row_is_named_by_its_state_and_prints_the_review_entry_to_add() {
     let row = row("stale");
-    assert!(row.warns() && !row.fails());
+    assert_eq!(row.state, State::Stale);
+    assert!(!row.warns() && !row.fails());
     assert!(
         row.detail.starts_with("reviewed by a.person on 2026-01-01"),
         "{}",
@@ -162,9 +164,9 @@ fn a_stale_row_warns_and_prints_the_review_entry_to_add() {
 }
 
 #[test]
-fn a_rule_never_reviewed_warns_and_says_so() {
+fn a_rule_never_reviewed_is_stale_and_says_so() {
     let row = row("never");
-    assert!(row.warns());
+    assert_eq!(row.state, State::Stale);
     assert_eq!(row.detail, "never reviewed, and no results file names it");
 }
 
@@ -195,4 +197,67 @@ fn a_failure_shows_at_most_its_last_20_lines() {
     assert_eq!(row.detail, "line 0");
     assert_eq!(row.lines.len(), 20);
     assert_eq!(row.lines.first().map(String::as_str), Some("line 10"));
+}
+
+#[test]
+fn a_huge_first_line_of_output_is_cut_and_its_short_twin_is_kept_whole() {
+    let long = "x".repeat(super::LINE_CHARS + 50);
+    let judged = judged(
+        "huge",
+        Verdict::Over,
+        Basis::Result(Outcome::Fail {
+            output: format!("{long}\n{long}"),
+        }),
+    );
+    let row = rows(&[judged], TODAY).into_iter().next().unwrap();
+    let kept = "x".repeat(super::LINE_CHARS);
+    assert_eq!(row.detail, format!("{kept}… (50 more characters)"));
+    assert_eq!(row.lines, [format!("{kept}… (50 more characters)")]);
+    let short = "x".repeat(super::LINE_CHARS);
+    let twin = judged_fail("short", &short);
+    assert_eq!(twin.detail, short);
+}
+
+/// Returns the row of a failing rule `local/<id>` whose output is `output`.
+fn judged_fail(id: &str, output: &str) -> ReportRow {
+    let judged = judged(
+        id,
+        Verdict::Over,
+        Basis::Result(Outcome::Fail {
+            output: output.to_owned(),
+        }),
+    );
+    rows(&[judged], TODAY).into_iter().next().unwrap()
+}
+
+#[test]
+fn a_review_dated_after_today_warns_and_its_twin_dated_today_does_not() {
+    let mut basis = review(Some(date(2099, 1, 1)), Some(26_000));
+    if let Basis::Review { after_today, .. } = &mut basis {
+        *after_today = true;
+    }
+    let future = rows(&[judged("future", Verdict::Within, basis)], TODAY)
+        .into_iter()
+        .next()
+        .unwrap();
+    assert_eq!(future.state, State::Current);
+    assert!(future.warns());
+    assert!(
+        future.detail.contains("a date after today"),
+        "{}",
+        future.detail
+    );
+    assert!(future.lines.is_empty());
+    let today = rows(
+        &[judged(
+            "today",
+            Verdict::Within,
+            review(Some(TODAY), Some(90)),
+        )],
+        TODAY,
+    )
+    .into_iter()
+    .next()
+    .unwrap();
+    assert!(!today.warns());
 }

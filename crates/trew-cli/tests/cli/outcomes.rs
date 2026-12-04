@@ -61,7 +61,7 @@ fn docs_reviewed(on: Option<&str>, days: u32) -> String {
 
 #[test]
 fn a_review_in_date_is_within_and_its_stale_twin_is_stale() {
-    let dir = standards(&docs_reviewed(Some("2020-01-01"), 100_000));
+    let dir = standards(&docs_reviewed(Some("2020-01-01"), 3650));
     assert_eq!(
         report_rule(dir.path(), &[], "/rules/local/docs")["result"],
         "within"
@@ -75,12 +75,12 @@ fn a_review_in_date_is_within_and_its_stale_twin_is_stale() {
 
 #[test]
 fn a_rule_never_reviewed_and_never_given_a_result_is_no_run_and_its_reviewed_twin_is_within() {
-    let dir = standards(&docs_reviewed(None, 100_000));
+    let dir = standards(&docs_reviewed(None, 3650));
     assert_eq!(
         report_rule(dir.path(), &[], "/rules/local/docs")["result"],
         "no_run"
     );
-    let twin = standards(&docs_reviewed(Some("2020-01-01"), 100_000));
+    let twin = standards(&docs_reviewed(Some("2020-01-01"), 3650));
     assert_eq!(
         report_rule(twin.path(), &[], "/rules/local/docs")["result"],
         "within"
@@ -150,4 +150,54 @@ fn a_review_with_14_days_left_warns_on_its_row_and_its_twin_with_15_days_left_do
     let later = docs_row(75);
     assert_eq!(later["days_left"], 15);
     assert_eq!(later["detail"], "");
+}
+
+#[test]
+fn the_text_names_failing_and_stale_rules_by_state_and_its_passing_twin_has_no_such_note() {
+    let dir = repository(&[
+        (
+            "standards.toml",
+            &format!("{HEAD}{}{}", rule("lints"), rule("docs")),
+        ),
+        (
+            "results.json",
+            &results(r#"{"id": "local/lints", "result": "fail", "output": "error: x"}"#),
+        ),
+    ]);
+    let output = trew(dir.path(), &["report", "--results", "results.json"]);
+    assert_exit(&output, 0);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        stderr.contains("1 rule is failing and 1 is stale."),
+        "{stderr}"
+    );
+    assert!(!stderr.contains("report a warning"), "{stderr}");
+    let twin = repository(&[
+        ("standards.toml", &format!("{HEAD}{}", rule("lints"))),
+        (
+            "results.json",
+            &results(r#"{"id": "local/lints", "result": "pass"}"#),
+        ),
+    ]);
+    let output = trew(twin.path(), &["report", "--results", "results.json"]);
+    assert_exit(&output, 0);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(!stderr.contains("failing"), "{stderr}");
+}
+
+#[test]
+fn two_reviews_give_the_same_state_in_either_order() {
+    let older =
+        "[[review]]\nrule = \"local/docs\"\nby = \"a\"\non = 2020-01-01\nmax_age_days = 3650\n";
+    let newer = "[[review]]\nrule = \"local/docs\"\nby = \"b\"\non = 2020-06-01\n";
+    for body in [
+        format!("{}{older}{newer}", rule("docs")),
+        format!("{}{newer}{older}", rule("docs")),
+    ] {
+        let dir = standards(&body);
+        assert_eq!(
+            report_rule(dir.path(), &[], "/rules/local/docs")["result"],
+            "stale"
+        );
+    }
 }
