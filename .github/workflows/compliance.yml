@@ -1,0 +1,120 @@
+# The compliance job a crumbkit repository calls to publish its trew
+# report. It downloads the trew release TREW_VERSION names and checks its
+# SHA-256, judges the caller's language-version rules with
+# scripts/language-version.sh from the same release, runs `trew validate`,
+# runs `trew report` with those results and every results file the caller
+# passes, and uploads the report as the artifact `compliance`, which
+# compliance-site's `github-artifact` source reads. docs/standards-toml.md
+# describes standards.toml and the results files.
+#
+# A caller runs it after a push to main or a run started by hand, never on a
+# pull request:
+#
+#   compliance:
+#     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+#     permissions:
+#       contents: read
+#     uses: crumbkit/trew/.github/workflows/compliance.yml@<commit>
+#     with:
+#       language-version: rust-standards/BASE-58
+#
+# `trew report` exits with 0 whatever state the rules are in, so the job
+# fails only when standards.toml, a results file or an input is invalid.
+# Moving TREW_VERSION is a trew pull request, and callers take it when they
+# move the commit they call.
+name: Compliance
+
+on:
+  workflow_call:
+    inputs:
+      language-version:
+        description: >-
+          The language-version rules the repository declares, separated by
+          spaces, such as `rust-standards/BASE-58` or
+          `language-version/go-version`. A rule reads its pin at the
+          repository's root, or in the folder named after `=`, such as
+          `typescript-standards/BASE-35=ui` for ui/.node-version. Empty
+          judges none.
+        type: string
+        default: ""
+      results-artifact:
+        description: >-
+          The name of an artifact of the same workflow run whose .json
+          files, in any of its folders, are trew/results/v1 documents to
+          report with. Empty passes none.
+        type: string
+        default: ""
+
+# The job grants only the permissions it needs.
+permissions: {}
+
+env:
+  # The trew release this workflow runs.
+  TREW_VERSION: v0.1.0
+  TREW_REPOSITORY: crumbkit/trew
+
+jobs:
+  compliance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read # actions/checkout reads the caller's repository.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: download trew
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir "$RUNNER_TEMP/trew"
+          cd "$RUNNER_TEMP/trew"
+          gh release download "$TREW_VERSION" --repo "$TREW_REPOSITORY" \
+            --pattern 'trew-x86_64-unknown-linux-gnu' \
+            --pattern 'trew-x86_64-unknown-linux-gnu.sha256'
+          sha256sum --check --strict trew-x86_64-unknown-linux-gnu.sha256
+          chmod +x trew-x86_64-unknown-linux-gnu
+          mv trew-x86_64-unknown-linux-gnu trew
+          gh api --header 'Accept: application/vnd.github.raw' \
+            "repos/$TREW_REPOSITORY/contents/scripts/language-version.sh?ref=$TREW_VERSION" \
+            > language-version.sh
+      - if: inputs.results-artifact != ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ inputs.results-artifact }}
+          path: ${{ runner.temp }}/results
+      # The rules reach the script through env, so no expression is
+      # interpolated into a shell command.
+      - name: language version
+        if: inputs.language-version != ''
+        env:
+          RULES: ${{ inputs.language-version }}
+        run: |
+          set -f
+          # shellcheck disable=SC2086 # Each rule is one argument.
+          sh "$RUNNER_TEMP/trew/language-version.sh" $RULES > "$RUNNER_TEMP/language-version.json"
+      - name: validate
+        run: '"$RUNNER_TEMP/trew/trew" validate'
+      - name: report
+        run: |
+          set --
+          if [ -f "$RUNNER_TEMP/language-version.json" ]; then
+            set -- --results "$RUNNER_TEMP/language-version.json"
+          fi
+          # download-artifact keeps the folders the files were uploaded
+          # from, so every .json file below results/ is passed.
+          if [ -d "$RUNNER_TEMP/results" ]; then
+            while IFS= read -r file; do
+              if [ -n "$file" ]; then
+                set -- "$@" --results "$file"
+              fi
+            done <<EOF
+          $(find "$RUNNER_TEMP/results" -type f -name '*.json' | sort)
+          EOF
+          fi
+          "$RUNNER_TEMP/trew/trew" report "$@" --out compliance.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: compliance
+          path: compliance.json
+          if-no-files-found: error
