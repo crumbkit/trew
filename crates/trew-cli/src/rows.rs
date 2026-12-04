@@ -58,6 +58,11 @@ pub struct ReportRow {
     /// The days until the rule's review goes out of date, for a review in
     /// date.
     pub days_left: Option<i64>,
+    /// True when the rule is current and still needs attention, from the
+    /// judgement rather than from the detail, which is for display only.
+    #[serde(skip)]
+    #[schemars(skip)]
+    warning: bool,
 }
 
 impl ReportRow {
@@ -72,8 +77,8 @@ impl ReportRow {
     /// its review has at most 14 days left or is dated after today. A row
     /// that is not current is named by its state instead.
     #[must_use]
-    pub fn warns(&self) -> bool {
-        self.state == State::Current && !self.detail.is_empty()
+    pub const fn warns(&self) -> bool {
+        self.warning
     }
 }
 
@@ -158,6 +163,7 @@ fn row(rule: &Judged, today: Date) -> ReportRow {
         }
         _ => (String::new(), Vec::new(), None),
     };
+    let warning = state == State::Current && (rule.review_ends_soon() || rule.review_after_today());
     ReportRow {
         state,
         rule: rule.name(),
@@ -168,5 +174,6 @@ fn row(rule: &Judged, today: Date) -> ReportRow {
         detail: cut(detail),
         lines: lines.into_iter().map(cut).collect(),
         days_left,
+        warning,
     }
 }

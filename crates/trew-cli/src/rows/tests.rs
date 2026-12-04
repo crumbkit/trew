@@ -261,3 +261,14 @@ fn a_review_dated_after_today_warns_and_its_twin_dated_today_does_not() {
     .unwrap();
     assert!(!today.warns());
 }
+
+#[test]
+fn a_current_row_with_detail_but_days_to_spare_does_not_warn_and_its_twin_ending_soon_without_detail_does()
+ {
+    let mut later = row("later");
+    later.detail = "a note from elsewhere".to_owned();
+    assert!(!later.warns());
+    let mut soon = row("soon");
+    soon.detail.clear();
+    assert!(soon.warns());
+}
