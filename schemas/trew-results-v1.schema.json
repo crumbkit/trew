@@ -5,7 +5,7 @@
       "description": "What a script found for one rule.",
       "properties": {
         "code": {
-          "description": "For `not_run`, why, as a failure code such as\n`team::scans::timeout`.",
+          "description": "For `not_run` only, why, as a failure code such as\n`team::scans::timeout`.",
           "type": "string"
         },
         "id": {
@@ -13,11 +13,11 @@
           "type": "string"
         },
         "message": {
-          "description": "For `not_run`, what happened, as one sentence.",
+          "description": "For `not_run` only, what happened, as one sentence.",
           "type": "string"
         },
         "output": {
-          "description": "For `fail`, what the script printed about the failure.",
+          "description": "For `fail` only, what the script printed about the failure.",
           "type": "string"
         },
         "result": {

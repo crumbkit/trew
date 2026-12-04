@@ -54,20 +54,20 @@ struct ResultEntry {
     text: Option<String>,
     /// What the script found: `pass`, `fail` or `not_run`.
     result: Word,
-    /// For `fail`, what the script printed about the failure.
+    /// For `fail` only, what the script printed about the failure.
     #[serde(default)]
     output: Option<String>,
-    /// For `not_run`, why, as a failure code such as
+    /// For `not_run` only, why, as a failure code such as
     /// `team::scans::timeout`.
     #[serde(default)]
     code: Option<String>,
-    /// For `not_run`, what happened, as one sentence.
+    /// For `not_run` only, what happened, as one sentence.
     #[serde(default)]
     message: Option<String>,
 }
 
 /// The `result` of a rule in a results file.
-#[derive(Clone, Copy, Deserialize, JsonSchema)]
+#[derive(Clone, Copy, PartialEq, Eq, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 enum Word {
     /// The rule is met. The report says `within`.
@@ -275,8 +275,9 @@ fn too_large(bytes: u64) -> Result<(), String> {
 /// Returns a [`ResultsError`] with the code `trew::results::<reason>`:
 /// `unreadable` when a file cannot be read; `too_large` when it holds more
 /// than [`RESULTS_MAX_BYTES`]; `invalid` when it is not JSON, breaks the
-/// schema, gives `text` for a declared rule or none for a group's rule, or
-/// gives a code that is not a failure code; `unknown_id` for a rule that
+/// schema, gives `text` for a declared rule or none for a group's rule,
+/// gives a code that is not a failure code, or gives `output` with a result
+/// other than `fail` or `code` or `message` with one other than `not_run`; `unknown_id` for a rule that
 /// standards.toml neither declares nor puts in a `[[group]]`; and
 /// `duplicate_id` for a rule given twice, in one file or across files.
 pub fn read_results(
@@ -357,6 +358,21 @@ fn found(entry: ResultEntry, standards: &Standards) -> Result<Found, (&'static s
                 entry.id
             ),
         ));
+    }
+    let fields = [
+        (&entry.output, Word::Fail, "output", "fail"),
+        (&entry.code, Word::NotRun, "code", "not_run"),
+        (&entry.message, Word::NotRun, "message", "not_run"),
+    ];
+    let stray = fields
+        .into_iter()
+        .find(|(value, takes, ..)| value.is_some() && entry.result != *takes);
+    if let Some((_, _, field, word)) = stray {
+        let message = format!(
+            "the rule {} gives `{field}`, which only `{word}` takes; remove it",
+            entry.id
+        );
+        return Err(("invalid", message));
     }
     let outcome = match entry.result {
         Word::Pass => Outcome::Pass,

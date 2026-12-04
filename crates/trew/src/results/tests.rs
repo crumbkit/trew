@@ -229,3 +229,30 @@ fn a_missing_file_is_refused_as_unreadable() {
     assert_eq!(error.code.as_str(), "trew::results::unreadable");
     assert!(error.to_string().starts_with("none.json: "), "{error}");
 }
+
+#[test]
+fn a_field_that_does_not_belong_to_its_result_is_refused_as_invalid() {
+    for entry in [
+        r#"{"id": "local/readme", "result": "pass", "code": "team::scans::timeout"}"#,
+        r#"{"id": "local/readme", "result": "pass", "message": "slow"}"#,
+        r#"{"id": "local/readme", "result": "pass", "output": "ignored"}"#,
+        r#"{"id": "local/readme", "result": "fail", "code": "team::scans::timeout"}"#,
+        r#"{"id": "local/readme", "result": "fail", "message": "slow"}"#,
+        r#"{"id": "local/readme", "result": "not_run", "output": "ignored"}"#,
+    ] {
+        let error = read(&[("r.json", &document(entry))]).unwrap_err();
+        assert_eq!(error.code.as_str(), "trew::results::invalid", "{entry}");
+        assert!(error.message.contains("local/readme"), "{}", error.message);
+    }
+}
+
+#[test]
+fn each_field_given_with_the_result_it_belongs_to_is_read() {
+    for entry in [
+        r#"{"id": "local/readme", "result": "pass"}"#,
+        r#"{"id": "local/readme", "result": "fail", "output": "error: unused import"}"#,
+        r#"{"id": "local/readme", "result": "not_run", "code": "team::scans::timeout", "message": "slow"}"#,
+    ] {
+        assert!(read(&[("r.json", &document(entry))]).is_ok(), "{entry}");
+    }
+}

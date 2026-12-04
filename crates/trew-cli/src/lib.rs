@@ -107,8 +107,8 @@ enum SchemasCommand {
 }
 
 /// trew's tool record: `validate`, `list` and `report` as verbs of the
-/// root, and the examples, effects and document of each command. Every
-/// failure exits with 1.
+/// root, and the examples, effects and document of each command. A refused
+/// command line exits with 2, and every other failure with 1.
 pub const TOOL: Tool = Tool::new().help(
     Help::new()
         .root_verbs(

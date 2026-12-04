@@ -109,6 +109,9 @@ fn row(rule: &Judged, today: Date) -> ReportRow {
         Verdict::Unreadable => State::NotReadable,
         Verdict::Stale | Verdict::NoRun => State::Stale,
         Verdict::Within => State::Current,
+        // A verdict a later trew adds shows as stale until this match names
+        // it, since stale asks the reader to look again.
+        _ => State::Stale,
     };
     let (detail, lines, days_left) = match &rule.basis {
         Basis::Result(Outcome::Pass) => (String::new(), Vec::new(), None),
