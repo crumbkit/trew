@@ -34,9 +34,12 @@ jobs:
         with:
           persist-credentials: false
       - run: rustup toolchain install
+      # With fallback none, the action installs only a version its pinned
+      # commit's manifests list, and 0.7.7 is the newest cargo-auditable
+      # there. Move the version with the action's commit.
       - uses: taiki-e/install-action@cfdb7ed4ccc7c7dce37759eae89dc5674b469b39 # v2.90.3
         with:
-          tool: cargo-deny@0.20.2,cargo-auditable@0.7.8
+          tool: cargo-deny@0.20.2,cargo-auditable@0.7.7
           fallback: none
       # A known advisory blocks every release (BASE-29).
       - name: advisories
