@@ -196,6 +196,41 @@ fn a_group_rule_without_text_and_a_declared_rule_with_text_are_refused() {
     );
 }
 
+#[test]
+fn a_blank_text_on_a_declared_rule_is_read_as_absent_and_its_twin_with_text_is_refused() {
+    for blank in ["", "  ", " \t\r\n"] {
+        let entry = format!(
+            r#"{{"id": "local/readme", "text": {}, "result": "pass"}}"#,
+            serde_json::to_string(blank).unwrap()
+        );
+        let supplied = read(&[("r.json", &document(&entry))]).unwrap();
+        let found = supplied.found.first().unwrap();
+        assert_eq!(found.outcome, Outcome::Pass, "{entry}");
+        assert_eq!(found.text, None, "{entry}");
+    }
+    assert_eq!(
+        refusal(&[(
+            "r.json",
+            &document(r#"{"id": "local/readme", "text": "t", "result": "pass"}"#)
+        )]),
+        "trew::results::invalid"
+    );
+}
+
+#[test]
+fn only_spaces_tabs_and_line_breaks_are_blank_and_other_whitespace_is_refused() {
+    for other in [r"\u0085", r"\ufeff", r"\u00a0"] {
+        let entry = format!(r#"{{"id": "local/readme", "result": "pass", "output": "{other}"}}"#);
+        assert_eq!(
+            refusal(&[("r.json", &document(&entry))]),
+            "trew::results::invalid",
+            "{entry}"
+        );
+    }
+    let blank = r#"{"id": "local/readme", "result": "pass", "output": " \t\r\n"}"#;
+    assert!(read(&[("r.json", &document(blank))]).is_ok());
+}
+
 /// Returns a results document padded with spaces to `bytes` bytes.
 fn padded(bytes: u64) -> Vec<u8> {
     let mut document = document(README_PASSES);
@@ -267,7 +302,7 @@ fn a_field_that_does_not_belong_to_its_result_is_refused_as_invalid() {
 
 #[test]
 fn a_blank_field_is_read_as_absent_and_its_twin_with_text_is_refused() {
-    for blank in ["\"\"", "\"  \""] {
+    for blank in ["\"\"", "\"  \"", "\" \\t\\r\\n\""] {
         let pass = format!(
             r#"{{"id": "local/readme", "result": "pass", "output": {blank}, "code": {blank}, "message": {blank}}}"#
         );
@@ -285,7 +320,7 @@ fn a_blank_field_is_read_as_absent_and_its_twin_with_text_is_refused() {
             }
         );
         let fail = format!(
-            r#"{{"id": "local/readme", "result": "fail", "output": {blank}, "code": {blank}}}"#
+            r#"{{"id": "local/readme", "result": "fail", "output": {blank}, "code": {blank}, "message": {blank}}}"#
         );
         let supplied = read(&[("r.json", &document(&fail))]).unwrap();
         assert_eq!(

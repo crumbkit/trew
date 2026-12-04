@@ -7,7 +7,7 @@ use schemars::generate::SchemaSettings;
 use schemars::transform::RecursiveTransform;
 use serde_json::Value;
 
-/// Returns the settings of both schemas: draft 2020-12, with an optional
+/// Returns the settings of standards.toml's schema: draft 2020-12, with an optional
 /// key that may be left out but never holds `null`, which TOML cannot
 /// write.
 fn settings() -> SchemaSettings {
@@ -62,10 +62,12 @@ pub fn standards_schema() -> Value {
         .to_value()
 }
 
-/// Returns the JSON Schema of a results file, `trew/results/v1`.
+/// Returns the JSON Schema of a results file, `trew/results/v1`: draft
+/// 2020-12, where an optional key may also hold `null`, which trew reads
+/// as absent.
 #[must_use]
 pub fn results_schema() -> Value {
-    settings()
+    SchemaSettings::draft2020_12()
         .into_generator()
         .into_root_schema_for::<crate::results::ResultsFile>()
         .to_value()

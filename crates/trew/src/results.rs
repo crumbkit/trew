@@ -39,20 +39,21 @@ pub(crate) struct ResultsFile {
     rules: Vec<ResultEntry>,
 }
 
-/// What a script found for one rule. A blank `output`, `code` or
-/// `message` counts as absent, so the schema allows one with any result.
+/// What a script found for one rule. A blank or `null` `text`, `output`,
+/// `code` or `message` counts as absent, so the schema allows one with any
+/// result. Blank means only spaces, tabs and line breaks.
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 #[schemars(extend("allOf" = [
     {
         "if": {"required": ["result"], "properties": {"result": {"not": {"const": "fail"}}}},
-        "then": {"properties": {"output": {"pattern": "^\\s*$"}}}
+        "then": {"properties": {"output": {"pattern": "^[ \\t\\r\\n]*$"}}}
     },
     {
         "if": {"required": ["result"], "properties": {"result": {"not": {"const": "not_run"}}}},
         "then": {"properties": {
-            "code": {"pattern": "^\\s*$"},
-            "message": {"pattern": "^\\s*$"}
+            "code": {"pattern": "^[ \\t\\r\\n]*$"},
+            "message": {"pattern": "^[ \\t\\r\\n]*$"}
         }}
     }
 ]))]
@@ -63,21 +64,23 @@ struct ResultEntry {
     id: String,
     /// What the rule requires, for a rule of a `[[group]]`, which only the
     /// results file describes. A declared rule takes its text from
-    /// standards.toml, so it gives none.
+    /// standards.toml, so it gives none or a blank one. Blank means only
+    /// spaces, tabs and line breaks.
     #[serde(default)]
     text: Option<String>,
     /// What the script found: `pass`, `fail` or `not_run`.
     result: Word,
     /// For `fail` only, what the script printed about the failure. A
-    /// blank value counts as absent.
+    /// blank value, only spaces, tabs and line breaks, counts as absent.
     #[serde(default)]
     output: Option<String>,
     /// For `not_run` only, why, as a failure code such as
-    /// `team::scans::timeout`. A blank value counts as absent.
+    /// `team::scans::timeout`. A blank value, only spaces, tabs and line
+    /// breaks, counts as absent.
     #[serde(default)]
     code: Option<String>,
-    /// For `not_run` only, what happened, as one sentence. A blank value
-    /// counts as absent.
+    /// For `not_run` only, what happened, as one sentence. A blank value,
+    /// only spaces, tabs and line breaks, counts as absent.
     #[serde(default)]
     message: Option<String>,
 }
@@ -327,6 +330,12 @@ fn unreadable(error: &io::Error) -> String {
     format!("the file cannot be read: {error}")
 }
 
+/// Returns whether `value` holds only spaces, tabs and line breaks, the
+/// same set as the schema's `^[ \t\r\n]*$`.
+fn is_blank(value: &str) -> bool {
+    value.trim_matches([' ', '\t', '\r', '\n']).is_empty()
+}
+
 /// Returns the result that `entry` gives, or the reason and the sentence
 /// that refuse it.
 fn found(mut entry: ResultEntry, standards: &Standards) -> Result<Found, (&'static str, String)> {
@@ -343,6 +352,13 @@ fn found(mut entry: ResultEntry, standards: &Standards) -> Result<Found, (&'stat
             ),
         ));
     };
+    // A blank field counts as absent, so a script that writes every field
+    // for every entry, empty where it has nothing to say, is read.
+    let given = |value: Option<String>| value.filter(|value| !is_blank(value));
+    entry.text = given(entry.text);
+    entry.output = given(entry.output);
+    entry.code = given(entry.code);
+    entry.message = given(entry.message);
     if standards.rule(&entry.id).is_some() {
         if entry.text.is_some() {
             return Err((
@@ -354,11 +370,7 @@ fn found(mut entry: ResultEntry, standards: &Standards) -> Result<Found, (&'stat
             ));
         }
     } else if standards.group(group).is_some_and(|group| group.supplied) {
-        if entry
-            .text
-            .as_deref()
-            .is_none_or(|text| text.trim().is_empty())
-        {
+        if entry.text.is_none() {
             return Err((
                 "invalid",
                 format!(
@@ -376,12 +388,6 @@ fn found(mut entry: ResultEntry, standards: &Standards) -> Result<Found, (&'stat
             ),
         ));
     }
-    // A blank field counts as absent, so a script that writes every field
-    // for every entry, empty where it has nothing to say, is read.
-    let given = |value: Option<String>| value.filter(|value| !value.trim().is_empty());
-    entry.output = given(entry.output);
-    entry.code = given(entry.code);
-    entry.message = given(entry.message);
     let fields = [
         (&entry.output, Word::Fail, "output", "fail"),
         (&entry.code, Word::NotRun, "code", "not_run"),

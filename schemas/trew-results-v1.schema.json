@@ -19,7 +19,7 @@
           "then": {
             "properties": {
               "output": {
-                "pattern": "^\\s*$"
+                "pattern": "^[ \\t\\r\\n]*$"
               }
             }
           }
@@ -40,40 +40,56 @@
           "then": {
             "properties": {
               "code": {
-                "pattern": "^\\s*$"
+                "pattern": "^[ \\t\\r\\n]*$"
               },
               "message": {
-                "pattern": "^\\s*$"
+                "pattern": "^[ \\t\\r\\n]*$"
               }
             }
           }
         }
       ],
-      "description": "What a script found for one rule. A blank `output`, `code` or\n`message` counts as absent, so the schema allows one with any result.",
+      "description": "What a script found for one rule. A blank or `null` `text`, `output`,\n`code` or `message` counts as absent, so the schema allows one with any\nresult. Blank means only spaces, tabs and line breaks.",
       "properties": {
         "code": {
-          "description": "For `not_run` only, why, as a failure code such as\n`team::scans::timeout`. A blank value counts as absent.",
-          "type": "string"
+          "default": null,
+          "description": "For `not_run` only, why, as a failure code such as\n`team::scans::timeout`. A blank value, only spaces, tabs and line\nbreaks, counts as absent.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "id": {
           "description": "The rule's full name, `<group>/<id>`: a rule that standards.toml or\nan adopted file declares, such as `local/readme`, or a rule of a\n`[[group]]`, such as `scan/secrets`.",
           "type": "string"
         },
         "message": {
-          "description": "For `not_run` only, what happened, as one sentence. A blank value\ncounts as absent.",
-          "type": "string"
+          "default": null,
+          "description": "For `not_run` only, what happened, as one sentence. A blank value,\nonly spaces, tabs and line breaks, counts as absent.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "output": {
-          "description": "For `fail` only, what the script printed about the failure. A\nblank value counts as absent.",
-          "type": "string"
+          "default": null,
+          "description": "For `fail` only, what the script printed about the failure. A\nblank value, only spaces, tabs and line breaks, counts as absent.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "result": {
           "$ref": "#/$defs/Word",
           "description": "What the script found: `pass`, `fail` or `not_run`."
         },
         "text": {
-          "description": "What the rule requires, for a rule of a `[[group]]`, which only the\nresults file describes. A declared rule takes its text from\nstandards.toml, so it gives none.",
-          "type": "string"
+          "default": null,
+          "description": "What the rule requires, for a rule of a `[[group]]`, which only the\nresults file describes. A declared rule takes its text from\nstandards.toml, so it gives none or a blank one. Blank means only\nspaces, tabs and line breaks.",
+          "type": [
+            "string",
+            "null"
+          ]
         }
       },
       "required": [

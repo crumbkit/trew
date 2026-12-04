@@ -139,6 +139,8 @@ fn the_results_schema_refuses_a_field_its_result_does_not_take_and_admits_its_tw
         r#"{"id": "local/lints", "result": "pass", "code": "team::scans::timeout"}"#,
         r#"{"id": "local/lints", "result": "fail", "message": "slow"}"#,
         r#"{"id": "local/lints", "result": "not_run", "output": "x"}"#,
+        r#"{"id": "local/lints", "result": "pass", "output": "\u0085"}"#,
+        r#"{"id": "local/lints", "result": "pass", "output": "\ufeff"}"#,
     ] {
         assert!(!schema_problems(refused).is_empty(), "{refused}");
         assert_refused(
@@ -149,6 +151,11 @@ fn the_results_schema_refuses_a_field_its_result_does_not_take_and_admits_its_tw
     for admitted in [
         r#"{"id": "local/lints", "result": "pass"}"#,
         r#"{"id": "local/lints", "result": "pass", "output": "", "code": " ", "message": ""}"#,
+        r#"{"id": "local/lints", "result": "pass", "output": " \t\r\n"}"#,
+        r#"{"id": "local/lints", "text": "", "result": "pass"}"#,
+        r#"{"id": "local/lints", "text": null, "result": "pass", "output": null, "code": null, "message": null}"#,
+        r#"{"id": "local/lints", "result": "fail", "output": null}"#,
+        r#"{"id": "local/lints", "result": "not_run", "code": null, "message": null}"#,
         r#"{"id": "local/lints", "result": "fail", "output": "x"}"#,
         r#"{"id": "local/lints", "result": "not_run", "code": "team::scans::timeout", "message": "slow"}"#,
     ] {

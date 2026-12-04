@@ -15,7 +15,8 @@ Schema is `schemas/trew-results-v1.schema.json`:
 `id` is a declared rule's full name, or a rule of a `[[group]]`, which
 also gives its `text`. `result` is `pass`, `fail` or `not_run`. Only
 `fail` takes `output`, and only `not_run` takes `code` and `message`. A
-blank `output`, `code` or `message` counts as absent, so a script may
+`text`, `output`, `code` or `message` that is `null` or blank, holding
+only spaces, tabs and line breaks, counts as absent, so a script may
 write every field for every entry and leave the ones it does not need
 empty.
 
