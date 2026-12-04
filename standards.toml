@@ -1,0 +1,18 @@
+# trew's own standards, which `trew validate` lints. docs/layout.md says
+# what the layout means.
+schema = "trew/standards/v1"
+repository = "crumbkit/trew"
+set = "crumbkit/rust-standards"
+
+# max_words is 1200, so `trew validate` warns about a doc past 960 words,
+# and tests/cli/layout.rs in crates/trew-cli fails on that warning. The next
+# step for such a doc is a folder of the same name with an index.md; a plan
+# is trimmed or continued in a new plan file instead, as docs/layout.md says.
+[layout]
+plans = "docs/plans"
+adrs = "docs/adr"
+docs = "docs"
+max_words = 1200
+
+[[adopt]]
+file = "rust-standards.toml"
