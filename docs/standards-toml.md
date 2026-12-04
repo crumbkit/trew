@@ -66,8 +66,10 @@ A rule keeps every review. The newest is the one with the latest `on`;
 of two on the same day, the one with the shorter maximum age; and of two
 with the same age, the one whose `by` sorts first. That
 review's `max_age_days` applies, or else the rule's own, whatever order the
-entries come in. A review dated after the day of the report counts as the
-date says, and its row warns that the date is in the future.
+entries come in. trew judges every date against the current day in UTC,
+so a review dated today east of UTC can be a day after the day of the
+report. A review dated after the day of the report counts as the date
+says, and its row warns that the date is in the future.
 
 ## `[[group]]`: rules a results file supplies
 
@@ -76,39 +78,8 @@ date says, and its row warns that the date is in the future.
 | `name` | The group's name, which its rules' names start with, such as `scan` for `scan/secrets`. It cannot be `local`, `groups` or the group of an adopted file. |
 | `title` | The group's title on the compliance page, its name unless set. |
 
-## Results files
+## Results files and the report
 
-A team's script writes what it found as `trew/results/v1`, whose JSON
-Schema is `schemas/trew-results-v1.schema.json`:
-
-```json
-{"schema": "trew/results/v1", "rules": [
-  {"id": "local/readme", "result": "pass"},
-  {"id": "local/lints", "result": "fail", "output": "error: unused import"},
-  {"id": "local/benches", "result": "not_run", "code": "team::benches::timeout", "message": "it ran too long"},
-  {"id": "scan/secrets", "text": "No secret is committed.", "result": "pass"}
-]}
-```
-
-`id` is a declared rule's full name, or a rule of a `[[group]]`, which
-also gives its `text`. `result` is `pass`, `fail` or `not_run`. `trew
-report` refuses the file, writes no report and exits with 1 when it holds
-more than 16 MiB (`trew::results::too_large`), is not such a document
-(`trew::results::invalid`), names a rule that is neither declared nor in
-a group (`trew::results::unknown_id`), or gives one rule twice, in one
-file or across files (`trew::results::duplicate_id`). It warns about a
-file past 8 MiB.
-
-## What the report says
-
-| Source | `result` in the report | Page state |
-| --- | --- | --- |
-| `pass`, or a review in date | `within` | current |
-| `fail` | `over` | failing |
-| `not_run` | `unreadable`, with its `code` | not readable |
-| A review older than `max_age_days` | `stale` | stale |
-| No result and no review | `no_run` | stale |
-
-A result wins over a review. The report has one group for each adopted
-standard, one for each `[[group]]` and one named `local`, in that order.
-Rule ids are `/rules/<group>/<id>`.
+[standards-toml/results.md](standards-toml/results.md) describes the
+results file a team's script writes, the refusals of `trew report`, and
+what the report says for each rule.

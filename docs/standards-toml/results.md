@@ -1,0 +1,43 @@
+# Results files
+
+A team's script writes what it found as `trew/results/v1`, whose JSON
+Schema is `schemas/trew-results-v1.schema.json`:
+
+```json
+{"schema": "trew/results/v1", "rules": [
+  {"id": "local/readme", "result": "pass"},
+  {"id": "local/lints", "result": "fail", "output": "error: unused import"},
+  {"id": "local/benches", "result": "not_run", "code": "team::benches::timeout", "message": "it ran too long"},
+  {"id": "scan/secrets", "text": "No secret is committed.", "result": "pass"}
+]}
+```
+
+`id` is a declared rule's full name, or a rule of a `[[group]]`, which
+also gives its `text`. `result` is `pass`, `fail` or `not_run`. Only
+`fail` takes `output`, and only `not_run` takes `code` and `message`. A
+`text`, `output`, `code` or `message` that is `null` or blank, holding
+only spaces, tabs and line breaks, counts as absent, so a script may
+write every field for every entry and leave the ones it does not need
+empty.
+
+`trew report` refuses the file, writes no report and exits with 1 when
+it holds more than 16 MiB (`trew::results::too_large`), is not such a
+document or gives a field its result does not take
+(`trew::results::invalid`), names a rule that is neither declared nor
+in a group (`trew::results::unknown_id`), or gives one rule twice, in
+one file or across files (`trew::results::duplicate_id`). It warns
+about a file past 8 MiB.
+
+## What the report says
+
+| Source | `result` in the report | Page state |
+| --- | --- | --- |
+| `pass`, or a review in date | `within` | current |
+| `fail` | `over` | failing |
+| `not_run` | `unreadable`, with its `code` | not readable |
+| A review older than `max_age_days` | `stale` | stale |
+| No result and no review | `no_run` | stale |
+
+A result wins over a review. The report has one group for each adopted
+standard, one for each `[[group]]` and one named `local`, in that order.
+Rule ids are `/rules/<group>/<id>`.

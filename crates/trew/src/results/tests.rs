@@ -196,6 +196,41 @@ fn a_group_rule_without_text_and_a_declared_rule_with_text_are_refused() {
     );
 }
 
+#[test]
+fn a_blank_text_on_a_declared_rule_is_read_as_absent_and_its_twin_with_text_is_refused() {
+    for blank in ["", "  ", " \t\r\n"] {
+        let entry = format!(
+            r#"{{"id": "local/readme", "text": {}, "result": "pass"}}"#,
+            serde_json::to_string(blank).unwrap()
+        );
+        let supplied = read(&[("r.json", &document(&entry))]).unwrap();
+        let found = supplied.found.first().unwrap();
+        assert_eq!(found.outcome, Outcome::Pass, "{entry}");
+        assert_eq!(found.text, None, "{entry}");
+    }
+    assert_eq!(
+        refusal(&[(
+            "r.json",
+            &document(r#"{"id": "local/readme", "text": "t", "result": "pass"}"#)
+        )]),
+        "trew::results::invalid"
+    );
+}
+
+#[test]
+fn only_spaces_tabs_and_line_breaks_are_blank_and_other_whitespace_is_refused() {
+    for other in [r"\u0085", r"\ufeff", r"\u00a0"] {
+        let entry = format!(r#"{{"id": "local/readme", "result": "pass", "output": "{other}"}}"#);
+        assert_eq!(
+            refusal(&[("r.json", &document(&entry))]),
+            "trew::results::invalid",
+            "{entry}"
+        );
+    }
+    let blank = r#"{"id": "local/readme", "result": "pass", "output": " \t\r\n"}"#;
+    assert!(read(&[("r.json", &document(blank))]).is_ok());
+}
+
 /// Returns a results document padded with spaces to `bytes` bytes.
 fn padded(bytes: u64) -> Vec<u8> {
     let mut document = document(README_PASSES);
@@ -228,4 +263,87 @@ fn a_missing_file_is_refused_as_unreadable() {
     let error = read_results(dir.path(), &[PathBuf::from("none.json")], &standards()).unwrap_err();
     assert_eq!(error.code.as_str(), "trew::results::unreadable");
     assert!(error.to_string().starts_with("none.json: "), "{error}");
+}
+
+#[test]
+fn a_field_that_does_not_belong_to_its_result_is_refused_as_invalid() {
+    for (entry, field) in [
+        (
+            r#"{"id": "local/readme", "result": "pass", "code": "team::scans::timeout"}"#,
+            "`code`",
+        ),
+        (
+            r#"{"id": "local/readme", "result": "pass", "message": "slow"}"#,
+            "`message`",
+        ),
+        (
+            r#"{"id": "local/readme", "result": "pass", "output": "ignored"}"#,
+            "`output`",
+        ),
+        (
+            r#"{"id": "local/readme", "result": "fail", "code": "team::scans::timeout"}"#,
+            "`code`",
+        ),
+        (
+            r#"{"id": "local/readme", "result": "fail", "message": "slow"}"#,
+            "`message`",
+        ),
+        (
+            r#"{"id": "local/readme", "result": "not_run", "output": "ignored"}"#,
+            "`output`",
+        ),
+    ] {
+        let error = read(&[("r.json", &document(entry))]).unwrap_err();
+        assert_eq!(error.code.as_str(), "trew::results::invalid", "{entry}");
+        assert!(error.message.contains("local/readme"), "{}", error.message);
+        assert!(error.message.contains(field), "{field}: {}", error.message);
+    }
+}
+
+#[test]
+fn a_blank_field_is_read_as_absent_and_its_twin_with_text_is_refused() {
+    for blank in ["\"\"", "\"  \"", "\" \\t\\r\\n\""] {
+        let pass = format!(
+            r#"{{"id": "local/readme", "result": "pass", "output": {blank}, "code": {blank}, "message": {blank}}}"#
+        );
+        let supplied = read(&[("r.json", &document(&pass))]).unwrap();
+        assert_eq!(supplied.found.first().unwrap().outcome, Outcome::Pass);
+        let not_run = format!(
+            r#"{{"id": "local/readme", "result": "not_run", "output": {blank}, "code": {blank}, "message": {blank}}}"#
+        );
+        let supplied = read(&[("r.json", &document(&not_run))]).unwrap();
+        assert_eq!(
+            supplied.found.first().unwrap().outcome,
+            Outcome::NotRun {
+                code: Code::trew("results", "not_run"),
+                message: "the script could not judge the rule".to_owned(),
+            }
+        );
+        let fail = format!(
+            r#"{{"id": "local/readme", "result": "fail", "output": {blank}, "code": {blank}, "message": {blank}}}"#
+        );
+        let supplied = read(&[("r.json", &document(&fail))]).unwrap();
+        assert_eq!(
+            supplied.found.first().unwrap().outcome,
+            Outcome::Fail {
+                output: String::new()
+            }
+        );
+    }
+    let given = r#"{"id": "local/readme", "result": "pass", "output": "x"}"#;
+    assert_eq!(
+        refusal(&[("r.json", &document(given))]),
+        "trew::results::invalid"
+    );
+}
+
+#[test]
+fn each_field_given_with_the_result_it_belongs_to_is_read() {
+    for entry in [
+        r#"{"id": "local/readme", "result": "pass"}"#,
+        r#"{"id": "local/readme", "result": "fail", "output": "error: unused import"}"#,
+        r#"{"id": "local/readme", "result": "not_run", "code": "team::scans::timeout", "message": "slow"}"#,
+    ] {
+        assert!(read(&[("r.json", &document(entry))]).is_ok(), "{entry}");
+    }
 }

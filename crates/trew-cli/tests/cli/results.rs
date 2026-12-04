@@ -119,3 +119,51 @@ fn a_file_over_16_mib_is_refused_and_its_twin_past_8_mib_is_admitted_with_a_warn
         "{stderr}"
     );
 }
+
+/// Returns the problems the results schema finds in a results file whose
+/// one entry is `entry`.
+fn schema_problems(entry: &str) -> Vec<String> {
+    let schema = trew::results_schema();
+    let validator = jsonschema::validator_for(&schema).unwrap();
+    let document: serde_json::Value = serde_json::from_str(&results(entry)).unwrap();
+    validator
+        .iter_errors(&document)
+        .map(|error| format!("{error} at {}", error.instance_path()))
+        .collect()
+}
+
+#[test]
+fn the_results_schema_refuses_a_field_its_result_does_not_take_and_admits_its_twins() {
+    for refused in [
+        r#"{"id": "local/lints", "result": "pass", "output": "x"}"#,
+        r#"{"id": "local/lints", "result": "pass", "code": "team::scans::timeout"}"#,
+        r#"{"id": "local/lints", "result": "fail", "message": "slow"}"#,
+        r#"{"id": "local/lints", "result": "not_run", "output": "x"}"#,
+        r#"{"id": "local/lints", "result": "pass", "output": "\u0085"}"#,
+        r#"{"id": "local/lints", "result": "pass", "output": "\ufeff"}"#,
+    ] {
+        assert!(!schema_problems(refused).is_empty(), "{refused}");
+        assert_refused(
+            with_results(&results(refused)).path(),
+            "trew::results::invalid",
+        );
+    }
+    for admitted in [
+        r#"{"id": "local/lints", "result": "pass"}"#,
+        r#"{"id": "local/lints", "result": "pass", "output": "", "code": " ", "message": ""}"#,
+        r#"{"id": "local/lints", "result": "pass", "output": " \t\r\n"}"#,
+        r#"{"id": "local/lints", "text": "", "result": "pass"}"#,
+        r#"{"id": "local/lints", "text": null, "result": "pass", "output": null, "code": null, "message": null}"#,
+        r#"{"id": "local/lints", "result": "fail", "output": null}"#,
+        r#"{"id": "local/lints", "result": "not_run", "code": null, "message": null}"#,
+        r#"{"id": "local/lints", "result": "fail", "output": "x"}"#,
+        r#"{"id": "local/lints", "result": "not_run", "code": "team::scans::timeout", "message": "slow"}"#,
+    ] {
+        assert_eq!(
+            schema_problems(admitted),
+            Vec::<String>::new(),
+            "{admitted}"
+        );
+        assert_admitted(with_results(&results(admitted)).path());
+    }
+}

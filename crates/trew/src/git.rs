@@ -60,7 +60,9 @@ impl About {
 /// - End: crumbkit-process starts git in a process group of its own, sends
 ///   the group SIGTERM at the deadline or the output limit, then SIGKILL
 ///   after two seconds, and reaps it. git only reads, so it leaves nothing
-///   behind.
+///   behind. A Ctrl-C or SIGTERM sent to trew does not reach git's group,
+///   so git can outlive trew by up to its 30-second deadline; that is
+///   accepted because git only reads and then exits.
 fn git(root: &Path, args: &[&str]) -> Option<String> {
     #[expect(
         clippy::disallowed_methods,

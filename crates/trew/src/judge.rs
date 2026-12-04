@@ -12,8 +12,10 @@ mod tests;
 /// review.
 pub const REVIEW_WARN_DAYS: i64 = 14;
 
-/// What the report says about one rule, worst first.
+/// What the report says about one rule, worst first. rules/report/v3 has
+/// more results than trew gives, so a later release may add a verdict.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[non_exhaustive]
 pub enum Verdict {
     /// A results file says the rule fails.
     Over,
