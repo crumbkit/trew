@@ -47,11 +47,11 @@ The change edits no library or command-line code.
 ## Limits
 
 - `trew validate` warns about a Markdown file in `docs/` past 960 words,
-  and the new test fails on that warning. The largest file is
-  docs/guide.md at 898 words.
+  and the new test fails on that warning. docs/guide.md is largest, at 921
+  words; when it fails, docs/guide.md becomes docs/guide/index.md.
 - docs/guide.md and docs/standards-toml.md (894 words) pass 800 words, the
-  budget that a planned per-level docs check gives a doc at `docs/<a>.md`.
-  Both split into folders before that check arrives.
+  budget for `docs/<a>.md` once the docs-node-ceiling rule gains per-level
+  budgets in the doc-tree checker step. That signals splitting both.
 - The example script writes only fixed strings, so it needs no JSON
   escaping; the guide says to use a JSON writer such as `jq` otherwise.
 
