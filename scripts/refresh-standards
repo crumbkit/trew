@@ -16,7 +16,12 @@
 # the standard's profiles to its concern group, as crumbkit/standards'
 # bin/rule-groups prints them at the standards commit, and names both
 # commits. The script stops with 2 and writes nothing when an argument is
-# missing or unknown, a commit cannot be read, or rule-groups fails.
+# missing or unknown, a commit or any object of its tree cannot be read,
+# rule-groups fails, or the files cannot be staged in a temporary folder
+# beside crates/trew/standards. Only then does it rename each staged file
+# into place, so the one failure that can leave some files replaced and
+# others not is a rename that fails part way, such as when the folder's
+# permissions change during the run.
 set -eu
 
 refuse() {
@@ -55,14 +60,13 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
 # extract <repository> <commit> copies the repository's tree at the commit
-# into $work/<repository>. It checks the commit first, because the
-# pipeline's status is tar's, and tar exits 0 on the empty input that a
-# failed `git archive` leaves it.
+# into $work/<repository>. It writes the archive to a file before tar reads
+# it, because a pipeline's status is tar's alone, and tar exits 0 on the
+# empty or short input that a failed `git archive` leaves it.
 extract() {
-  git -C "$dir/$1" cat-file -e "$2^{commit}" 2>/dev/null ||
-    refuse "cannot read $1 at $2 in $dir/$1; fetch it first"
   mkdir "$work/$1"
-  git -C "$dir/$1" archive --format=tar "$2" | tar -x -C "$work/$1" ||
+  { git -C "$dir/$1" archive --format=tar -o "$work/$1.tar" "$2" &&
+    tar -x -f "$work/$1.tar" -C "$work/$1"; } ||
     refuse "cannot read $1 at $2 in $dir/$1; fetch it first"
 }
 
@@ -98,8 +102,13 @@ for pair in "rust-standards $rust_commit" "typescript-standards $typescript_comm
   } >"$work/out/$standard.toml"
 done
 
-mkdir -p "$out"
-for file in "$work/out"/*.toml; do
-  cp "$file" "$out/"
+mkdir -p "$out" 2>/dev/null || refuse "cannot create $out; nothing was written"
+staged=$(mktemp -d "$out.XXXXXX" 2>/dev/null) ||
+  refuse "cannot stage the files beside $out; nothing was written"
+trap 'rm -rf "$work" "$staged"' EXIT
+cp "$work/out"/*.toml "$staged/" ||
+  refuse "cannot stage the files in $staged; nothing was written"
+for file in "$staged"/*.toml; do
+  mv -f "$file" "$out/"
 done
 echo "refresh-standards: wrote groups.toml and the three standards' indexes to $out"
