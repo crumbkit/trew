@@ -1,12 +1,22 @@
 //! `trew check --out`: the report it writes, the writer `--format` picks,
-//! and the earlier file a killed run leaves.
+//! and what a run that a signal ends leaves: the earlier file, and no check
+//! still running.
 
+#![expect(
+    clippy::disallowed_types,
+    reason = "the signal tests hold the trew they start, to signal it and wait for it"
+)]
+
+use std::os::unix::process::ExitStatusExt as _;
+use std::path::Path;
+use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
 use serde_json::Value;
 
 use crate::support::{
-    assert_exit, command, fixture_repository, golden, json_file, normalized, rule, standards, trew,
+    HEAD, assert_exit, command, fixture_repository, golden, json_file, normalized, rule, standards,
+    trew,
 };
 
 /// Fails with every place where `document` breaks `schema`.
@@ -57,22 +67,69 @@ fn format_picks_another_writer() {
     assert_eq!(rows[0]["state"], "current");
 }
 
-#[test]
-fn a_run_killed_before_the_rename_leaves_the_earlier_report() {
-    let dir = standards(&rule("waits", "\"touch started; sleep 30\""));
-    let report = dir.path().join("report.json");
-    std::fs::write(&report, "the earlier report\n").unwrap();
-    let mut child = command(dir.path(), &["check", "--out", "report.json"])
-        .spawn()
-        .unwrap();
-    let started = dir.path().join("started");
+/// The script of a check that records its process group, which is the
+/// shell's own process id, then says it started and waits.
+const WAITS: &str = "\"echo $$ > group; touch started; sleep 30\"";
+
+/// Starts `trew check` with `args` in `dir`, whose one rule runs `WAITS`,
+/// and returns trew once the check has started, with the check's process
+/// group.
+fn started(dir: &Path, args: &[&str]) -> (Child, String) {
+    let child = command(dir, args).spawn().unwrap();
+    let started = dir.join("started");
     let deadline = Instant::now() + Duration::from_secs(30);
     while !started.exists() {
         assert!(Instant::now() < deadline, "the check never started");
         std::thread::sleep(Duration::from_millis(20));
     }
-    child.kill().unwrap();
-    child.wait().unwrap();
+    let group = std::fs::read_to_string(dir.join("group"))
+        .unwrap()
+        .trim()
+        .to_owned();
+    (child, group)
+}
+
+/// Sends `signal`, such as `TERM`, to the process `pid`.
+fn signal(pid: u32, signal: &str) {
+    let status = Command::new("kill")
+        .arg(format!("-{signal}"))
+        .arg(pid.to_string())
+        .status()
+        .unwrap();
+    assert!(status.success(), "kill -{signal} {pid} failed");
+}
+
+/// Fails unless the process group `group` is gone within ten seconds.
+fn assert_group_gone(group: &str) {
+    let deadline = Instant::now() + Duration::from_secs(10);
+    loop {
+        let alive = Command::new("kill")
+            .args(["-0", "--", &format!("-{group}")])
+            .stderr(Stdio::null())
+            .status()
+            .unwrap()
+            .success();
+        if !alive {
+            return;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "the check's process group {group} outlived trew"
+        );
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
+#[test]
+fn a_run_ended_by_sigterm_before_the_rename_leaves_the_earlier_report_and_no_check_running() {
+    let dir = standards(&rule("waits", WAITS));
+    let report = dir.path().join("report.json");
+    std::fs::write(&report, "the earlier report\n").unwrap();
+    let (mut child, group) = started(dir.path(), &["check", "--out", "report.json"]);
+    signal(child.id(), "TERM");
+    let status = child.wait().unwrap();
+    assert_eq!(status.signal(), Some(15), "{status:?}");
+    assert_group_gone(&group);
     assert_eq!(
         std::fs::read_to_string(&report).unwrap(),
         "the earlier report\n"
@@ -83,6 +140,50 @@ fn a_run_killed_before_the_rename_leaves_the_earlier_report() {
         .filter(|name| name.ends_with(".tmp"))
         .collect();
     assert!(leftovers.is_empty(), "{leftovers:?}");
+}
+
+#[test]
+fn ctrl_c_ends_trew_as_sigint_does_and_stops_the_running_check() {
+    let dir = standards(&rule("waits", WAITS));
+    let (mut child, group) = started(dir.path(), &["check"]);
+    signal(child.id(), "INT");
+    let status = child.wait().unwrap();
+    assert_eq!(status.signal(), Some(2), "{status:?}");
+    assert_group_gone(&group);
+}
+
+#[test]
+fn sighup_stops_the_running_check() {
+    let dir = standards(&rule("waits", WAITS));
+    let (mut child, group) = started(dir.path(), &["check"]);
+    signal(child.id(), "HUP");
+    let status = child.wait().unwrap();
+    assert_eq!(status.signal(), Some(1), "{status:?}");
+    assert_group_gone(&group);
+}
+
+#[test]
+fn a_run_outside_git_writes_a_report_whose_commit_is_null() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(
+        dir.path().join("standards.toml"),
+        format!("{HEAD}{}", rule("builds", "\"true\"")),
+    )
+    .unwrap();
+    assert_exit(&trew(dir.path(), &["check", "--out", "report.json"]), 0);
+    let report = json_file(&dir.path().join("report.json"));
+    assert_eq!(report["repository"]["name"], "acme/widgets");
+    assert!(report["repository"]["commit"].is_null(), "{report:#}");
+    assert!(report["repository"]["committed"].is_null(), "{report:#}");
+}
+
+#[test]
+fn a_run_inside_git_writes_a_report_with_its_commit() {
+    let dir = standards(&rule("builds", "\"true\""));
+    assert_exit(&trew(dir.path(), &["check", "--out", "report.json"]), 0);
+    let report = json_file(&dir.path().join("report.json"));
+    assert!(report["repository"]["commit"].is_string(), "{report:#}");
+    assert!(report["repository"]["committed"].is_string(), "{report:#}");
 }
 
 #[test]

@@ -205,8 +205,18 @@ impl Environment {
 /// arguments, directory, clock and environment once, and returns the exit
 /// code: 0 when no check fails, 1 when one fails, and 2 when the
 /// declarations cannot be read.
+///
+/// It first installs crumbkit-process's signal forwarder, so when the
+/// process receives SIGINT, SIGTERM or SIGHUP, the running check's process
+/// group is stopped before trew ends as the signal would end it.
+/// [`run_from`] installs nothing; a binary that calls it directly calls
+/// `crumbkit_process::forward::install` itself when it wants the same.
 #[must_use = "the exit code reports how the run ended, so return it from main"]
 pub fn run(registry: Registry) -> ExitCode {
+    // When the forwarder cannot start, trew still runs: a signal then ends
+    // trew and leaves the running check to its own timeout.
+    #[cfg(unix)]
+    let _: std::io::Result<()> = crumbkit_process::forward::install();
     #[expect(
         clippy::disallowed_methods,
         reason = "BASE-6: cli.rs is the entry point, which reads the environment once"

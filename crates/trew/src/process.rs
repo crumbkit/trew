@@ -1,7 +1,8 @@
 //! The process owner (PROC-1): every child trew starts, a command check, an
 //! import or git, runs here through crumbkit-process, in a process group of
 //! its own with a deadline and output limits. A timeout kills the whole
-//! group.
+//! group, and so does a SIGINT, SIGTERM or SIGHUP to trew once
+//! `trew::cli::run` has installed crumbkit-process's forwarder.
 
 use std::io;
 use std::path::Path;
@@ -55,6 +56,9 @@ pub(crate) enum Ended {
 ///   child that prints more is stopped; the deadline is `timeout`.
 /// - End: crumbkit-process sends the child's process group SIGTERM at the
 ///   deadline or the limit, then SIGKILL after two seconds, and reaps it.
+///   When trew itself receives SIGINT, SIGTERM or SIGHUP, the forwarder
+///   that `trew::cli::run` installs sends the group that signal, then
+///   SIGKILL after one second, and trew ends as the signal would end it.
 ///   The exit code is read from the wait status. A check may leave any file
 ///   it wrote in `root`; trew removes nothing.
 pub(crate) fn shell(root: &Path, script: &str, timeout: Duration) -> Ended {

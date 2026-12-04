@@ -15,8 +15,10 @@ categories = ["command-line-utilities", "development-tools"]
 # a team's own binary is one call with its own registry. It is on by
 # default, as the approved plan chose; rust-standards.toml records the
 # exception to LIB-6.
+# `cli` also turns on crumbkit-process's `forward`, which `trew::cli::run`
+# installs so that a signal to trew stops the running check's group.
 default = ["cli"]
-cli = ["dep:crumbkit", "dep:clap", "dep:schemars"]
+cli = ["dep:crumbkit", "dep:clap", "dep:schemars", "crumbkit-process/forward"]
 
 [dependencies]
 # serde reads standards.toml, the adoption files and the import results into
@@ -32,7 +34,8 @@ toml = { version = "1.2.1", default-features = false, features = ["std", "parse"
 jiff = { version = "1.0.0", default-features = false, features = ["std", "serde"] }
 # crumbkit-process runs each command check, import and git in a process
 # group of its own, within output limits and a deadline, and kills the
-# whole group on a timeout.
+# whole group on a timeout. Its `forward` feature, behind `cli`, stops each
+# live group when trew itself receives SIGINT, SIGTERM or SIGHUP.
 crumbkit-process = { version = "0.6.4", default-features = false }
 # crumbkit-durable writes `--out` through a temporary file, a sync and a
 # rename, so a killed run leaves the previous file.
