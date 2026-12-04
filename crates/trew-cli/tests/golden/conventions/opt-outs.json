@@ -1,0 +1,27 @@
+{
+  "schema": "trew/opt-outs/v2",
+  "data": [
+    {
+      "rule": "twins/no-twin",
+      "applies_to": "trew validate",
+      "reason": "It comes from a directory that holds no standards.toml, which no word of the command line changes; every other run of this suite starts in a directory that holds one.",
+      "costs": [
+        "No test shows which word of the command line causes the failure, so a test of the refusal can pass while the command fails for another reason."
+      ],
+      "budget": null
+    }
+  ],
+  "declarations": [
+    {
+      "declaration": "root-verbs",
+      "applies_to": "trew validate, trew list, trew report",
+      "declares": "Each command sits directly under the root as a verb, and root help lists it under the heading Verbs.",
+      "reason": "trew reads one repository, so its verbs act on the standards.toml in the directory it runs in."
+    },
+    {
+      "declaration": "children",
+      "applies_to": "trew report",
+      "declares": "The text prints one indented line under each row for each of its lines."
+    }
+  ]
+}

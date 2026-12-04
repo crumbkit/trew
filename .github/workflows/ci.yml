@@ -1,0 +1,131 @@
+# The pull-request lane and the scheduled advisory check of the Rust
+# standards, from templates/ci.yml of crumbkit/rust-standards, and trew's own
+# jobs after them. rust-standards.toml records the lanes in its `lanes`
+# decision (BASE-25).
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "43 6 * * *"
+  workflow_dispatch:
+
+# Each job grants only the permissions it needs.
+permissions: {}
+
+# A new push cancels the run for the previous push, because the newer run
+# checks the same changes and more.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Any compiler or Clippy warning fails the build (BASE-1).
+  CARGO_BUILD_WARNINGS: deny
+  CARGO_TERM_COLOR: always
+  # The compliance-site commit whose `build` the contract job runs on trew's
+  # report. Moving it is a pull request of its own, which also refreshes
+  # schemas/rules-report-v3.schema.json to the schema this commit reads, as
+  # schemas/README.md says.
+  COMPLIANCE_SITE_REV: 471c6977412d24ff8d2db28d634e9e8e2e97067a
+
+jobs:
+  lane:
+    if: github.event_name != 'schedule'
+    permissions:
+      contents: read # actions/checkout reads the repository.
+    uses: crumbkit/rust-standards/.github/workflows/rust-lane.yml@375a165a6da33aef97c8ead85f52dfe2756947bf
+    with:
+      # trew adopts the library profile, which adds the `rustdoc` and
+      # `features` steps (LIB-2, LIB-5).
+      library: true
+      # The pull-request lane's time budget (BASE-25).
+      timeout-minutes: 15
+
+  # compliance-site's `build` reads the report trew writes for the fixture
+  # repository and its results file, at the commit COMPLIANCE_SITE_REV names.
+  contract:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read # actions/checkout reads the repository.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install
+      - uses: taiki-e/install-action@cfdb7ed4ccc7c7dce37759eae89dc5674b469b39 # v2.90.3
+        with:
+          tool: cargo-nextest@0.9.140
+          fallback: none
+      # Only a run on main saves the cache.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: install compliance-site
+        run: |
+          cargo install --locked --root "$RUNNER_TEMP/compliance-site" \
+            --git https://github.com/crumbkit/compliance-site --rev "$COMPLIANCE_SITE_REV" \
+            crumbkit-compliance-site
+      - name: contract
+        run: |
+          TREW_COMPLIANCE_SITE="$RUNNER_TEMP/compliance-site/bin/compliance-site" \
+            cargo nextest run --locked -p trew-cli --test compliance_site --ignore-default-filter
+
+  # Other tools build on the library, so each pull request compares its
+  # public API with main's. It runs once main has the library.
+  semver:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read # actions/checkout reads the repository.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: baseline
+        id: baseline
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if git cat-file -e "${BASE}:crates/trew/Cargo.toml" 2>/dev/null; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "main has no library yet, so there is no API to compare with"
+            echo "present=false" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.baseline.outputs.present == 'true'
+        run: rustup toolchain install
+      - if: steps.baseline.outputs.present == 'true'
+        uses: taiki-e/install-action@cfdb7ed4ccc7c7dce37759eae89dc5674b469b39 # v2.90.3
+        with:
+          tool: cargo-semver-checks@0.51.0
+          fallback: none
+      - name: semver
+        if: steps.baseline.outputs.present == 'true'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: cargo semver-checks --package trew --baseline-rev "$BASE"
+
+  advisories:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read # actions/checkout reads the repository.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install
+      - uses: taiki-e/install-action@cfdb7ed4ccc7c7dce37759eae89dc5674b469b39 # v2.90.3
+        with:
+          tool: cargo-deny@0.20.2
+          fallback: none
+      - name: advisories
+        run: cargo deny --locked check advisories

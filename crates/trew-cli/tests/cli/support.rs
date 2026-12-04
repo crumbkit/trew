@@ -1,0 +1,188 @@
+//! What the CLI tests share: fixture repositories and runs of `trew`.
+
+use std::path::Path;
+use std::process::{Command, Output, Stdio};
+
+use serde_json::Value;
+
+/// The head of every standards.toml in the tests.
+pub(crate) const HEAD: &str =
+    "schema = \"trew/standards/v1\"\nrepository = \"acme/widgets\"\nset = \"acme/standards\"\n";
+
+/// Writes `files`, each a path and its text, into a new git repository and
+/// commits them.
+pub(crate) fn repository(files: &[(&str, &str)]) -> tempfile::TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    for (path, text) in files {
+        let path = dir.path().join(path);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    }
+    git(dir.path(), &["init", "--quiet", "--initial-branch=main"]);
+    git(dir.path(), &["add", "--all"]);
+    git(
+        dir.path(),
+        &[
+            "-c",
+            "user.name=Test",
+            "-c",
+            "user.email=test@example.com",
+            "commit",
+            "--quiet",
+            "--message=fixture",
+        ],
+    );
+    dir
+}
+
+/// The date of the fixture's in-date review, which [`fixture_repository`]
+/// replaces with today's date so that review never goes stale.
+const FIXTURE_REVIEWED_ON: &str = "on = 2026-06-01\n";
+
+/// Copies the fixture repository of the report tests into a new git
+/// repository, with the in-date review of its standards.toml dated today.
+pub(crate) fn fixture_repository() -> tempfile::TempDir {
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/repository");
+    let today = jiff::Timestamp::now()
+        .to_zoned_datetime(jiff::tz::TimeZone::UTC)
+        .date();
+    let files: Vec<(String, String)> = std::fs::read_dir(&fixture)
+        .unwrap()
+        .map(|entry| {
+            let name = entry.unwrap().file_name().to_string_lossy().into_owned();
+            let mut text = std::fs::read_to_string(fixture.join(&name)).unwrap();
+            if name == "standards.toml" {
+                assert_eq!(
+                    text.matches(FIXTURE_REVIEWED_ON).count(),
+                    1,
+                    "the fixture's standards.toml has one review dated {FIXTURE_REVIEWED_ON}"
+                );
+                text = text.replace(FIXTURE_REVIEWED_ON, &format!("on = {today}\n"));
+            }
+            (name, text)
+        })
+        .collect();
+    let files: Vec<(&str, &str)> = files
+        .iter()
+        .map(|(name, text)| (name.as_str(), text.as_str()))
+        .collect();
+    repository(&files)
+}
+
+/// Returns `report` with the values that change from run to run, its time,
+/// commit and commit time, replaced by placeholders.
+pub(crate) fn normalized(mut report: Value) -> Value {
+    report["generated"] = Value::from("<generated>");
+    report["repository"]["commit"] = Value::from("<commit>");
+    report["repository"]["committed"] = Value::from("<committed>");
+    report
+}
+
+/// Compares `actual` with the file at `relative`, or rewrites it when
+/// `SNAPSHOTS=overwrite` is set.
+pub(crate) fn golden(relative: &str, actual: &str) {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(relative);
+    if std::env::var_os("SNAPSHOTS").is_some_and(|value| value == "overwrite") {
+        std::fs::write(&path, actual).unwrap();
+        return;
+    }
+    let expected = std::fs::read_to_string(&path).unwrap_or_default();
+    assert_eq!(
+        actual,
+        expected,
+        "{} differs; run SNAPSHOTS=overwrite cargo test to rewrite it",
+        path.display()
+    );
+}
+
+/// Writes a repository whose standards.toml is `HEAD` and `body`.
+pub(crate) fn standards(body: &str) -> tempfile::TempDir {
+    repository(&[("standards.toml", &format!("{HEAD}{body}"))])
+}
+
+/// Returns a `[[rule]]` entry `id`, which a script checks.
+pub(crate) fn rule(id: &str) -> String {
+    format!("[[rule]]\nid = \"{id}\"\ntext = \"{id} holds.\"\ncheck = \"scripts/{id}\"\n")
+}
+
+/// Returns a `trew/results/v1` document of `rules`, JSON entries.
+pub(crate) fn results(rules: &str) -> String {
+    format!("{{\"schema\": \"trew/results/v1\", \"rules\": [{rules}]}}")
+}
+
+/// Runs git with `args` in `dir`.
+fn git(dir: &Path, args: &[&str]) {
+    let status = Command::new("git")
+        .arg("-C")
+        .arg(dir)
+        .args(args)
+        .stdout(Stdio::null())
+        .status()
+        .unwrap();
+    assert!(status.success(), "git {args:?} failed");
+}
+
+/// Returns the command that runs `trew` with `args` in `dir`, with a
+/// cleared environment.
+pub(crate) fn command(dir: &Path, args: &[&str]) -> Command {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_trew"));
+    command
+        .args(args)
+        .current_dir(dir)
+        .env_clear()
+        .env("PATH", "/usr/bin:/bin")
+        .env("HOME", dir)
+        .env("XDG_STATE_HOME", dir.join(".state"))
+        .stdin(Stdio::null());
+    command
+}
+
+/// Runs `trew` with `args` in `dir`.
+pub(crate) fn trew(dir: &Path, args: &[&str]) -> Output {
+    command(dir, args).output().unwrap()
+}
+
+/// Fails with the run's output unless it exited with `code`.
+pub(crate) fn assert_exit(output: &Output, code: i32) {
+    assert_eq!(
+        output.status.code(),
+        Some(code),
+        "stdout:\n{}\nstderr:\n{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
+/// Returns the JSON at `path`.
+pub(crate) fn json_file(path: &Path) -> Value {
+    serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap()
+}
+
+/// Returns the JSON a run printed on standard output.
+pub(crate) fn json_of(output: &Output) -> Value {
+    serde_json::from_slice(&output.stdout).unwrap_or_else(|error| {
+        panic!(
+            "{error}: {}\nstderr:\n{}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        )
+    })
+}
+
+/// Runs `trew report` with `args` and `--out report.json` in `dir`, checks
+/// that it exits with 0 and returns the report's rule `id`.
+pub(crate) fn report_rule(dir: &Path, args: &[&str], id: &str) -> Value {
+    let mut words = vec!["report"];
+    words.extend_from_slice(args);
+    words.extend(["--out", "report.json"]);
+    let output = trew(dir, &words);
+    assert_exit(&output, 0);
+    let report = json_file(&dir.join("report.json"));
+    report["rules"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|rule| rule["id"] == id)
+        .cloned()
+        .unwrap_or_else(|| panic!("no rule {id} in {report:#}"))
+}

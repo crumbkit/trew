@@ -1,0 +1,48 @@
+# The fixture repository of the report tests: one rule for each state the
+# compliance page shows, an adopted map, a review of an adopted rule, and a
+# group whose rules results.json supplies.
+schema = "trew/standards/v1"
+repository = "acme/widgets"
+set = "acme/standards"
+
+[[adopt]]
+file = "rust-standards.toml"
+
+# The tests copy this file with this review's date replaced by today's
+# (support.rs, FIXTURE_REVIEWED_ON), so the review stays in date whatever
+# day they run.
+[[review]]
+rule = "rust-standards/BASE-50"
+by = "a.person"
+on = 2026-06-01
+max_age_days = 3650
+
+[[group]]
+name = "scan"
+title = "Secret scan"
+
+[[rule]]
+id = "readme"
+text = "The README says how to run the tests."
+check = "scripts/check-readme, which results.json reports"
+
+[[rule]]
+id = "lints"
+text = "The lints pass."
+check = "cargo clippy, which results.json reports"
+
+[[rule]]
+id = "slow"
+text = "The benchmarks finish."
+check = "the benchmark job, which results.json reports"
+
+[[rule]]
+id = "threat-model"
+text = "The threat model is reviewed."
+check = "a person reads docs/threat-model.md"
+reviewed = { by = "a.person", on = 2020-01-01 }
+
+[[rule]]
+id = "runbook"
+text = "The runbook is reviewed."
+check = "a person reads docs/runbook.md"

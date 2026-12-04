@@ -1,0 +1,46 @@
+Turn results files into one row per rule, failing rows first, and write the compliance report
+
+Usage: trew report [OPTIONS]
+
+Options:
+      --results <FILE>
+          A trew/results/v1 file that a script wrote. Repeat --results, or separate the files with commas, to read several
+
+      --out <FILE>
+          Also write the rules/report/v3 document to this file, replacing it only once the whole report is ready
+
+      --json
+          Print the result as a JSON document. The default prints text.
+
+      --fields <FIELD>
+          Print only these comma-separated fields, in this order. The default prints the compact columns.
+
+      --long
+          Add the long columns after the compact ones. The default prints only the compact columns.
+
+      --full
+          With --json, print every field of every row. The default prints only the fields of the columns.
+
+      --no-input
+          Fail instead of asking a question
+
+  -h, --help
+          Print help (see a summary with '-h')
+
+Examples:
+  trew report --results results.json
+          Print one row per rule from a script's results, failing rows first
+
+  trew report --results results.json --out compliance.json
+          Also write the rules/report/v3 document that compliance-site builds its page from
+
+Columns:
+  state   `failing`, `not_readable`, `stale` or `current`. No state fails the run, which exits with 0 once the report is written; a caller that gates on the rules reads this field.
+  rule    The rule's full name, such as `local/readme`.
+  detail  Why the row is not current, or that its review ends soon or is dated after today, in one line of at most 200 characters.
+
+Columns that --long adds:
+  check  How the rule is checked, as standards.toml says.
+
+Effects: additive, idempotent, closed-world.
+Children: one indented line under each row for each of its lines.

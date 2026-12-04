@@ -1,0 +1,225 @@
+//! Reading and linting `standards.toml` (`trew/standards/v1`) and the
+//! files it adopts into [`Standards`]. Nothing here runs a rule's check.
+
+mod adopt;
+mod adoption;
+mod entries;
+pub(crate) mod file;
+mod layout;
+mod starter;
+
+use std::fmt;
+use std::io;
+use std::path::{Component, Path, PathBuf};
+
+pub use self::layout::{LAYOUT_WARN_PERCENT, Layout, SizeWarning, size_warnings};
+pub use self::starter::STARTER;
+use crate::{Code, Group, Rule};
+
+#[cfg(test)]
+mod tests;
+
+/// The name of the file trew reads at the repository's root.
+pub const STANDARDS_FILE: &str = "standards.toml";
+
+/// The `schema` standards.toml holds.
+pub const STANDARDS_SCHEMA: &str = "trew/standards/v1";
+
+/// The group of the rules standards.toml writes itself.
+pub const LOCAL_GROUP: &str = "local";
+
+/// The name no group may take: the report names each group
+/// `/rules/groups/<name>`, so the rules of a group `groups` would share
+/// their ids with the groups.
+pub(crate) const RESERVED_GROUP: &str = "groups";
+
+/// What standards.toml declares, with the rules of every file it adopts.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct Standards {
+    /// The repository's name, such as `acme/widgets`.
+    pub repository: String,
+    /// The standards set, such as `acme/standards`.
+    pub set: String,
+    /// Each adopted file, from the repository's root, in `[[adopt]]` order.
+    pub adopted: Vec<PathBuf>,
+    /// Every declared rule: each adopted file's, in `[[adopt]]` order, then
+    /// the `[[rule]]` entries.
+    pub rules: Vec<Rule>,
+    /// Every group: each adopted standard, each `[[group]]`, then `local`.
+    pub groups: Vec<Group>,
+    /// The `[layout]` table, if any.
+    pub layout: Option<Layout>,
+}
+
+/// Why standards.toml, or a file it adopts, is refused.
+#[derive(Debug)]
+#[non_exhaustive]
+pub struct StandardsError {
+    /// Why, such as `trew::standards::duplicate_id`.
+    pub code: Code,
+    /// The file, from the repository's root.
+    pub file: PathBuf,
+    /// The line, from 1, when the problem has one.
+    pub line: Option<usize>,
+    /// What is wrong, as one sentence.
+    pub message: String,
+}
+
+impl StandardsError {
+    /// Returns the error `trew::standards::<reason>` in `file` at `line`.
+    pub(crate) fn new(reason: &str, file: &Path, line: Option<usize>, message: String) -> Self {
+        Self {
+            code: Code::trew("standards", reason),
+            file: file.to_path_buf(),
+            line,
+            message,
+        }
+    }
+}
+
+impl fmt::Display for StandardsError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self.line {
+            Some(line) => write!(f, "{}:{line}: {}", self.file.display(), self.message),
+            None => write!(f, "{}: {}", self.file.display(), self.message),
+        }
+    }
+}
+
+impl std::error::Error for StandardsError {}
+
+impl Standards {
+    /// Returns the declared rule named `name`, such as `local/readme`.
+    #[must_use]
+    pub fn rule(&self, name: &str) -> Option<&Rule> {
+        self.rules.iter().find(|rule| rule.name() == name)
+    }
+
+    /// Returns the group `name`.
+    #[must_use]
+    pub fn group(&self, name: &str) -> Option<&Group> {
+        self.groups.iter().find(|group| group.name == name)
+    }
+}
+
+/// Reads and lints `standards.toml` at `root` and each file it adopts,
+/// running nothing it names.
+///
+/// # Errors
+///
+/// Returns a [`StandardsError`] with the code `trew::standards::<reason>`:
+/// `missing` when there is no standards.toml; `unreadable` when it, an
+/// adopted file or a layout folder cannot be read; `invalid` when it is
+/// not TOML, holds an unknown key or a wrong value, or names a layout
+/// folder outside the repository; `duplicate_id` for a rule id or group
+/// name given twice; `adopted_outside` for an adopted file whose path is
+/// absolute, has a `..` component or resolves outside `root`;
+/// `adopted_missing` for an adopted file that does not exist;
+/// `unknown_format` for one whose `schema` trew does not read;
+/// `adopted_invalid` for one that breaks its schema; `unknown_rule` for a
+/// review that names no declared rule; and `layout_missing` for a layout
+/// folder that does not exist.
+pub fn read(root: &Path) -> Result<Standards, StandardsError> {
+    let name = Path::new(STANDARDS_FILE);
+    let text = match crate::files::read_text(&root.join(name)) {
+        Ok(text) => text,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {
+            return Err(StandardsError::new(
+                "missing",
+                name,
+                None,
+                format!(
+                    "there is no {STANDARDS_FILE} in {}, so trew has no rules to read",
+                    root.display()
+                ),
+            ));
+        }
+        Err(error) => {
+            return Err(StandardsError::new(
+                "unreadable",
+                name,
+                None,
+                format!("{STANDARDS_FILE} cannot be read: {error}"),
+            ));
+        }
+    };
+    parse(root, &text)
+}
+
+/// Parses `text`, the standards.toml of the repository at `root`, and lints
+/// it as [`read`] does. Each adopted file and layout folder is still read
+/// under `root`, because standards.toml names them by path; a caller that
+/// already holds standards.toml's text passes it here instead of having
+/// trew read it again.
+///
+/// # Errors
+///
+/// Returns a [`StandardsError`] with each code [`read`] gives except
+/// `missing`, and `unreadable` only for an adopted file or a layout folder.
+pub fn parse(root: &Path, text: &str) -> Result<Standards, StandardsError> {
+    let name = Path::new(STANDARDS_FILE);
+    let file = file::parse(text, name)?;
+    let layout = file
+        .layout
+        .as_ref()
+        .map(|entry| layout::read(root, entry.get_ref(), text, entry.span().start))
+        .transpose()?;
+    let adopted = adopt::read_all(root, &file, text)?;
+    let local = entries::rules(&file, text)?;
+    let supplied = entries::groups(&file, text, &adopted.groups)?;
+    let mut rules = adopted.rules;
+    rules.extend(local);
+    entries::apply_reviews(&file, text, &mut rules)?;
+    let mut groups: Vec<Group> = adopted
+        .groups
+        .iter()
+        .map(|group| Group::new(group.clone(), group.clone(), false))
+        .collect();
+    groups.extend(supplied);
+    groups.push(Group::new(LOCAL_GROUP, "Local rules", false));
+    Ok(Standards {
+        repository: file.repository.into_inner(),
+        set: file.set.into_inner(),
+        adopted: file
+            .adopt
+            .iter()
+            .map(|entry| PathBuf::from(&entry.get_ref().file))
+            .collect(),
+        rules,
+        groups,
+        layout,
+    })
+}
+
+/// Where a path that standards.toml names resolves.
+pub(crate) enum Inside {
+    /// Inside the repository, at this resolved path.
+    Yes(PathBuf),
+    /// The path is absolute, has a `..` component, or resolves outside the
+    /// repository's root.
+    Outside,
+    /// The path could not be resolved.
+    Io(io::Error),
+}
+
+/// Resolves `path` under `root`, refusing a path that leaves the root,
+/// lexically or through a link. trew reads only what the repository's own
+/// authors wrote, never a file beside the checkout.
+pub(crate) fn inside(root: &Path, path: &Path) -> Inside {
+    let lexically_inside = path
+        .components()
+        .all(|component| matches!(component, Component::Normal(_) | Component::CurDir));
+    if !lexically_inside {
+        return Inside::Outside;
+    }
+    let resolved_root = match crate::files::canonical(root) {
+        Ok(resolved) => resolved,
+        Err(error) => return Inside::Io(error),
+    };
+    match crate::files::canonical(&root.join(path)) {
+        Ok(resolved) if resolved.starts_with(&resolved_root) => Inside::Yes(resolved),
+        Ok(_) => Inside::Outside,
+        Err(error) => Inside::Io(error),
+    }
+}

@@ -1,0 +1,222 @@
+//! The serde types of standards.toml, and the parse that names the line of
+//! the first thing it refuses. The types also describe the file's JSON
+//! Schema, `schemas/trew-standards-v1.schema.json`.
+
+use std::path::Path;
+
+use schemars::JsonSchema;
+use serde::Deserialize;
+use toml::Spanned;
+
+use super::{STANDARDS_SCHEMA, StandardsError};
+
+/// standards.toml (`trew/standards/v1`): the standards one repository
+/// declares. trew lints it and runs nothing it names.
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+#[schemars(title = "trew/standards/v1")]
+pub(crate) struct File {
+    /// `trew/standards/v1`.
+    #[schemars(with = "String", extend("const" = "trew/standards/v1"))]
+    pub(super) schema: Spanned<String>,
+    /// The repository's name on the compliance page, an owner and a name
+    /// in lowercase, such as `acme/widgets`.
+    #[schemars(with = "String")]
+    pub(super) repository: Spanned<String>,
+    /// The standards set the compliance page compares against, such as
+    /// `acme/standards`. The report writes it as `board.rules_from`.
+    #[schemars(with = "String")]
+    pub(super) set: Spanned<String>,
+    /// Where the repository keeps its plans, ADRs and docs.
+    #[serde(default)]
+    #[schemars(with = "Option<LayoutEntry>")]
+    pub(super) layout: Option<Spanned<LayoutEntry>>,
+    /// Each adopted file, whose rules join the repository's.
+    #[serde(default)]
+    #[schemars(with = "Vec<Adopt>")]
+    pub(super) adopt: Vec<Spanned<Adopt>>,
+    /// Each rule the repository writes itself, in the group `local`.
+    #[serde(default)]
+    #[schemars(with = "Vec<RuleEntry>")]
+    pub(super) rule: Vec<Spanned<RuleEntry>>,
+    /// Each review of a declared rule.
+    #[serde(default)]
+    #[schemars(with = "Vec<ReviewEntry>")]
+    pub(super) review: Vec<Spanned<ReviewEntry>>,
+    /// Each group whose rules a results file supplies with their own text.
+    #[serde(default)]
+    #[schemars(with = "Vec<GroupEntry>")]
+    pub(super) group: Vec<Spanned<GroupEntry>>,
+}
+
+/// The `[layout]` table: where plans, ADRs and docs live, and the size at
+/// which a file becomes a folder with an `index.md`.
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub(super) struct LayoutEntry {
+    /// The folder of plans, from the repository's root, such as
+    /// `docs/plans`.
+    #[serde(default)]
+    pub(super) plans: Option<String>,
+    /// The folder of architecture decision records, such as `docs/adr`.
+    #[serde(default)]
+    pub(super) adrs: Option<String>,
+    /// The folder of docs, such as `docs`.
+    #[serde(default)]
+    pub(super) docs: Option<String>,
+    /// The words a Markdown file in these folders holds before it becomes
+    /// a folder of the same name with an `index.md`. `trew validate` warns
+    /// past 80% of it and never fails on size.
+    #[serde(default)]
+    #[schemars(range(min = 1))]
+    pub(super) max_words: Option<u32>,
+}
+
+/// One `[[adopt]]` entry.
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Adopt {
+    /// The adopted file, from the repository's root, such as
+    /// `rust-standards.toml`. It must stay inside the repository.
+    pub(super) file: String,
+}
+
+/// One `[[rule]]` entry.
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub(super) struct RuleEntry {
+    /// The rule's id: a letter or digit, then letters, digits, `.`, `_` or
+    /// `-`. Its full name is `local/<id>`.
+    #[schemars(with = "String")]
+    pub(super) id: Spanned<String>,
+    /// What the rule requires.
+    pub(super) text: String,
+    /// How the rule is checked, as text. trew never runs it.
+    pub(super) check: String,
+    /// The most days a review stays in date, from 1 to 3650, 90 unless
+    /// set.
+    #[serde(default)]
+    #[schemars(range(min = 1, max = 3650))]
+    pub(super) max_age_days: Option<u32>,
+    /// The newest review of the rule.
+    #[serde(default)]
+    #[schemars(with = "Option<ReviewedEntry>")]
+    pub(super) reviewed: Option<Spanned<ReviewedEntry>>,
+}
+
+/// A rule's `reviewed = { by, on }`.
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub(super) struct ReviewedEntry {
+    /// Who reviewed the rule.
+    pub(super) by: String,
+    /// The day of the review, a TOML local date such as `2026-11-30`.
+    #[schemars(with = "String", extend("format" = "date"))]
+    pub(super) on: toml::value::Datetime,
+}
+
+/// One `[[review]]` entry.
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub(super) struct ReviewEntry {
+    /// The full name of a declared rule, such as `rust-standards/BASE-50`
+    /// or `local/readme`.
+    pub(super) rule: String,
+    /// Who reviewed the rule.
+    pub(super) by: String,
+    /// The day of the review, a TOML local date such as `2026-11-30`.
+    #[schemars(with = "String", extend("format" = "date"))]
+    pub(super) on: toml::value::Datetime,
+    /// The most days the review stays in date, from 1 to 3650, which
+    /// replaces the rule's own when this is its newest review.
+    #[serde(default)]
+    #[schemars(range(min = 1, max = 3650))]
+    pub(super) max_age_days: Option<u32>,
+}
+
+/// One `[[group]]` entry.
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub(super) struct GroupEntry {
+    /// The group's name, which each of its rules' names starts with, such
+    /// as `scan` for `scan/secrets`. It cannot be `local`, `groups` or the
+    /// group of an adopted file.
+    #[schemars(with = "String")]
+    pub(super) name: Spanned<String>,
+    /// The group's title on the compliance page, its name unless set.
+    #[serde(default)]
+    pub(super) title: Option<String>,
+}
+
+/// Parses `text`, the standards.toml at `name`.
+pub(super) fn parse(text: &str, name: &Path) -> Result<File, StandardsError> {
+    let file: File = toml::from_str(text).map_err(|error| {
+        let line = error.span().map(|span| line_of(text, span.start));
+        StandardsError::new("invalid", name, line, error.message().to_owned())
+    })?;
+    if file.schema.get_ref() != STANDARDS_SCHEMA {
+        return Err(StandardsError::new(
+            "invalid",
+            name,
+            Some(line_of(text, file.schema.span().start)),
+            format!(
+                "`schema` is {:?}, and trew reads {STANDARDS_SCHEMA}",
+                file.schema.get_ref()
+            ),
+        ));
+    }
+    for (key, value) in [("repository", &file.repository), ("set", &file.set)] {
+        if !is_identity(value.get_ref()) {
+            return Err(StandardsError::new(
+                "invalid",
+                name,
+                Some(line_of(text, value.span().start)),
+                format!(
+                    "`{key}` is {:?}, and it must be an owner and a name in lowercase, such as acme/widgets",
+                    value.get_ref()
+                ),
+            ));
+        }
+    }
+    Ok(file)
+}
+
+/// Returns the line, from 1, of the byte at `offset` in `text`.
+pub(super) fn line_of(text: &str, offset: usize) -> usize {
+    text.get(..offset)
+        .unwrap_or(text)
+        .bytes()
+        .filter(|byte| *byte == b'\n')
+        .count()
+        + 1
+}
+
+/// Returns the date of `datetime`, a TOML local date such as `2026-11-30`.
+pub(super) fn date_of(datetime: &toml::value::Datetime) -> Option<jiff::civil::Date> {
+    let date = datetime.date?;
+    if datetime.time.is_some() || datetime.offset.is_some() {
+        return None;
+    }
+    jiff::civil::Date::new(
+        i16::try_from(date.year).ok()?,
+        i8::try_from(date.month).ok()?,
+        i8::try_from(date.day).ok()?,
+    )
+    .ok()
+}
+
+/// Returns true when `text` is an owner and a name in lowercase, such as
+/// `acme/widgets`, the form the compliance page reads.
+fn is_identity(text: &str) -> bool {
+    let Some((owner, name)) = text.split_once('/') else {
+        return false;
+    };
+    !owner.is_empty()
+        && !name.is_empty()
+        && owner
+            .bytes()
+            .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-')
+        && name.bytes().all(|byte| {
+            byte.is_ascii_lowercase() || byte.is_ascii_digit() || b"._-".contains(&byte)
+        })
+}

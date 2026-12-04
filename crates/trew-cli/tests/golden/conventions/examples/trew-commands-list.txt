@@ -1,0 +1,10 @@
+PATH                ABOUT
+trew                Lint a repository's standards.toml and turn its scripts' results into a compliance report
+trew validate       Lint standards.toml and the files it adopts, running nothing
+trew list           List each declared rule and how it is checked
+trew report         Turn results files into one row per rule, failing rows first, and write the compliance report
+trew commands       Explore trew's commands
+trew commands list  List a branch of trew's commands with their arguments, examples and columns
+trew schemas        Explore the JSON documents that trew prints
+trew schemas list   List the JSON documents that trew prints, with a description of each
+trew schemas show   Print the JSON Schema of each document

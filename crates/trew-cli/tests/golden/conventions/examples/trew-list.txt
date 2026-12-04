@@ -1,0 +1,3 @@
+RULE           CHECK
+local/readme   scripts/check-readme, which results.json reports
+local/licence  scripts/check-licence, which results.json reports

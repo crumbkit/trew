@@ -1,0 +1,16 @@
+Print the JSON Schema of each document
+
+Usage: trew schemas show [OPTIONS] <ID>...
+
+Arguments:
+  <ID>...  The ids of the documents that `schemas list` lists, separated by spaces
+
+Options:
+  -h, --help  Print help (see more with '--help')
+
+Examples:
+  trew schemas show trew/report/v1
+
+Effects: read-only, closed-world.
+Global flags: --json, --fields <FIELD>, --full, --no-input. `trew schemas show --help` describes them.
+Next: trew schemas show --help explains each column.

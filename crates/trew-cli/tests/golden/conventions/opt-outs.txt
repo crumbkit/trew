@@ -1,0 +1,14 @@
+trew has 1 opt-out from the conventions.
+
+twins/no-twin: trew validate
+  Reason: It comes from a directory that holds no standards.toml, which no word of the command line changes; every other run of this suite starts in a directory that holds one.
+  Cost: No test shows which word of the command line causes the failure, so a test of the refusal can pass while the command fails for another reason.
+
+trew has 2 declarations.
+
+root-verbs: trew validate, trew list, trew report
+  Declares: Each command sits directly under the root as a verb, and root help lists it under the heading Verbs.
+  Reason: trew reads one repository, so its verbs act on the standards.toml in the directory it runs in.
+
+children: trew report
+  Declares: The text prints one indented line under each row for each of its lines.

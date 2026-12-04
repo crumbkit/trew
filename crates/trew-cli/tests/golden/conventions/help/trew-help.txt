@@ -1,0 +1,37 @@
+Lint a repository's standards.toml and turn its scripts' results into a compliance report
+
+Usage: trew [OPTIONS] <COMMAND>
+
+Verbs
+  validate  Lint standards.toml and the files it adopts, running nothing
+  list      List each declared rule and how it is checked
+  report    Turn results files into one row per rule, failing rows first, and write the compliance report
+
+Commands
+  commands  Explore trew's commands
+  schemas   Explore the JSON documents that trew prints
+
+Options:
+      --json
+          Print the result as a JSON document. The default prints text.
+
+      --fields <FIELD>
+          Print only these comma-separated fields, in this order. The default prints the compact columns.
+
+      --long
+          Add the long columns after the compact ones. The default prints only the compact columns.
+
+      --full
+          With --json, print every field of every row. The default prints only the fields of the columns.
+
+      --no-input
+          Fail instead of asking a question
+
+  -h, --help
+          Print help (see a summary with '-h')
+
+  -V, --version
+          Print version
+
+Topics: exit-codes. `trew help <TOPIC>` prints one.
+Next: trew <COMMAND> -h

@@ -1,0 +1,14 @@
+# The repository the examples of trew's help run in, whose rules all pass.
+schema = "trew/standards/v1"
+repository = "acme/widgets"
+set = "acme/standards"
+
+[[rule]]
+id = "readme"
+text = "The README says how to run the tests."
+check = "scripts/check-readme, which results.json reports"
+
+[[rule]]
+id = "licence"
+text = "The repository has a licence."
+check = "scripts/check-licence, which results.json reports"

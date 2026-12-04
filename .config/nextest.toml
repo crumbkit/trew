@@ -1,0 +1,11 @@
+# The .config/nextest.toml settings that every project starts from. A failed
+# test is never retried, because a retry hides a flaky test (BASE-20). Every
+# test runs after a failure, so one failure does not hide another.
+
+[profile.default]
+fail-fast = false
+retries = 0
+# The shared pull-request lane has no compliance-site binary, so a plain run
+# leaves out the test binary that starts it. CI's `contract` job installs
+# the pinned compliance-site and passes `--ignore-default-filter`.
+default-filter = "not binary(compliance_site)"

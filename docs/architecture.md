@@ -1,0 +1,76 @@
+# Architecture
+
+trew is a Cargo workspace of two crates. `crates/trew` is a plain
+library, which reads standards.toml and results files and writes the
+report; other tools can depend on it. `crates/trew-cli` is the `trew`
+command built on it with crumbkit.
+
+## The library
+
+A report goes through four steps, each owned by one module:
+
+1. `standards.rs` reads and lints `standards.toml` and each file it
+   adopts into `Standards`: the repository's name, the standards set, the
+   adopted files, the rules with every review, the groups and the layout.
+   `read` reads standards.toml from disk and `parse` takes its text. Any problem
+   stops with a `StandardsError`, whose code is
+   `trew::standards::<reason>`. `standards/layout.rs` also measures the
+   Markdown files under the layout folders for `trew validate`'s warnings.
+2. `results.rs` reads `trew/results/v1` files against `Standards` into
+   `Supplied`: each rule's `Outcome` and each file past the warning size.
+   `Supplied::add_document` reads one document from bytes, and
+   `Found::new` and `Supplied::new` build results a caller already holds.
+   Any problem stops with a `ResultsError`, `trew::results::<reason>`.
+3. `judge.rs` gives each rule a `Verdict` on a day: from its result when a
+   results file names it, and otherwise from its newest review, which
+   `Rule::newest_review` picks whatever order the reviews come in.
+4. `report/v3.rs` writes the `Judged` rules, with the `About` of the run
+   (the repository, its git commit and the CI run), as `rules/report/v3`,
+   and `write_report` replaces the earlier file in one rename. The JSON
+   bytes are the library's report API; it keeps no typed report.
+
+`schemas.rs` generates the JSON Schemas of standards.toml and the results
+file from the serde types that read them; `schemas/` holds copies that a
+test keeps equal.
+
+## Boundaries
+
+- **Declarations.** `standards/file.rs` parses standards.toml with serde,
+  refusing unknown keys, and keeps each value's position so a refusal
+  names its line. A path that standards.toml names, an adopted file or a
+  layout folder, must resolve under the repository's root, links
+  included. `standards/adoption.rs` reads the adoption maps.
+- **Processes.** `git.rs` is the one module that starts a process: git,
+  with fixed arguments, through crumbkit-process, in a process group of
+  its own with a 30-second deadline and a 64 KiB limit on each stream.
+  Its doc comment states the program, the arguments, the environment, the
+  streams and the deadline, and who ends the child.
+- **Files.** `files.rs` is the one module that reads or writes a file.
+- **Time and environment.** The library reads no clock and no
+  environment variable. `crates/trew-cli/src/main.rs` reads the
+  directory, the clock and the environment once and passes them down as
+  an `Environment`.
+
+## The command line
+
+`crates/trew-cli/src/lib.rs` declares the commands and the tool record,
+`commands.rs` runs `validate`, `list` and `report` and returns crumbkit
+documents, `rows.rs` turns judged rules into the rows `trew report`
+prints, `failure.rs` turns every error into a `CliError` with a code and a
+recovery, and `codes.rs` declares the codes. Every refusal exits with 1.
+No row changes the exit code: a note counts the rows that are not
+current by state, and a current row warns when its review ends soon or
+is dated after today. The rows stay in the command line, because they
+are its text; the library's `Verdict` already sorts worst first.
+
+## The report
+
+`rules/report/v3` is the document Board's rules plugin writes, and
+compliance-site reads only part of it. `report/v3.rs` fills that part:
+the repository and its commit, `board.version` as `trew <version>`,
+`board.rules_from` as the standards set, each rule with its `result`,
+`code` and groups, and each group with its fourteen counts. It leaves
+suites, drift and `refused` empty. Every rule has `checker: null`, which
+puts it in the page's written section.
+`crates/trew-cli/tests/compliance_site.rs` builds a page from the report
+with the compliance-site release that CI pins.

@@ -1,0 +1,39 @@
+[package]
+name = "trew"
+description = "Lints the standards a repository declares in standards.toml and turns its scripts' results into a compliance report"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+readme = "../../README.md"
+keywords = ["compliance", "standards", "crumbkit"]
+categories = ["development-tools"]
+
+[dependencies]
+# serde reads standards.toml, the adoption files and the results files into
+# the library's own types.
+serde = { version = "1.0.229", default-features = false, features = ["std", "derive"] }
+# serde_json reads `trew/results/v1` and writes the report and the schemas.
+serde_json = { version = "1.0.151", default-features = false, features = ["std"] }
+# toml reads standards.toml and the adoption files, with the span of each
+# value so a refusal names its line.
+toml = { version = "1.2.1", default-features = false, features = ["std", "parse", "serde"] }
+# jiff reads review dates, ages them and writes the report's times.
+jiff = { version = "1.0.0", default-features = false, features = ["std", "serde"] }
+# crumbkit-process runs git, the one child trew starts, in a process group
+# of its own, within output limits and a deadline.
+crumbkit-process = { version = "0.6.4", default-features = false }
+# crumbkit-durable writes the report through a temporary file, a sync and a
+# rename, so a failed or killed write leaves the previous file.
+crumbkit-durable = { version = "0.6.3", default-features = false }
+# schemars generates the JSON Schemas of standards.toml and the results
+# file from the types that read them.
+schemars = { version = "1.2.3", default-features = false, features = ["derive", "std"] }
+
+[dev-dependencies]
+# The tests build fixture repositories in temporary directories.
+tempfile = { version = "3.27.0", default-features = false }
+
+[lints]
+workspace = true
