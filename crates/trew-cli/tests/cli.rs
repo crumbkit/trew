@@ -9,6 +9,10 @@
 
 #[path = "cli/commands.rs"]
 mod commands;
+#[path = "cli/guide.rs"]
+mod guide;
+#[path = "cli/layout.rs"]
+mod layout;
 #[path = "cli/out.rs"]
 mod out;
 #[path = "cli/outcomes.rs"]
