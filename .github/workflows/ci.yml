@@ -76,8 +76,9 @@ jobs:
             cargo nextest run --locked -p trew-cli --test compliance_site --ignore-default-filter
 
   # Other tools build on the library, so each pull request compares its
-  # public API with the newest published release, the newest `v*` tag. Until
-  # trew has a release, the API may change freely and the job checks nothing.
+  # public API with the newest published release, the highest
+  # v<major>.<minor>.<patch> tag. Until trew has a release, the API may
+  # change freely and the job checks nothing.
   semver:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
@@ -92,7 +93,9 @@ jobs:
       - name: baseline
         id: baseline
         run: |
-          tag="$(git tag --list 'v*' --sort=-v:refname | head -n 1)"
+          # Only a v<major>.<minor>.<patch> tag is a published release;
+          # a prerelease such as v0.2.0-rc.1 is never the baseline.
+          tag="$(git tag --list 'v[0-9]*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -n 1 || true)"
           if [ -n "$tag" ]; then
             echo "comparing with the release $tag"
             echo "present=true" >> "$GITHUB_OUTPUT"
