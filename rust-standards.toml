@@ -12,13 +12,12 @@ standards = { version = "draft", commit = "375a165a6da33aef97c8ead85f52dfe275694
 # earlier file in one rename.
 profiles = ["base", "library", "cli", "child-process"]
 
-# Every [[decision]] and [[exception]] below is a proposal by the builder of
-# trew's first pull request, pending the owner's decision. `owner` names the
-# role that decides, because this public repository names no person. Once
-# the owner decides an entry, its comment is removed or the entry changes.
+# The owner accepted every [[decision]] and [[exception]] below on
+# 2026-12-04, in the answer /projects/compliance-site/answers/20261204T0015Z-b99a,
+# on the terms the first pull request's review recommended. `owner` names
+# the role that decided, because this public repository names no person.
 
-# Proposed by the builder of trew's first pull request and pending the
-# owner's decision; the owner has not accepted it yet.
+# Accepted by the owner with the corrected wording.
 [[decision]]
 id = "lanes"
 requirement = """
@@ -32,25 +31,23 @@ requirement = """
 purpose = "The shared lane checks what every crumbkit Rust project checks. The contract lane proves that the one consumer of trew's report still reads it, and the semver lane guards the API that teams build against."
 realizations = [".github/workflows/ci.yml"]
 
-# Proposed by the builder of trew's first pull request and pending the
-# owner's decision; the owner has not accepted it yet.
+# Accepted by the owner with the corrected wording.
 [[decision]]
 id = "release-profile"
 requirement = "`[profile.release]` sets `overflow-checks = true` and keeps Cargo's defaults for the rest: no `lto`, 16 `codegen-units`, no debug information, and `strip = \"debuginfo\"`, which Cargo applies to a release profile that builds no debug information, so the binary keeps its symbols and carries no debug information."
 purpose = "trew runs once per CI job and spends its time in the checks it starts, so a smaller or faster binary saves nothing worth a longer build. The release lane, which a later change adds, revisits the settings when it builds the shipped binaries."
 realizations = ["Cargo.toml"]
 
-# Proposed by the builder of trew's first pull request and pending the
-# owner's decision; the owner has not accepted it yet.
+# Accepted by the owner, because an adopted file outside the repository is
+# refused, so every command trew runs comes from the repository's own files.
 [[exception]]
 rule = "PROC-1"
 paths = ["crates/trew/src/process.rs"]
 owner = "the owner"
-reason = "A check or an import is a shell command that the repository's standards.toml names, so the operation `shell` runs an arbitrary `sh -c` script. The repository's own authors write that file, and anyone who can edit it can edit the repository's build scripts too, so trew adds no privilege. process.rs states PROC-2's five items for the operation."
+reason = "A check or an import is a shell command that the repository's standards.toml names, so the operation `shell` runs an arbitrary `sh -c` script. The repository's own authors write that file, and anyone who can edit it can edit the repository's build scripts too, so trew adds no privilege. trew refuses an adopted file whose path leaves the repository (trew::standards::adopted_outside), so every command comes from the repository's own files. process.rs states PROC-2's five items for the operation."
 correction = "a change to the child-process profile that covers a tool which runs the commands its input names, or a decision that records this one"
 
-# Proposed by the builder of trew's first pull request and pending the
-# owner's decision; the owner has not accepted it yet.
+# Accepted by the owner.
 [[exception]]
 rule = "LIB-6"
 paths = ["crates/trew/Cargo.toml"]
@@ -58,8 +55,7 @@ owner = "the owner"
 reason = "The `cli` feature is on by default, so a team's binary is `trew::cli::run(Registry::builtin())` with no feature to name. A team that builds only on the library turns it off with `default-features = false`."
 correction = "none planned; the approved plan puts the command line in the library's default build"
 
-# Proposed by the builder of trew's first pull request and pending the
-# owner's decision; the owner has not accepted it yet.
+# Accepted by the owner.
 [[exception]]
 rule = "LIB-1"
 paths = ["crates/trew/src/cli.rs", "crates/trew/src/cli/"]
@@ -67,8 +63,7 @@ owner = "the owner"
 reason = "`trew::cli::run` is the entry point of a binary, so it reads the environment, the directory and the clock once and prints through crumbkit. The rest of the library takes them from its caller, and `trew::cli::run_from` takes them as values."
 correction = "none planned; a library user who needs none of it turns the `cli` feature off"
 
-# Proposed by the builder of trew's first pull request and pending the
-# owner's decision; the owner has not accepted it yet.
+# Accepted by the owner as a deferral.
 [[exception]]
 rule = "CLI-6"
 paths = ["crates/trew-cli/tests/conventions.rs"]
@@ -77,8 +72,7 @@ owner = "the owner"
 reason = "The convention suite skips crumbkit-test's `check_path_weights`; the skip and its reason are in tests/conventions.rs."
 correction = "a later trew pull request sets the budgets and turns it on"
 
-# Proposed by the builder of trew's first pull request and pending the
-# owner's decision; the owner has not accepted it yet.
+# Accepted by the owner as a deferral.
 [[exception]]
 rule = "CLI-6"
 paths = ["crates/trew-cli/tests/conventions.rs"]
@@ -87,8 +81,7 @@ owner = "the owner"
 reason = "The convention suite skips crumbkit-test's `check_recoveries`; tests/cli asserts the failures that name a recovery."
 correction = "a later trew pull request writes the recovery goldens and turns it on"
 
-# Proposed by the builder of trew's first pull request and pending the
-# owner's decision; the owner has not accepted it yet.
+# Accepted by the owner as a deferral.
 [[exception]]
 rule = "CLI-6"
 paths = ["crates/trew-cli/tests/conventions.rs"]
@@ -97,8 +90,7 @@ owner = "the owner"
 reason = "The convention suite skips crumbkit-test's `check_twins`; tests/cli runs each refusal beside an admitted twin."
 correction = "a later trew pull request declares the pairs and turns it on"
 
-# Proposed by the builder of trew's first pull request and pending the
-# owner's decision; the owner has not accepted it yet.
+# Accepted by the owner.
 [[exception]]
 rule = "CLI-7"
 paths = ["crates/trew-cli/src/main.rs"]
@@ -106,8 +98,9 @@ owner = "the owner"
 reason = "trew keeps no crumbkit-usage log and has no `self usage` command in its first release."
 correction = "a later trew pull request turns it on"
 
-# Proposed by the builder of trew's first pull request and pending the
-# owner's decision; the owner has not accepted it yet.
+# Accepted by the owner for the closed-standard-output test only, as a
+# deferral. The Ctrl-C half was refused and is fixed: trew::cli::run
+# installs the signal forwarder.
 [[exception]]
 rule = "CLI-8"
 paths = ["crates/trew/src/cli.rs"]
@@ -115,8 +108,7 @@ owner = "the owner"
 reason = "No test yet shows trew stopping quietly when standard output closes. Ctrl-C is covered: tests/cli/out.rs shows that SIGINT, SIGTERM and SIGHUP stop the running check's process group and end trew as the signal would, which a shell reports as 130 for Ctrl-C, and that such a run leaves the earlier report."
 correction = "a later trew pull request adds the closed-standard-output test"
 
-# Proposed by the builder of trew's first pull request and pending the
-# owner's decision; the owner has not accepted it yet.
+# Accepted by the owner.
 [[exception]]
 rule = "CLI-11"
 paths = ["crates/trew-cli/tests/conventions.rs"]
@@ -124,8 +116,7 @@ owner = "the owner"
 reason = "No test yet runs each example at a pseudo-terminal and in a pipe. trew prints no colour or progress, so both print the same."
 correction = "a later trew pull request adds the test"
 
-# Proposed by the builder of trew's first pull request and pending the
-# owner's decision; the owner has not accepted it yet.
+# Accepted by the owner.
 [[exception]]
 rule = "CLI-15"
 paths = ["crates/trew/src/cli.rs"]
