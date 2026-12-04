@@ -3,6 +3,7 @@
 
 mod adopt;
 mod adoption;
+mod concern;
 mod entries;
 pub(crate) mod file;
 mod layout;
@@ -46,10 +47,53 @@ pub struct Standards {
     /// Every declared rule: each adopted file's, in `[[adopt]]` order, then
     /// the `[[rule]]` entries.
     pub rules: Vec<Rule>,
-    /// Every group: each adopted standard, each `[[group]]`, then `local`.
+    /// Every group: each adopted standard, each shared concern group that
+    /// an adopted rule names and no `[[group]]` declares, each `[[group]]`,
+    /// then `local`.
     pub groups: Vec<Group>,
     /// The `[layout]` table, if any.
     pub layout: Option<Layout>,
+    /// What standards.toml declares that trew reads but warns about, in
+    /// the order trew found it. A warning never refuses the file.
+    pub warnings: Vec<StandardsWarning>,
+}
+
+/// Something standards.toml declares that trew reads but warns about: an
+/// adopted rule missing from trew's index of its standard, or a
+/// `[[group]]` whose title differs from its shared concern group's.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct StandardsWarning {
+    /// Why, such as `trew::standards::not_indexed`.
+    pub code: Code,
+    /// The file, from the repository's root.
+    pub file: PathBuf,
+    /// The line, from 1.
+    pub line: Option<usize>,
+    /// What trew did and what to do next, as one or two sentences.
+    pub message: String,
+}
+
+impl StandardsWarning {
+    /// Returns the warning `trew::standards::<reason>` in standards.toml
+    /// at `line`.
+    pub(crate) fn new(reason: &str, line: usize, message: String) -> Self {
+        Self {
+            code: Code::trew("standards", reason),
+            file: PathBuf::from(STANDARDS_FILE),
+            line: Some(line),
+            message,
+        }
+    }
+}
+
+impl fmt::Display for StandardsWarning {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self.line {
+            Some(line) => write!(f, "{}:{line}: {}", self.file.display(), self.message),
+            None => write!(f, "{}: {}", self.file.display(), self.message),
+        }
+    }
 }
 
 /// Why standards.toml, or a file it adopts, is refused.
@@ -167,7 +211,8 @@ pub fn parse(root: &Path, text: &str) -> Result<Standards, StandardsError> {
         .transpose()?;
     let adopted = adopt::read_all(root, &file, text)?;
     let local = entries::rules(&file, text)?;
-    let supplied = entries::groups(&file, text, &adopted.groups)?;
+    let mut warnings = adopted.warnings;
+    let supplied = entries::groups(&file, text, &adopted.groups, &mut warnings)?;
     let mut rules = adopted.rules;
     rules.extend(local);
     entries::apply_reviews(&file, text, &mut rules)?;
@@ -176,6 +221,7 @@ pub fn parse(root: &Path, text: &str) -> Result<Standards, StandardsError> {
         .iter()
         .map(|group| Group::new(group.clone(), group.clone(), false))
         .collect();
+    groups.extend(concern_groups(&rules, &supplied));
     groups.extend(supplied);
     groups.push(Group::new(LOCAL_GROUP, "Local rules", false));
     Ok(Standards {
@@ -189,7 +235,24 @@ pub fn parse(root: &Path, text: &str) -> Result<Standards, StandardsError> {
         rules,
         groups,
         layout,
+        warnings,
     })
+}
+
+/// Returns each shared concern group that a rule of `rules` names and no
+/// group of `declared` is, in the shared list's order. A concern group
+/// that no rule names is left out, so the report lists no empty row.
+fn concern_groups(rules: &[Rule], declared: &[Group]) -> Vec<Group> {
+    concern::shared_groups()
+        .iter()
+        .filter(|shared| {
+            rules
+                .iter()
+                .any(|rule| rule.concern.as_deref() == Some(shared.id.as_str()))
+                && !declared.iter().any(|group| group.name == shared.id)
+        })
+        .map(|shared| Group::new(shared.id.clone(), shared.title.clone(), false))
+        .collect()
 }
 
 /// Where a path that standards.toml names resolves.

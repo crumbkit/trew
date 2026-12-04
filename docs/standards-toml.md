@@ -46,12 +46,14 @@ run.
 | `file` | The adopted file, from the repository's root. An absolute path, a `..` component, or a link that resolves outside the root is refused with `trew::standards::adopted_outside`; a missing file with `trew::standards::adopted_missing`. |
 
 trew picks the reader by the file's `schema`. It reads
-`rust-standards/adoption/v1` and `typescript-standards/adoption/v1`, and
-refuses any other with `trew::standards::unknown_format`. Each
-`[[binding]]` becomes one rule, `rust-standards/<rule>` or
-`typescript-standards/<rule>`, whose text is the binding's `note`, or the
+`rust-standards/adoption/v1`, `typescript-standards/adoption/v1` and
+`swift-standards/adoption/v1`, and refuses any other with
+`trew::standards::unknown_format`. Each `[[binding]]` becomes one rule,
+such as `rust-standards/<rule>`, whose text is the binding's `note`, or the
 files in `owners` when it has none, and whose check is its `checks`,
-joined.
+joined. Each adopted rule also joins the concern group its standard names,
+as [standards-toml/concern-groups.md](standards-toml/concern-groups.md)
+describes.
 
 ## `[[review]]`: a review of a declared rule
 
@@ -76,7 +78,7 @@ says, and its row warns that the date is in the future.
 | Key | Holds |
 | --- | --- |
 | `name` | The group's name, which its rules' names start with, such as `scan` for `scan/secrets`. It cannot be `local`, `groups` or the group of an adopted file. |
-| `title` | The group's title on the compliance page, its name unless set. |
+| `title` | The group's title on the compliance page, its name unless set. A group named with a shared concern group's id, such as `language-version`, takes that group's title, and `trew validate` warns with `trew::standards::group_title` when `title` differs. |
 
 ## Results files and the report
 

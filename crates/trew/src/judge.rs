@@ -61,6 +61,9 @@ pub struct Judged {
     pub group: String,
     /// The rule's id within its group.
     pub id: String,
+    /// The concern group the rule also belongs to, as [`crate::Rule`]'s
+    /// `concern` says; `None` for a rule a results file supplies.
+    pub concern: Option<String>,
     /// What the rule requires.
     pub text: String,
     /// How the rule is checked, as standards.toml says, or `None` for a
@@ -146,6 +149,7 @@ pub fn judge(standards: &Standards, supplied: &Supplied, today: Date) -> Vec<Jud
             judged.push(Judged {
                 group: rule.group.clone(),
                 id: rule.id.clone(),
+                concern: rule.concern.clone(),
                 text: rule.text.clone(),
                 check: Some(rule.check.clone()),
                 verdict,
@@ -159,6 +163,7 @@ pub fn judge(standards: &Standards, supplied: &Supplied, today: Date) -> Vec<Jud
             judged.push(Judged {
                 group: found.group.clone(),
                 id: found.id.clone(),
+                concern: None,
                 text: found.text.clone().unwrap_or_default(),
                 check: None,
                 verdict,

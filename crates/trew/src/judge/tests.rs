@@ -29,6 +29,7 @@ fn standards(on: Option<Date>) -> Standards {
             Group::new("local", "Local rules", false),
         ],
         layout: None,
+        warnings: Vec::new(),
     }
 }
 
@@ -213,4 +214,42 @@ fn every_verdict_is_named_where_trew_cli_maps_verdicts_to_states() {
         };
         assert_eq!(current, verdict == Verdict::Within);
     }
+}
+
+#[test]
+fn an_adopted_rule_keeps_its_concern_group_and_a_supplied_twin_has_none() {
+    let mut standards = standards(None);
+    let mut adopted = Rule::new("rust-standards", "BASE-58", "Pinned.", "review");
+    adopted.concern = Some("language-version".to_owned());
+    standards.rules.push(adopted);
+    standards
+        .groups
+        .insert(0, Group::new("rust-standards", "rust-standards", false));
+    standards
+        .groups
+        .push(Group::new("language-version", "Language version", true));
+    let supplied = Supplied {
+        found: vec![Found {
+            group: "language-version".to_owned(),
+            id: "go-version".to_owned(),
+            text: Some("Go is pinned.".to_owned()),
+            outcome: Outcome::Pass,
+        }],
+        large: Vec::new(),
+    };
+    let concerns: Vec<(String, Option<String>)> = judge(&standards, &supplied, TODAY)
+        .into_iter()
+        .map(|judged| (judged.name(), judged.concern))
+        .collect();
+    assert_eq!(
+        concerns,
+        [
+            (
+                "rust-standards/BASE-58".to_owned(),
+                Some("language-version".to_owned())
+            ),
+            ("local/docs".to_owned(), None),
+            ("language-version/go-version".to_owned(), None),
+        ]
+    );
 }

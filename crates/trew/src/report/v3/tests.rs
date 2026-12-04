@@ -119,3 +119,63 @@ fn each_group_counts_its_members_and_rolls_up_their_state() {
 fn a_report_refuses_nothing_because_a_refused_input_writes_no_report() {
     assert_eq!(document()["refused"], json!([]));
 }
+
+/// Returns the document written when `rust-standards/BASE-50` names the
+/// concern group `language-version`, which standards.toml also declares
+/// with a supplied rule `language-version/go-version` that passes.
+fn document_with_a_concern_group() -> Value {
+    let mut standards = standards();
+    for rule in &mut standards.rules {
+        if rule.name() == "rust-standards/BASE-50" {
+            rule.concern = Some("language-version".to_owned());
+        }
+    }
+    standards.groups.insert(
+        1,
+        crate::Group::new("language-version", "Language version", true),
+    );
+    let mut supplied = supplied();
+    supplied.found.push(crate::Found {
+        group: "language-version".to_owned(),
+        id: "go-version".to_owned(),
+        text: Some("Go is pinned.".to_owned()),
+        outcome: crate::Outcome::Pass,
+    });
+    let judged = judge(&standards, &supplied, jiff::civil::date(2026, 12, 3));
+    serde_json::from_slice(&rules_report_v3(&about(), &standards, &judged)).unwrap()
+}
+
+#[test]
+fn an_adopted_rule_names_its_standard_then_its_concern_group_and_a_supplied_twin_only_its_group() {
+    let document = document_with_a_concern_group();
+    assert_eq!(
+        rule(&document, "/rules/rust-standards/BASE-50")["groups"],
+        json!([
+            "/rules/groups/rust-standards",
+            "/rules/groups/language-version"
+        ])
+    );
+    assert_eq!(
+        rule(&document, "/rules/language-version/go-version")["groups"],
+        json!(["/rules/groups/language-version"])
+    );
+}
+
+#[test]
+fn a_concern_group_counts_its_adopted_and_supplied_members() {
+    let document = document_with_a_concern_group();
+    let group = document["groups"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|group| group["id"] == "/rules/groups/language-version")
+        .unwrap();
+    assert_eq!(group["title"], "Language version");
+    assert_eq!(group["counts"]["stale"], 1);
+    assert_eq!(group["counts"]["within"], 1);
+    assert_eq!(group["state"], "stale");
+    let standard = document["groups"].as_array().unwrap().first().unwrap();
+    assert_eq!(standard["id"], "/rules/groups/rust-standards");
+    assert_eq!(standard["counts"]["stale"], 1);
+    assert_eq!(standard["counts"]["within"], 0);
+}

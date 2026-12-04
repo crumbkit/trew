@@ -23,7 +23,7 @@
           "type": "string"
         },
         "title": {
-          "description": "The group's title on the compliance page, its name unless set.",
+          "description": "The group's title on the compliance page, its name unless set. A\ngroup named with a shared concern group's id, such as\n`language-version`, takes that group's title, and trew warns when\nthis differs.",
           "type": "string"
         }
       },

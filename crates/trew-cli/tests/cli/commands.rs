@@ -134,3 +134,59 @@ fn a_missing_standards_toml_exits_with_1_and_prints_a_starter_file() {
         "{stderr}"
     );
 }
+
+/// Returns a repository that adopts a rust-standards map binding `rule`.
+fn adopting(rule: &str) -> tempfile::TempDir {
+    repository(&[
+        (
+            "standards.toml",
+            &format!("{HEAD}[[adopt]]\nfile = \"rust-standards.toml\"\n"),
+        ),
+        (
+            "rust-standards.toml",
+            &format!("schema = \"rust-standards/adoption/v1\"\n[[binding]]\nrule = \"{rule}\"\n"),
+        ),
+    ])
+}
+
+#[test]
+fn a_bound_rule_missing_from_trews_index_warns_naming_the_commit_and_its_indexed_twin_does_not() {
+    let dir = adopting("BASE-9999");
+    let output = trew(dir.path(), &["validate"]);
+    assert_exit(&output, 0);
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        stdout.contains("warning: standards.toml:4: rust-standards/BASE-9999 is not in trew's index of rust-standards at commit 3ecc7f5764b4cb3b0be4a3327b21512e0a1c1361"),
+        "{stdout}"
+    );
+    let output = trew(dir.path(), &["validate", "--json"]);
+    let warnings = &json_of(&output)["data"]["group_warnings"];
+    assert_eq!(warnings[0]["code"], "trew::standards::not_indexed");
+    assert_eq!(warnings[0]["line"], 4);
+    let twin = adopting("BASE-58");
+    let output = trew(twin.path(), &["validate", "--json"]);
+    assert_exit(&output, 0);
+    let data = &json_of(&output)["data"];
+    assert_eq!(data["group_warnings"], serde_json::json!([]));
+    assert_eq!(
+        data["groups"],
+        serde_json::json!(["rust-standards", "language-version", "local"])
+    );
+}
+
+#[test]
+fn report_notes_a_rule_missing_from_trews_index_and_its_indexed_twin_has_no_note() {
+    let dir = adopting("BASE-9999");
+    let output = trew(dir.path(), &["report"]);
+    assert_exit(&output, 0);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        stderr.contains("rust-standards/BASE-9999 is not in trew's index"),
+        "{stderr}"
+    );
+    let twin = adopting("BASE-58");
+    let output = trew(twin.path(), &["report"]);
+    assert_exit(&output, 0);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(!stderr.contains("trew's index"), "{stderr}");
+}

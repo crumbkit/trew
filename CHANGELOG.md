@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- An adopted rule joins the concern group its standard names, such as
+  Language version for `rust-standards/BASE-58`: its `groups` in the
+  report names its standard, then `/rules/groups/language-version`, and
+  the report lists each concern group that holds a rule, titled from
+  crumbkit/standards' shared list. A `[[group]]` named with a shared id
+  is that concern group, so the rules a results file supplies share its
+  row. trew embeds the shared list and an index of each standard, which
+  `scripts/refresh-standards` writes from named commits.
+- `trew validate` and `trew report` warn about an adopted rule missing
+  from trew's index of its standard (`trew::standards::not_indexed`),
+  naming the index's commit, and about a `[[group]]` that gives a shared
+  concern group another title (`trew::standards::group_title`).
+  `trew validate --json` lists them in `group_warnings`.
+- trew reads swift-standards adoption maps (`swift-standards/adoption/v1`).
 - `trew validate` lints standards.toml (`trew/standards/v1`): its shape,
   that each adopted file exists inside the repository, that each review
   names a declared rule, and that each `[layout]` folder exists. It warns

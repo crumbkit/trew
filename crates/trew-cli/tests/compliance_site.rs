@@ -51,13 +51,14 @@ fn compliance_site() -> PathBuf {
     )
 }
 
-#[test]
-fn compliance_site_builds_the_page_from_the_report_with_the_expected_cell_states() {
-    let dir = fixture_repository();
-    let reports = dir.path().join("reports");
+/// Writes trew's report for `dir` into `dir/reports` with the fixture's
+/// results file, builds the page with `config`, and returns the build's
+/// `data`.
+fn build(dir: &std::path::Path, config: &str) -> Value {
+    let reports = dir.join("reports");
     std::fs::create_dir_all(reports.join("acme")).unwrap();
     let output = trew(
-        dir.path(),
+        dir,
         &[
             "report",
             "--results",
@@ -69,7 +70,7 @@ fn compliance_site_builds_the_page_from_the_report_with_the_expected_cell_states
     assert_exit(&output, 0);
     let report = json_file(&reports.join("acme/widgets.json"));
     let generated: String = report["generated"].as_str().unwrap().to_owned();
-    std::fs::write(dir.path().join("compliance.toml"), CONFIG).unwrap();
+    std::fs::write(dir.join("compliance.toml"), config).unwrap();
     let built = Command::new(compliance_site())
         .args([
             "build",
@@ -79,15 +80,72 @@ fn compliance_site_builds_the_page_from_the_report_with_the_expected_cell_states
             "reports",
         ])
         .args(["--built-at", &generated, "--json"])
-        .current_dir(dir.path())
+        .current_dir(dir)
         .env_clear()
         .env("PATH", "/usr/bin:/bin")
-        .env("XDG_STATE_HOME", dir.path().join(".state"))
+        .env("XDG_STATE_HOME", dir.join(".state"))
         .output()
         .unwrap();
     assert_exit(&built, 0);
     let document: Value = serde_json::from_slice(&built.stdout).unwrap();
-    let data = &document["data"];
+    document["data"].clone()
+}
+
+/// Appends `text` to the fixture file `name` in `dir`.
+fn append(dir: &std::path::Path, name: &str, text: &str) {
+    let path = dir.join(name);
+    let mut contents = std::fs::read_to_string(&path).unwrap();
+    contents.push_str(text);
+    std::fs::write(path, contents).unwrap();
+}
+
+#[test]
+fn an_adopted_rule_and_a_supplied_rule_in_one_concern_group_draw_in_one_row() {
+    let dir = fixture_repository();
+    append(
+        dir.path(),
+        "rust-standards.toml",
+        "\n[[binding]]\nrule = \"BASE-58\"\nowners = [\"rust-toolchain.toml\"]\nchecks = [\"review\"]\n",
+    );
+    append(
+        dir.path(),
+        "standards.toml",
+        "\n[[group]]\nname = \"language-version\"\n",
+    );
+    let results = std::fs::read_to_string(dir.path().join("results.json"))
+        .unwrap()
+        .replace(
+            "\n  ]",
+            ",\n    {\"id\": \"language-version/go-version\", \"text\": \"Go is pinned.\", \"result\": \"pass\"}\n  ]",
+        );
+    std::fs::write(dir.path().join("results.json"), results).unwrap();
+    let config = format!("{CONFIG}\n[matrix]\none_row = [\"/rules/groups/language-version\"]\n");
+    let data = build(dir.path(), &config);
+    let joined = data["joined"].as_array().unwrap();
+    assert_eq!(joined.len(), 1, "{joined:#?}");
+    let row = joined.first().unwrap();
+    assert_eq!(row["group"], "/rules/groups/language-version");
+    assert_eq!(row["title"], "Language version");
+    assert_eq!(row["by"], "one_row");
+    assert_eq!(
+        row["members"],
+        serde_json::json!([
+            "/rules/language-version/go-version",
+            "/rules/rust-standards/BASE-58"
+        ])
+    );
+    assert_eq!(row["cells"][0]["repository"], "acme/widgets");
+    assert_eq!(
+        row["cells"][0]["reaching"].as_array().unwrap().len(),
+        2,
+        "{row:#}"
+    );
+}
+
+#[test]
+fn compliance_site_builds_the_page_from_the_report_with_the_expected_cell_states() {
+    let dir = fixture_repository();
+    let data = &build(dir.path(), CONFIG);
     let repository = &data["repositories"][0];
     assert_eq!(repository["name"], "acme/widgets");
     assert_eq!(repository["report"], "current");

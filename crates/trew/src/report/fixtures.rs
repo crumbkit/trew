@@ -45,6 +45,7 @@ pub(super) fn standards() -> Standards {
             crate::Group::new("local", "Local rules", false),
         ],
         layout: None,
+        warnings: Vec::new(),
     }
 }
 

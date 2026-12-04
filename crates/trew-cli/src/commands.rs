@@ -7,7 +7,7 @@ use crumbkit::{Document, Listing, Prose};
 use jiff::tz::TimeZone;
 use schemars::JsonSchema;
 use serde::Serialize;
-use trew::{About, RESULTS_WARN_BYTES, SourceRun, Standards};
+use trew::{About, RESULTS_WARN_BYTES, SourceRun, Standards, StandardsWarning};
 
 use super::{CliError, Environment, ListArgs, ReportArgs};
 use crate::rows::{ReportRow, State, rows};
@@ -17,7 +17,7 @@ pub(super) const TREW_VALIDATE: Document<Prose<Validated>> = Document::new(
     "trew",
     "validate",
     1,
-    "How many rules and groups standards.toml declares, and each layout file past 80% of max_words.",
+    "How many rules and groups standards.toml declares, each layout file past 80% of max_words, and each group warning.",
 );
 
 /// The document that `trew list` prints.
@@ -64,6 +64,33 @@ pub struct SizeLine {
     pub max_words: u32,
 }
 
+/// A warning about a group, as `trew validate` prints it: an adopted rule
+/// missing from trew's index of its standard, or a `[[group]]` whose
+/// title differs from its shared concern group's.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+#[non_exhaustive]
+pub struct GroupWarning {
+    /// Why, `trew::standards::not_indexed` or `trew::standards::group_title`.
+    pub code: String,
+    /// The file, from the repository's root.
+    pub file: String,
+    /// The line, from 1.
+    pub line: Option<usize>,
+    /// What trew did and what to do next.
+    pub message: String,
+}
+
+impl From<&StandardsWarning> for GroupWarning {
+    fn from(warning: &StandardsWarning) -> Self {
+        Self {
+            code: warning.code.as_str().to_owned(),
+            file: warning.file.display().to_string(),
+            line: warning.line,
+            message: warning.message.clone(),
+        }
+    }
+}
+
 /// What `trew validate` read.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 #[non_exhaustive]
@@ -78,6 +105,8 @@ pub struct Validated {
     pub layout: Vec<String>,
     /// Each layout file past 80% of `max_words`. Size never fails a run.
     pub warnings: Vec<SizeLine>,
+    /// Each warning about a group. None fails a run.
+    pub group_warnings: Vec<GroupWarning>,
 }
 
 impl fmt::Display for Validated {
@@ -104,6 +133,16 @@ impl fmt::Display for Validated {
                 "\nwarning: {} holds {} words, {state} max_words {}; make it a folder of the same name with an index.md.",
                 warning.file, warning.words, warning.max_words
             )?;
+        }
+        for warning in &self.group_warnings {
+            match warning.line {
+                Some(line) => write!(
+                    f,
+                    "\nwarning: {}:{line}: {}.",
+                    warning.file, warning.message
+                )?,
+                None => write!(f, "\nwarning: {}: {}.", warning.file, warning.message)?,
+            }
         }
         Ok(())
     }
@@ -153,6 +192,7 @@ pub(super) fn validate(environment: &Environment) -> Result<Prose<Validated>, Cl
             .collect(),
         layout,
         warnings,
+        group_warnings: standards.warnings.iter().map(GroupWarning::from).collect(),
     }))
 }
 
@@ -206,6 +246,12 @@ pub(super) fn report(
             )
         })
         .collect();
+    notes.extend(
+        standards
+            .warnings
+            .iter()
+            .map(|warning| format!("warning: {warning}.")),
+    );
     if let Some(out) = &args.out {
         let mut about = About::new(
             standards.repository.clone(),

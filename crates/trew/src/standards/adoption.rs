@@ -1,6 +1,7 @@
-//! The adoption maps of crumbkit's Rust and TypeScript standards
-//! (`rust-standards/adoption/v1` and `typescript-standards/adoption/v1`),
-//! read into one rule per binding.
+//! The adoption maps of crumbkit's Rust, TypeScript and Swift standards
+//! (`rust-standards/adoption/v1`, `typescript-standards/adoption/v1` and
+//! `swift-standards/adoption/v1`), read into one rule per binding. The three
+//! share the shape of a `[[binding]]`.
 
 use serde::Deserialize;
 
@@ -10,10 +11,13 @@ use crate::rule::is_word;
 #[cfg(test)]
 mod tests;
 
-/// The adoption schemas trew reads, each with the group of its rules.
-const SCHEMAS: [(&str, &str); 2] = [
+/// The adoption schemas trew reads, each with the group of its rules,
+/// which is also the standard whose index (concern.rs) names each rule's
+/// concern group.
+const SCHEMAS: [(&str, &str); 3] = [
     ("rust-standards/adoption/v1", "rust-standards"),
     ("typescript-standards/adoption/v1", "typescript-standards"),
+    ("swift-standards/adoption/v1", "swift-standards"),
 ];
 
 /// The parts of an adoption map that trew reads.
