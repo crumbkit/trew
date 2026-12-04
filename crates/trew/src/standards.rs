@@ -6,6 +6,7 @@ mod adoption;
 mod concern;
 mod entries;
 pub(crate) mod file;
+pub(crate) mod index;
 mod layout;
 mod starter;
 
@@ -59,7 +60,8 @@ pub struct Standards {
 }
 
 /// Something standards.toml declares that trew reads but warns about: an
-/// adopted rule missing from trew's index of its standard, or a
+/// adopted rule missing from its standard's index, an adopted rule whose
+/// committed index names a concern group trew's shared list lacks, or a
 /// `[[group]]` whose title differs from its shared concern group's.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
@@ -154,14 +156,20 @@ impl Standards {
 ///
 /// Returns a [`StandardsError`] with the code `trew::standards::<reason>`:
 /// `missing` when there is no standards.toml; `unreadable` when it, an
-/// adopted file or a layout folder cannot be read; `invalid` when it is
+/// adopted file, an index or a layout folder cannot be read; `invalid` when it is
 /// not TOML, holds an unknown key or a wrong value, or names a layout
 /// folder outside the repository; `duplicate_id` for a rule id or group
 /// name given twice; `adopted_outside` for an adopted file whose path is
-/// absolute, has a `..` component or resolves outside `root`;
+/// absolute, has a `..` component or resolves outside `root`, and the
+/// same for an index;
 /// `adopted_missing` for an adopted file that does not exist;
-/// `unknown_format` for one whose `schema` trew does not read;
-/// `adopted_invalid` for one that breaks its schema; `unknown_rule` for a
+/// `unknown_format` for one whose `schema` trew does not read, neither
+/// built in nor given an `index`; `index_missing` for an index that does
+/// not exist; `index_invalid` for one that breaks its schema;
+/// `index_mismatch` for one of another standard than its map's;
+/// `index_built_in` for an index on a built-in standard's map, or of a
+/// built-in standard; `adopted_invalid` for an adopted file that breaks
+/// its schema or whose standard has a name trew keeps; `unknown_rule` for a
 /// review that names no declared rule; and `layout_missing` for a layout
 /// folder that does not exist.
 pub fn read(root: &Path) -> Result<Standards, StandardsError> {

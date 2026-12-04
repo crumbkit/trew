@@ -12,16 +12,17 @@
 # changes a clone's checkout.
 #
 # groups.toml is crumbkit/standards' groups.toml at its commit, with
-# `source` and `commit` keys in front. <standard>.toml maps each rule id of
-# the standard's profiles to its concern group, as crumbkit/standards'
-# bin/rule-groups prints them at the standards commit, and names both
-# commits. The script stops with 2 and writes nothing when an argument is
-# missing or unknown, a commit or any object of its tree cannot be read,
-# rule-groups fails, or the files cannot be staged in a temporary folder
-# beside crates/trew/standards. Only then does it rename each staged file
-# into place, so the one failure that can leave some files replaced and
-# others not is a rename that fails part way, such as when the folder's
-# permissions change during the run.
+# `source` and `commit` keys in front. scripts/write-index writes each
+# <standard>.toml, which maps each rule id of the standard's profiles to
+# its concern group, as crumbkit/standards' bin/rule-groups prints them at
+# the standards commit, and names both commits. The script stops with 2
+# and writes nothing when an argument is missing or unknown, a commit or
+# any object of its tree cannot be read, rule-groups fails, or the files
+# cannot be staged in a temporary folder beside crates/trew/standards.
+# Only then does it rename each staged file into place, so the one
+# failure that can leave some files replaced and others not is a rename
+# that fails part way, such as when the folder's permissions change
+# during the run.
 set -eu
 
 refuse() {
@@ -81,25 +82,13 @@ mkdir "$work/out"
   cat "$work/standards/groups.toml"
 } >"$work/out/groups.toml"
 
+scripts=$(cd "$(dirname "$0")" && pwd)
 for pair in "rust-standards $rust_commit" "typescript-standards $typescript_commit" "swift-standards $swift_commit"; do
   standard=${pair% *}
   commit=${pair#* }
-  extract "$standard" "$commit"
-  sh "$work/standards/bin/rule-groups" "$work/$standard" "$work/standards/groups.toml" >"$work/$standard.groups" ||
-    refuse "rule-groups refused $standard at $commit"
-  {
-    echo "# Written by scripts/refresh-standards from crumbkit/$standard at"
-    echo "# \`commit\`, with bin/rule-groups of crumbkit/standards at"
-    echo "# \`groups_commit\`. Each rule id of the standard's profiles names its"
-    echo "# concern group. Do not edit; run the script."
-    echo "standard = \"$standard\""
-    echo "source = \"crumbkit/$standard\""
-    echo "commit = \"$commit\""
-    echo "groups_commit = \"$standards_commit\""
-    echo
-    echo "[rules]"
-    awk '{ printf "\"%s\" = \"%s\"\n", $1, $2 }' "$work/$standard.groups"
-  } >"$work/out/$standard.toml"
+  WRITE_INDEX_BY=refresh-standards sh "$scripts/write-index" "$dir" \
+    "standards=$standards_commit" "$standard=$commit" >"$work/out/$standard.toml" ||
+    refuse "write-index refused $standard at $commit; nothing was written"
 done
 
 mkdir -p "$out" 2>/dev/null || refuse "cannot create $out; nothing was written"

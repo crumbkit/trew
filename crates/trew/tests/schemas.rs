@@ -43,6 +43,31 @@ fn the_committed_results_schema_equals_the_generated_one() {
 }
 
 #[test]
+fn the_committed_index_schema_equals_the_generated_one() {
+    assert_committed("trew-index-v1.schema.json", &trew::index_schema());
+}
+
+#[test]
+fn the_index_schema_refuses_unknown_keys_and_requires_each_commit() {
+    let index = trew::index_schema();
+    assert_eq!(index["additionalProperties"], Value::from(false));
+    let required: Vec<&str> = index["required"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|key| key.as_str().unwrap())
+        .collect();
+    for key in ["standard", "source", "commit", "groups_commit"] {
+        assert!(
+            required.contains(&key),
+            "{key} is missing from {required:?}"
+        );
+    }
+    let standards = trew::standards_schema().to_string();
+    assert!(standards.contains("\"index\""), "{standards}");
+}
+
+#[test]
 fn the_standards_schema_names_every_section_and_the_results_schema_its_three_results() {
     let standards = trew::standards_schema();
     let keys: Vec<&String> = standards["properties"]

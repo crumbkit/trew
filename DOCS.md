@@ -10,8 +10,9 @@
 - [docs/adr/README.md](docs/adr/README.md): the architecture decision
   records.
 - [docs/standards-toml.md](docs/standards-toml.md): every key of
-  standards.toml v1, the adoption maps trew reads, the concern groups an
-  adopted rule joins, and the results file.
+  standards.toml v1, the adoption maps trew reads, the committed index of
+  a standard trew does not ship, the concern groups an adopted rule joins,
+  and the results file.
 - [docs/architecture.md](docs/architecture.md): the library's modules, the
   command line, and the data that crosses each boundary.
 - [schemas/README.md](schemas/README.md): the JSON Schemas of

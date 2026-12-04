@@ -1,14 +1,14 @@
 # trew
 
 trew documents the standards a repository declares in `standards.toml`,
-lints that file, and turns the results that the team's own scripts write
-into a compliance report. The report is the `rules/report/v3` document
+lints it, and turns the results the team's scripts write into a
+compliance report. The report is the `rules/report/v3` document
 that [compliance-site](https://github.com/crumbkit/compliance-site) builds
 its page from.
 
 trew runs nothing that standards.toml names. A rule's `check` says in
-words how the rule is checked; a script that the team writes does the
-checking and records what it found in a results file.
+words how the rule is checked; the team's script does the checking and
+records its findings in a results file.
 
 ## Install
 
@@ -33,6 +33,7 @@ max_words = 1600                   # a bigger file becomes a folder with an inde
 
 [[adopt]]                          # rules from an adoption map
 file = "rust-standards.toml"
+# index = "standards/ruby-standards.toml"   # another standard's index
 
 [[rule]]
 id = "readme"

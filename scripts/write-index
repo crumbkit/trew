@@ -1,0 +1,107 @@
+#!/bin/sh
+# Prints one standard's rule-to-group index, the file a repository commits
+# and names in standards.toml's `[[adopt]] index`:
+#
+#   scripts/write-index <dir> standards=<commit> <standard>=<commit> \
+#     [source=<owner>/<name>] >standards/<standard>.toml
+#
+# <dir> holds a clone of crumbkit/standards under `standards` and a clone
+# of the standard under its own name, such as <dir>/ruby-standards, and
+# each clone must already hold its commit (fetch first). The script reads
+# each commit with `git archive`, so it never changes a clone's checkout.
+# `source` is the standard's repository, crumbkit/<standard> unless given.
+#
+# The index maps each rule id of the standard's profiles to its concern
+# group, as crumbkit/standards' bin/rule-groups prints them at the
+# standards commit, and names both commits. scripts/refresh-standards
+# writes trew's embedded indexes with this script, so both have one
+# format. The script stops with 2 and prints nothing on standard output
+# when an argument is missing, repeated or unknown, a commit or any object
+# of its tree cannot be read, or rule-groups fails.
+set -eu
+
+refuse() {
+  echo "write-index: $1" >&2
+  exit 2
+}
+
+usage="usage: write-index <dir> standards=<commit> <standard>=<commit> [source=<owner>/<name>]"
+[ $# -ge 3 ] && [ $# -le 4 ] || refuse "$usage"
+dir=$1
+shift
+
+standards_commit=
+standard=
+commit=
+source=
+for pair in "$@"; do
+  case $pair in
+    *=*) ;;
+    *) refuse "$pair is not <name>=<value>; $usage" ;;
+  esac
+  name=${pair%%=*}
+  value=${pair#*=}
+  if [ "$name" = source ]; then
+    [ -z "$source" ] || refuse "source is named twice"
+    case $value in
+      */*/* | /* | */ | *[!A-Za-z0-9._/-]*) refuse "source=$value is not <owner>/<name>" ;;
+      */*) source=$value ;;
+      *) refuse "source=$value is not <owner>/<name>" ;;
+    esac
+    continue
+  fi
+  case $value in
+    *[!0-9a-f]* | "") refuse "$pair does not name a commit as 40 lowercase hex digits" ;;
+  esac
+  [ ${#value} -eq 40 ] || refuse "$pair does not name a commit as 40 lowercase hex digits"
+  case $name in
+    standards)
+      [ -z "$standards_commit" ] || refuse "standards is named twice"
+      standards_commit=$value
+      ;;
+    "" | [!A-Za-z0-9]* | *[!A-Za-z0-9._-]*)
+      refuse "$name is not a standard's name: a letter or digit, then letters, digits, ., _ and -"
+      ;;
+    *)
+      [ -z "$standard" ] || refuse "name one standard; $standard and $name are both named"
+      standard=$name
+      commit=$value
+      ;;
+  esac
+done
+[ -n "$standards_commit" ] && [ -n "$standard" ] || refuse "$usage"
+[ -n "$source" ] || source=crumbkit/$standard
+by=${WRITE_INDEX_BY:-write-index}
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+
+# extract <repository> <commit> copies the repository's tree at the commit
+# into $work/<repository>. It writes the archive to a file before tar reads
+# it, because a pipeline's status is tar's alone, and tar exits 0 on the
+# empty or short input that a failed `git archive` leaves it.
+extract() {
+  mkdir "$work/$1"
+  { git -C "$dir/$1" archive --format=tar -o "$work/$1.tar" "$2" &&
+    tar -x -f "$work/$1.tar" -C "$work/$1"; } ||
+    refuse "cannot read $1 at $2 in $dir/$1; fetch it first"
+}
+
+extract standards "$standards_commit"
+extract "$standard" "$commit"
+sh "$work/standards/bin/rule-groups" "$work/$standard" "$work/standards/groups.toml" >"$work/groups" ||
+  refuse "rule-groups refused $standard at $commit"
+{
+  echo "# Written by scripts/$by from $source at"
+  echo "# \`commit\`, with bin/rule-groups of crumbkit/standards at"
+  echo "# \`groups_commit\`. Each rule id of the standard's profiles names its"
+  echo "# concern group. Do not edit; run the script."
+  echo "standard = \"$standard\""
+  echo "source = \"$source\""
+  echo "commit = \"$commit\""
+  echo "groups_commit = \"$standards_commit\""
+  echo
+  echo "[rules]"
+  awk '{ printf "\"%s\" = \"%s\"\n", $1, $2 }' "$work/groups"
+} >"$work/index.toml"
+cat "$work/index.toml"

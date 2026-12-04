@@ -16,8 +16,10 @@ use crumbkit_test::{
 use trew_cli::codes::{
     OUT_FAILED, RESULTS_DUPLICATE_ID, RESULTS_INVALID, RESULTS_TOO_LARGE, RESULTS_UNKNOWN_ID,
     RESULTS_UNREADABLE, STANDARDS_ADOPTED_INVALID, STANDARDS_ADOPTED_MISSING,
-    STANDARDS_ADOPTED_OUTSIDE, STANDARDS_DUPLICATE_ID, STANDARDS_INVALID, STANDARDS_LAYOUT_MISSING,
-    STANDARDS_MISSING, STANDARDS_UNKNOWN_FORMAT, STANDARDS_UNKNOWN_RULE, STANDARDS_UNREADABLE,
+    STANDARDS_ADOPTED_OUTSIDE, STANDARDS_DUPLICATE_ID, STANDARDS_INDEX_BUILT_IN,
+    STANDARDS_INDEX_INVALID, STANDARDS_INDEX_MISMATCH, STANDARDS_INDEX_MISSING, STANDARDS_INVALID,
+    STANDARDS_LAYOUT_MISSING, STANDARDS_MISSING, STANDARDS_UNKNOWN_FORMAT, STANDARDS_UNKNOWN_RULE,
+    STANDARDS_UNREADABLE,
 };
 use trew_cli::{CODES, Cli, TOOL};
 
@@ -94,6 +96,10 @@ const PAIRS: &[Twin<'_>] = &[
 /// The reason that a refusal of standards.toml has no start or twin here.
 const STANDARDS_FILE: &str = "It comes from the standards.toml in the directory trew runs in, which no word of the command line changes; tests/cli/commands.rs and the library's tests provoke it beside a twin whose standards.toml is admitted.";
 
+/// The reason that a refusal of a committed index has no start or twin
+/// here.
+const INDEX_FILE: &str = "It comes from the index that the standards.toml in the directory trew runs in names, which no word of the command line changes; tests/cli/indexed_standard.rs provokes it beside a twin whose index is admitted.";
+
 /// The reason that an oversized results file has no start here.
 const TOO_LARGE: &str = "It needs a results file over 16 MiB, which the fixture does not carry; tests/cli/results.rs writes one beside a twin past 8 MiB that is admitted.";
 
@@ -105,6 +111,10 @@ const UNPROVOKED: &[Unprovoked<'_>] = &[
     Unprovoked::new(STANDARDS_ADOPTED_OUTSIDE, STANDARDS_FILE),
     Unprovoked::new(STANDARDS_ADOPTED_MISSING, STANDARDS_FILE),
     Unprovoked::new(STANDARDS_UNKNOWN_FORMAT, STANDARDS_FILE),
+    Unprovoked::new(STANDARDS_INDEX_MISSING, INDEX_FILE),
+    Unprovoked::new(STANDARDS_INDEX_INVALID, INDEX_FILE),
+    Unprovoked::new(STANDARDS_INDEX_MISMATCH, INDEX_FILE),
+    Unprovoked::new(STANDARDS_INDEX_BUILT_IN, INDEX_FILE),
     Unprovoked::new(STANDARDS_ADOPTED_INVALID, STANDARDS_FILE),
     Unprovoked::new(STANDARDS_UNKNOWN_RULE, STANDARDS_FILE),
     Unprovoked::new(STANDARDS_LAYOUT_MISSING, STANDARDS_FILE),

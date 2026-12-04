@@ -44,16 +44,32 @@ run.
 | Key | Holds |
 | --- | --- |
 | `file` | The adopted file, from the repository's root. An absolute path, a `..` component, or a link that resolves outside the root is refused with `trew::standards::adopted_outside`; a missing file with `trew::standards::adopted_missing`. |
+| `index` | The index of a standard trew does not ship, from the repository's root, resolved like `file`. A missing index is refused with `trew::standards::index_missing`. |
 
-trew picks the reader by the file's `schema`. It reads
-`rust-standards/adoption/v1`, `typescript-standards/adoption/v1` and
-`swift-standards/adoption/v1`, and refuses any other with
-`trew::standards::unknown_format`. Each `[[binding]]` becomes one rule,
-such as `rust-standards/<rule>`, whose text is the binding's `note`, or the
-files in `owners` when it has none, and whose check is its `checks`,
-joined. Each adopted rule also joins the concern group its standard names,
-as [standards-toml/concern-groups.md](standards-toml/concern-groups.md)
-describes.
+trew picks the reader by the file's `schema`, `<standard>/adoption/v1`.
+It ships the indexes of rust-standards, typescript-standards and
+swift-standards, whose maps take no `index`. Any other standard is read
+from the index the repository commits, in the format
+[standards-toml/concern-groups.md](standards-toml/concern-groups.md)
+describes. Each `[[binding]]` becomes one rule, such as
+`rust-standards/<rule>`, whose text is the binding's `note`, or the files
+in `owners` when it has none, and whose check is its `checks`, joined.
+Each adopted rule also joins the concern group its standard's index
+names.
+
+| Code | When |
+| --- | --- |
+| `trew::standards::unknown_format` | The standard is neither built in nor given an `index`. |
+| `trew::standards::index_built_in` | A built-in standard's map names an `index`, or an index's `standard` is built in. |
+| `trew::standards::index_missing` | The index does not exist. |
+| `trew::standards::unreadable` | The index cannot be read. |
+| `trew::standards::index_invalid` | The index is not TOML, has an unknown or missing key, a bad commit or an id that is not a word. |
+| `trew::standards::index_mismatch` | The index's `standard` differs from the map's, or two maps of one standard name different indexes. |
+| `trew::standards::adopted_invalid` | The map breaks its schema, or its standard is named `local`, `groups` or a shared concern group's id. |
+
+trew trusts a committed index: it never checks `commit`, so an edited
+index can put a rule the standard lacks into a concern group. CI can run
+`scripts/write-index` at the named commits and compare.
 
 ## `[[review]]`: a review of a declared rule
 
