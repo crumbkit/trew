@@ -231,12 +231,8 @@ fn workflow_events(text: &str) -> Vec<String> {
 /// it, and misses a block list. A YAML dev-dependency replaces it once a
 /// test needs more of the file.
 fn job_needs(text: &str, job: &str) -> Vec<String> {
-    let key = format!("  {job}:");
-    let line = text
-        .lines()
-        .skip_while(|line| *line != key)
-        .skip(1)
-        .take_while(|line| line.is_empty() || line.starts_with("    "))
+    let line = job_lines(text, job)
+        .into_iter()
         .find_map(|line| line.trim().strip_prefix("needs:"))
         .unwrap_or_else(|| panic!("the job {job} has no needs line"));
     line.trim()
@@ -244,6 +240,31 @@ fn job_needs(text: &str, job: &str) -> Vec<String> {
         .trim_end_matches(']')
         .split(',')
         .map(|need| need.trim().to_owned())
+        .collect()
+}
+
+/// Returns the lines of the job `job` in a workflow's `text`: the lines
+/// after its key, indented by two spaces, up to the next line indented by
+/// less than four. Like [`workflow_events`], this reads lines, not YAML.
+fn job_lines<'a>(text: &'a str, job: &str) -> Vec<&'a str> {
+    let key = format!("  {job}:");
+    text.lines()
+        .skip_while(|line| *line != key)
+        .skip(1)
+        .take_while(|line| line.is_empty() || line.starts_with("    "))
+        .collect()
+}
+
+/// Returns each piece of the results step's wiring that the job `job` of a
+/// workflow's `text` lacks for a name in [`LANES`]: the `needs.<lane>.result`
+/// that reads the lane job's result into env, and the `<lane>=$` argument
+/// that passes it to scripts/compliance-results.sh.
+fn missing_lane_wiring(text: &str, job: &str) -> Vec<String> {
+    let body = job_lines(text, job).join("\n");
+    LANES
+        .iter()
+        .flat_map(|lane| [format!("needs.{lane}.result"), format!("\"{lane}=$")])
+        .filter(|wiring| !body.contains(wiring.as_str()))
         .collect()
 }
 
@@ -269,4 +290,25 @@ fn ci_yml_runs_only_on_pull_requests_pushes_and_manual_runs() {
 #[test]
 fn the_compliance_job_needs_exactly_the_lanes_the_script_judges() {
     assert_eq!(job_needs(&workflow("ci.yml"), "compliance"), LANES);
+}
+
+#[test]
+fn the_compliance_jobs_results_step_passes_every_lane_the_script_judges() {
+    // A lane in `needs` but missing from the results step makes the script
+    // refuse a missing lane in CI, so the job uploads no report.
+    let text = workflow("ci.yml");
+    assert_eq!(
+        missing_lane_wiring(&text, "compliance"),
+        Vec::<String>::new()
+    );
+    let without_contract = text
+        .lines()
+        .filter(|line| !line.contains("needs.contract.result"))
+        .map(|line| line.replace(" \"contract=$CONTRACT\"", ""))
+        .collect::<Vec<_>>()
+        .join("\n");
+    assert_eq!(
+        missing_lane_wiring(&without_contract, "compliance"),
+        ["needs.contract.result", "\"contract=$"]
+    );
 }

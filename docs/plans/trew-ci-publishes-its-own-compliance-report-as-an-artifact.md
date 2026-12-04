@@ -64,6 +64,10 @@ about itself become visible on a page.
 - A push to main cancels the previous push's run, which then uploads no
   report. Signal: until the newer run finishes, a fetch reads the column
   as `no_report`. Next step: none; the newer run's report replaces it.
+  A run cancelled with no newer run behind it, such as one a person
+  cancels by hand, leaves the column reading `no_report` until the next
+  push. Next step: run `gh workflow run ci.yml --ref main` in
+  crumbkit/trew.
 
 ## Out of scope
 
