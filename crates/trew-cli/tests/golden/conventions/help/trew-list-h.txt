@@ -1,4 +1,4 @@
-List each rule and what its checks run, running nothing
+List each declared rule and how it is checked
 
 Usage: trew list [OPTIONS]
 

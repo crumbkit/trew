@@ -1,4 +1,4 @@
-Read standards.toml and the files it adopts, running nothing
+Lint standards.toml and the files it adopts, running nothing
 
 Usage: trew validate [OPTIONS]
 
@@ -14,6 +14,6 @@ Options:
 
 Examples:
   trew validate
-          Read standards.toml and the files it adopts
+          Lint standards.toml and the files it adopts
 
 Effects: read-only, closed-world.

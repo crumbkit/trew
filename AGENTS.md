@@ -6,7 +6,7 @@
   `COMPLIANCE_SITE_REV` in .github/workflows/ci.yml names and pass its path
   in `TREW_COMPLIANCE_SITE`, with `--ignore-default-filter`.
 - `SNAPSHOTS=overwrite` rewrites the golden files under
-  crates/trew-cli/tests/golden and crates/trew-cli/docs/commands.md. Read
-  the diff before you commit it.
+  crates/trew-cli/tests/golden, crates/trew-cli/docs/commands.md and the
+  generated schemas in schemas/. Read the diff before you commit it.
 - rust-standards.toml records where trew departs from the Rust standards.
   A change that adds a departure records it there.

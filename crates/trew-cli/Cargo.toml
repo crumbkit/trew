@@ -1,6 +1,6 @@
 [package]
 name = "trew-cli"
-description = "The trew command: checks a repository against its standards.toml and writes a compliance report"
+description = "The trew command: lints a repository's standards.toml and turns its scripts' results into a compliance report"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -10,6 +10,12 @@ readme = "../../README.md"
 keywords = ["compliance", "standards", "cli", "crumbkit"]
 categories = ["command-line-utilities", "development-tools"]
 
+# The command line's code, which the convention tests read through
+# `trew_cli::Cli` and `trew_cli::TOOL`. `main.rs` is the entry point.
+[lib]
+name = "trew_cli"
+path = "src/lib.rs"
+
 # The binary shares the library's name, so rustdoc documents only the
 # library, whose page would otherwise collide with the binary's.
 [[bin]]
@@ -18,14 +24,33 @@ path = "src/main.rs"
 doc = false
 
 [dependencies]
-# The binary is the library's command line with trew's own extensions.
-trew = { workspace = true, features = ["cli"] }
+# The library reads standards.toml and the results files and writes the
+# report.
+trew = { workspace = true }
+# crumbkit parses the command line and prints every result.
+crumbkit = { version = "0.6.4", default-features = false, features = ["derive"] }
+# clap's derive API declares the command tree. The binary chooses clap's
+# user-facing features: help, usage lines, error context and suggestions
+# for mistyped commands.
+clap = { version = "4.6.7", default-features = false, features = [
+    "std",
+    "derive",
+    "help",
+    "usage",
+    "error-context",
+    "suggestions",
+] }
+# schemars describes the documents the command line prints. crumbkit builds
+# against the same major version.
+schemars = { version = "1.2.3", default-features = false, features = ["derive", "std"] }
+# serde writes the documents the command line prints.
+serde = { version = "1.0.229", default-features = false, features = ["std", "derive"] }
+# jiff turns the run's time into the day that ages each review.
+jiff = { version = "1.0.0", default-features = false, features = ["std"] }
 
 [dev-dependencies]
-# The convention tests read the command tree through clap's CommandFactory.
-clap = { version = "4.6.7", default-features = false, features = ["std"] }
-# crumbkit-test holds the command tree, help, failure codes and command
-# reference to crumbkit's conventions.
+# crumbkit-test holds the command tree, help, failure codes, recoveries,
+# twins and command reference to crumbkit's conventions.
 crumbkit-test = { version = "0.6.4", default-features = false }
 # The tests read the JSON trew prints and writes.
 serde_json = { version = "1.0.151", default-features = false, features = ["std"] }

@@ -1,26 +1,14 @@
-trew has 4 opt-outs from the conventions.
+trew has 1 opt-out from the conventions.
 
-exit-codes/shared-exit: trew
-  Reason: exit 1 means a rule failed, so a standards.toml that cannot be read needs its own code; the approved plan chose 2 for it, and a refused command line also exits 2, told apart by its code, trew::cli::usage
-  Cost: The exit code has two meanings, so an agent must read the failure's code to learn which one applies.
-
-suite/skip: Check::PathWeights
-  Reason: The help paths have no weight budget yet; a later change measures them and sets one.
-  Cost: No test checks this check's rules anywhere in the tool, so a change that breaks one of them passes unnoticed and an agent meets the broken convention.
-
-suite/skip: Check::Recoveries
-  Reason: tests/cli asserts the failure of a missing or invalid standards.toml, an unknown rule and an unknown format; a later change writes the recovery goldens.
-  Cost: No test checks this check's rules anywhere in the tool, so a change that breaks one of them passes unnoticed and an agent meets the broken convention.
-
-suite/skip: Check::Twins
-  Reason: tests/cli runs each refusal beside an admitted twin; a later change declares those pairs to this check.
-  Cost: No test checks this check's rules anywhere in the tool, so a change that breaks one of them passes unnoticed and an agent meets the broken convention.
+twins/no-twin: trew validate
+  Reason: It comes from a directory that holds no standards.toml, which no word of the command line changes; every other run of this suite starts in a directory that holds one.
+  Cost: No test shows which word of the command line causes the failure, so a test of the refusal can pass while the command fails for another reason.
 
 trew has 2 declarations.
 
-root-verbs: trew check, trew list, trew validate
+root-verbs: trew validate, trew list, trew report
   Declares: Each command sits directly under the root as a verb, and root help lists it under the heading Verbs.
-  Reason: trew checks one repository, so its verbs act on the standards.toml in the directory it runs in.
+  Reason: trew reads one repository, so its verbs act on the standards.toml in the directory it runs in.
 
-children: trew check
+children: trew report
   Declares: The text prints one indented line under each row for each of its lines.

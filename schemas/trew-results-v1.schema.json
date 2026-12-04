@@ -1,0 +1,82 @@
+{
+  "$defs": {
+    "ResultEntry": {
+      "additionalProperties": false,
+      "description": "What a script found for one rule.",
+      "properties": {
+        "code": {
+          "description": "For `not_run`, why, as a failure code such as\n`team::scans::timeout`.",
+          "type": "string"
+        },
+        "id": {
+          "description": "The rule's full name, `<group>/<id>`: a rule that standards.toml or\nan adopted file declares, such as `local/readme`, or a rule of a\n`[[group]]`, such as `scan/secrets`.",
+          "type": "string"
+        },
+        "message": {
+          "description": "For `not_run`, what happened, as one sentence.",
+          "type": "string"
+        },
+        "output": {
+          "description": "For `fail`, what the script printed about the failure.",
+          "type": "string"
+        },
+        "result": {
+          "$ref": "#/$defs/Word",
+          "description": "What the script found: `pass`, `fail` or `not_run`."
+        },
+        "text": {
+          "description": "What the rule requires, for a rule of a `[[group]]`, which only the\nresults file describes. A declared rule takes its text from\nstandards.toml, so it gives none.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "result"
+      ],
+      "type": "object"
+    },
+    "Word": {
+      "description": "The `result` of a rule in a results file.",
+      "oneOf": [
+        {
+          "const": "pass",
+          "description": "The rule is met. The report says `within`.",
+          "type": "string"
+        },
+        {
+          "const": "fail",
+          "description": "The rule is not met. The report says `over`.",
+          "type": "string"
+        },
+        {
+          "const": "not_run",
+          "description": "The script could not judge the rule. The report says `unreadable`.",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A results file (`trew/results/v1`): what a team's script found for each\nrule. trew turns it into the report and runs nothing.",
+  "properties": {
+    "rules": {
+      "description": "What the script found for each rule.",
+      "items": {
+        "$ref": "#/$defs/ResultEntry"
+      },
+      "type": "array"
+    },
+    "schema": {
+      "const": "trew/results/v1",
+      "description": "`trew/results/v1`.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "rules"
+  ],
+  "title": "trew/results/v1",
+  "type": "object"
+}

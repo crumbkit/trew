@@ -1,7 +1,7 @@
 use std::path::Path;
 
-use super::{Declarations, StandardsError, read};
-use crate::{Recorded, Registry, Rule};
+use super::{Standards, StandardsError, read, size_warnings};
+use crate::Rule;
 
 /// The head of every standards.toml in these tests.
 const HEAD: &str =
@@ -9,7 +9,7 @@ const HEAD: &str =
 
 /// Writes `files`, each a path and its text, into a new directory, and
 /// reads its standards.toml.
-fn read_files(files: &[(&str, &str)]) -> Result<Declarations, StandardsError> {
+fn read_files(files: &[(&str, &str)]) -> Result<Standards, StandardsError> {
     let dir = tempfile::tempdir().unwrap();
     for (path, text) in files {
         let path = dir.path().join(path);
@@ -20,11 +20,11 @@ fn read_files(files: &[(&str, &str)]) -> Result<Declarations, StandardsError> {
         )]
         std::fs::write(path, text).unwrap();
     }
-    read(dir.path(), &Registry::builtin())
+    read(dir.path())
 }
 
 /// Reads a standards.toml of `HEAD` and `body`.
-fn read_body(body: &str) -> Result<Declarations, StandardsError> {
+fn read_body(body: &str) -> Result<Standards, StandardsError> {
     read_files(&[("standards.toml", &format!("{HEAD}{body}"))])
 }
 
@@ -34,9 +34,9 @@ fn refusal(body: &str) -> (String, Option<usize>) {
     (error.code.as_str().to_owned(), error.line)
 }
 
-/// A local rule with a command check.
+/// A local rule.
 const README: &str =
-    "[[rule]]\nid = \"readme\"\ntext = \"There is a README.\"\ncheck = \"test -f README.md\"\n";
+    "[[rule]]\nid = \"readme\"\ntext = \"There is a README.\"\ncheck = \"scripts/readme\"\n";
 
 #[test]
 fn a_file_with_a_rule_is_read_into_the_local_group() {
@@ -78,15 +78,27 @@ fn an_unknown_key_in_a_rule_is_refused_at_its_line() {
 }
 
 #[test]
-fn an_unknown_check_kind_is_refused_at_its_line_and_its_known_twin_is_read() {
-    let unknown = "[[rule]]\nid = \"x\"\ntext = \"t\"\ncheck = { kind = \"scanner\" }\n";
+fn a_check_is_text_that_trew_keeps_and_a_check_table_is_refused() {
+    let declarations = read_body(README).unwrap();
+    assert_eq!(declarations.rules.first().unwrap().check, "scripts/readme");
+    let table = "[[rule]]\nid = \"x\"\ntext = \"t\"\ncheck = { kind = \"command\" }\n";
+    assert_eq!(refusal(table).0, "trew::standards::invalid");
+}
+
+#[test]
+fn an_empty_check_is_refused_and_its_twin_with_text_is_read() {
+    let empty = "[[rule]]\nid = \"x\"\ntext = \"t\"\ncheck = \" \"\n";
     assert_eq!(
-        refusal(unknown),
-        ("trew::standards::unknown_kind".to_owned(), Some(7))
+        refusal(empty),
+        ("trew::standards::invalid".to_owned(), Some(4))
     );
-    let known =
-        "[[rule]]\nid = \"x\"\ntext = \"t\"\ncheck = { kind = \"command\", command = \"true\" }\n";
-    assert!(read_body(known).is_ok());
+    assert!(read_body(&empty.replace("\" \"", "\"scripts/x\"")).is_ok());
+}
+
+#[test]
+fn a_timeout_is_an_unknown_key_now_that_trew_runs_nothing() {
+    let body = "[[rule]]\nid = \"x\"\ntext = \"t\"\ncheck = \"true\"\ntimeout_s = 5\n";
+    assert_eq!(refusal(body).0, "trew::standards::invalid");
 }
 
 #[test]
@@ -131,15 +143,6 @@ fn an_adopted_file_whose_schema_no_format_reads_is_refused() {
 }
 
 #[test]
-fn a_layout_table_is_refused_as_not_supported_and_its_twin_without_it_is_read() {
-    assert_eq!(
-        refusal(&format!("{README}[layout]\nplans = \"plans/\"\n")),
-        ("trew::standards::layout_unsupported".to_owned(), Some(8))
-    );
-    assert!(read_body(README).is_ok());
-}
-
-#[test]
 fn another_schema_is_refused_at_its_line() {
     let error = read_files(&[(
         "standards.toml",
@@ -170,18 +173,37 @@ fn a_review_entry_gives_an_adopted_rule_its_newest_review_and_maximum_age() {
         ("r.toml", map),
     ])
     .unwrap();
-    let review = &declarations.rules.first().unwrap().review;
-    assert_eq!(review.reviewed.as_ref().unwrap().by, "b");
-    assert_eq!(review.max_age_days, 30);
-    assert_eq!(review.recorded, Recorded::Entry);
+    let rule = declarations.rules.first().unwrap();
+    assert_eq!(rule.reviewed.as_ref().unwrap().by, "b");
+    assert_eq!(rule.max_age_days, 30);
 }
 
 #[test]
-fn a_review_entry_that_names_no_adopted_rule_is_refused() {
-    let body = "[[review]]\nrule = \"rust-standards/BASE-50\"\nby = \"a\"\non = 2026-01-01\n";
+fn a_review_of_an_undeclared_rule_is_refused_and_its_twin_of_a_declared_rule_is_read() {
+    let body = |rule: &str| {
+        format!("{README}[[review]]\nrule = \"{rule}\"\nby = \"a\"\non = 2026-01-01\n")
+    };
     assert_eq!(
-        refusal(body),
-        ("trew::standards::invalid".to_owned(), Some(4))
+        refusal(&body("local/licence")),
+        ("trew::standards::unknown_rule".to_owned(), Some(8))
+    );
+    let declarations = read_body(&body("local/readme")).unwrap();
+    let rule = declarations.rules.first().unwrap();
+    assert_eq!(rule.reviewed.as_ref().unwrap().by, "a");
+}
+
+#[test]
+fn a_maximum_age_of_0_is_refused_and_its_twin_of_1_is_read() {
+    let body = |days: u32| format!("{README}max_age_days = {days}\n");
+    assert_eq!(refusal(&body(0)).0, "trew::standards::invalid");
+    assert_eq!(
+        read_body(&body(1))
+            .unwrap()
+            .rules
+            .first()
+            .unwrap()
+            .max_age_days,
+        1
     );
 }
 
@@ -189,48 +211,173 @@ fn a_review_entry_that_names_no_adopted_rule_is_refused() {
 fn a_rule_records_its_own_review_inline() {
     let body = "[[rule]]\nid = \"x\"\ntext = \"t\"\ncheck = \"review\"\nmax_age_days = 30\nreviewed = { by = \"a.person\", on = 2026-11-30 }\n";
     let declarations = read_body(body).unwrap();
-    let review = &declarations.rules.first().unwrap().review;
-    assert_eq!(review.reviewed.as_ref().unwrap().by, "a.person");
-    assert_eq!(review.max_age_days, 30);
-    assert_eq!(review.recorded, Recorded::Inline);
+    let rule = declarations.rules.first().unwrap();
+    assert_eq!(rule.reviewed.as_ref().unwrap().by, "a.person");
+    assert_eq!(rule.max_age_days, 30);
 }
 
 #[test]
-fn an_import_with_an_unknown_kind_or_no_command_is_refused_and_its_twin_is_read() {
+fn a_group_is_read_between_the_adopted_groups_and_local_with_its_title() {
+    let declarations = read_files(&[
+        (
+            "standards.toml",
+            &format!(
+                "{HEAD}[[adopt]]\nfile = \"r.toml\"\n[[group]]\nname = \"scan\"\ntitle = \"Secret scan\"\n[[group]]\nname = \"audit\"\n"
+            ),
+        ),
+        ("r.toml", MAP),
+    ])
+    .unwrap();
+    let groups: Vec<(&str, &str, bool)> = declarations
+        .groups
+        .iter()
+        .map(|group| (group.name.as_str(), group.title.as_str(), group.supplied))
+        .collect();
     assert_eq!(
-        refusal("[[import]]\nname = \"scan\"\nkind = \"sarif\"\n").0,
-        "trew::standards::unknown_source"
+        groups,
+        [
+            ("rust-standards", "rust-standards", false),
+            ("scan", "Secret scan", true),
+            ("audit", "audit", true),
+            ("local", "Local rules", false),
+        ]
     );
+}
+
+#[test]
+fn a_group_named_twice_is_refused_as_a_duplicate_and_its_twin_with_two_names_is_read() {
+    let body =
+        |second: &str| format!("[[group]]\nname = \"scan\"\n[[group]]\nname = \"{second}\"\n");
     assert_eq!(
-        refusal("[[import]]\nname = \"scan\"\n").0,
+        refusal(&body("scan")),
+        ("trew::standards::duplicate_id".to_owned(), Some(7))
+    );
+    assert_eq!(read_body(&body("audit")).unwrap().groups.len(), 3);
+}
+
+#[test]
+fn a_group_named_local_or_groups_is_refused_and_its_twin_named_scan_is_read() {
+    for name in ["local", "groups"] {
+        assert_eq!(
+            refusal(&format!("[[group]]\nname = \"{name}\"\n")),
+            ("trew::standards::invalid".to_owned(), Some(5))
+        );
+    }
+    assert!(read_body("[[group]]\nname = \"scan\"\n").is_ok());
+}
+
+#[test]
+fn a_group_named_as_an_adopted_standard_is_refused_as_a_duplicate() {
+    let error = read_files(&[
+        (
+            "standards.toml",
+            &format!("{HEAD}[[adopt]]\nfile = \"r.toml\"\n[[group]]\nname = \"rust-standards\"\n"),
+        ),
+        ("r.toml", MAP),
+    ])
+    .unwrap_err();
+    assert_eq!(error.code.as_str(), "trew::standards::duplicate_id");
+}
+
+#[test]
+fn a_layout_names_its_folders_and_a_missing_folder_is_refused_beside_its_twin_that_exists() {
+    let body = "[layout]\nplans = \"docs/plans\"\nadrs = \"docs/adr\"\ndocs = \"docs\"\nmax_words = 1600\n";
+    assert_eq!(
+        read_files(&[
+            ("standards.toml", &format!("{HEAD}{body}")),
+            ("docs/plans/x.md", "x")
+        ])
+        .unwrap_err()
+        .code
+        .as_str(),
+        "trew::standards::layout_missing"
+    );
+    let declarations = read_files(&[
+        ("standards.toml", &format!("{HEAD}{body}")),
+        ("docs/plans/x.md", "x"),
+        ("docs/adr/x.md", "x"),
+    ])
+    .unwrap();
+    let layout = declarations.layout.unwrap();
+    assert_eq!(layout.plans.as_deref(), Some(Path::new("docs/plans")));
+    assert_eq!(layout.max_words, Some(1600));
+    assert_eq!(layout.folders().len(), 3);
+}
+
+#[test]
+fn a_layout_folder_outside_the_repository_is_refused_and_its_twin_inside_is_read() {
+    assert_eq!(
+        refusal("[layout]\ndocs = \"../docs\"\n").0,
         "trew::standards::invalid"
     );
-    let declarations = read_body("[[import]]\nname = \"scan\"\ncommand = \"./scan\"\n").unwrap();
-    let import = declarations.imports.first().unwrap();
-    assert_eq!(
-        (import.name.as_str(), import.kind.as_str()),
-        ("scan", "command")
-    );
-    assert!(declarations.groups.iter().any(|group| group.name == "scan"));
-}
-
-#[test]
-fn an_import_named_local_is_refused() {
-    assert_eq!(
-        refusal("[[import]]\nname = \"local\"\ncommand = \"./scan\"\n").0,
-        "trew::standards::duplicate_id"
+    assert!(
+        read_files(&[
+            (
+                "standards.toml",
+                &format!("{HEAD}[layout]\ndocs = \"docs\"\n")
+            ),
+            ("docs/a.md", "a")
+        ])
+        .is_ok()
     );
 }
 
 #[test]
-fn a_rule_timeout_reaches_its_command_check() {
-    let body = "[[rule]]\nid = \"x\"\ntext = \"t\"\ncheck = \"true\"\ntimeout_s = 5\n";
-    let declarations = read_body(body).unwrap();
-    let check = declarations.rules.first().unwrap().checks.first().unwrap();
+fn an_unknown_layout_key_is_refused_and_its_twin_is_read() {
     assert_eq!(
-        check.params.get("timeout_s"),
-        Some(&toml::Value::Integer(5))
+        refusal("[layout]\nspecs = \"specs\"\n"),
+        ("trew::standards::invalid".to_owned(), Some(5))
     );
+    assert!(read_body("[layout]\nmax_words = 10\n").is_ok());
+}
+
+/// Writes `files` into a new directory and returns the size warnings of
+/// its layout of `docs` with `max_words` of 10.
+fn sizes(files: &[(&str, &str)]) -> Vec<(String, usize)> {
+    let dir = tempfile::tempdir().unwrap();
+    let mut files = files.to_vec();
+    let standards = format!("{HEAD}[layout]\ndocs = \"docs\"\nmax_words = 10\n");
+    files.push(("standards.toml", standards.as_str()));
+    for (path, text) in &files {
+        let path = dir.path().join(path);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "the test writes its fixture files"
+        )]
+        std::fs::write(path, text).unwrap();
+    }
+    let layout = read(dir.path()).unwrap().layout.unwrap();
+    size_warnings(dir.path(), &layout)
+        .unwrap()
+        .into_iter()
+        .map(|warning| (warning.file.display().to_string(), warning.words))
+        .collect()
+}
+
+#[test]
+fn a_layout_file_past_80_percent_of_max_words_warns_and_its_twin_at_80_percent_does_not() {
+    let nine = "one two three four five six seven eight nine";
+    let eight = "one two three four five six seven eight";
+    assert_eq!(
+        sizes(&[
+            ("docs/a.md", nine),
+            ("docs/deep/b.md", eight),
+            ("docs/c.txt", nine)
+        ]),
+        [("docs/a.md".to_owned(), 9)]
+    );
+}
+
+#[test]
+fn a_layout_without_max_words_never_warns() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(dir.path().join("docs")).unwrap();
+    let layout = super::Layout {
+        docs: Some("docs".into()),
+        ..super::Layout::default()
+    };
+    assert!(size_warnings(dir.path(), &layout).unwrap().is_empty());
 }
 
 #[test]
@@ -315,17 +462,8 @@ fn an_adopted_file_behind_a_link_that_leaves_the_root_is_refused_and_a_link_insi
         .unwrap();
     };
     write("shared/rust-standards.toml");
-    let error = read(dir.path(), &Registry::builtin()).unwrap_err();
+    let error = read(dir.path()).unwrap_err();
     assert_eq!(error.code.as_str(), "trew::standards::adopted_outside");
     write("linked.toml");
-    assert!(read(dir.path(), &Registry::builtin()).is_ok());
-}
-
-#[test]
-fn an_import_named_groups_is_refused_and_its_twin_named_scan_is_read() {
-    assert_eq!(
-        refusal("[[import]]\nname = \"groups\"\ncommand = \"./scan\"\n"),
-        ("trew::standards::invalid".to_owned(), Some(4))
-    );
-    assert!(read_body("[[import]]\nname = \"scan\"\ncommand = \"./scan\"\n").is_ok());
+    assert!(read(dir.path()).is_ok());
 }

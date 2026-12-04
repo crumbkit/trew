@@ -7,13 +7,13 @@
     reason = "the tests start trew and git, and write fixture files"
 )]
 
-#[path = "cli/check.rs"]
-mod check;
 #[path = "cli/commands.rs"]
 mod commands;
 #[path = "cli/out.rs"]
 mod out;
 #[path = "cli/outcomes.rs"]
 mod outcomes;
+#[path = "cli/results.rs"]
+mod results;
 #[path = "cli/support.rs"]
 mod support;

@@ -1,92 +1,150 @@
 //! The serde types of standards.toml, and the parse that names the line of
-//! the first thing it refuses.
+//! the first thing it refuses. The types also describe the file's JSON
+//! Schema, `schemas/trew-standards-v1.schema.json`.
 
 use std::path::Path;
 
+use schemars::JsonSchema;
 use serde::Deserialize;
 use toml::Spanned;
 
 use super::{STANDARDS_SCHEMA, StandardsError};
 
-/// standards.toml, as a person writes it.
-#[derive(Deserialize)]
+/// standards.toml (`trew/standards/v1`): the standards one repository
+/// declares. trew lints it and runs nothing it names.
+#[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
-pub(super) struct File {
+#[schemars(title = "trew/standards/v1")]
+pub(crate) struct File {
     /// `trew/standards/v1`.
+    #[schemars(with = "String", extend("const" = "trew/standards/v1"))]
     pub(super) schema: Spanned<String>,
-    /// The repository's name, such as `acme/widgets`.
+    /// The repository's name on the compliance page, an owner and a name
+    /// in lowercase, such as `acme/widgets`.
+    #[schemars(with = "String")]
     pub(super) repository: Spanned<String>,
-    /// The standards set, such as `acme/standards`.
+    /// The standards set the compliance page compares against, such as
+    /// `acme/standards`. The report writes it as `board.rules_from`.
+    #[schemars(with = "String")]
     pub(super) set: Spanned<String>,
-    /// Each adopted file.
+    /// Where the repository keeps its plans, ADRs and docs.
     #[serde(default)]
+    #[schemars(with = "Option<LayoutEntry>")]
+    pub(super) layout: Option<Spanned<LayoutEntry>>,
+    /// Each adopted file, whose rules join the repository's.
+    #[serde(default)]
+    #[schemars(with = "Vec<Adopt>")]
     pub(super) adopt: Vec<Spanned<Adopt>>,
-    /// Each rule written here.
+    /// Each rule the repository writes itself, in the group `local`.
     #[serde(default)]
+    #[schemars(with = "Vec<RuleEntry>")]
     pub(super) rule: Vec<Spanned<RuleEntry>>,
-    /// Each import, read by hand because its keys depend on its kind.
+    /// Each review of a declared rule.
     #[serde(default)]
-    pub(super) import: Vec<Spanned<toml::Table>>,
-    /// Each review of an adopted rule.
-    #[serde(default)]
+    #[schemars(with = "Vec<ReviewEntry>")]
     pub(super) review: Vec<Spanned<ReviewEntry>>,
-    /// The layout section, which v1 refuses.
+    /// Each group whose rules a results file supplies with their own text.
     #[serde(default)]
-    pub(super) layout: Option<Spanned<toml::Value>>,
+    #[schemars(with = "Vec<GroupEntry>")]
+    pub(super) group: Vec<Spanned<GroupEntry>>,
+}
+
+/// The `[layout]` table: where plans, ADRs and docs live, and the size at
+/// which a file becomes a folder with an `index.md`.
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub(super) struct LayoutEntry {
+    /// The folder of plans, from the repository's root, such as
+    /// `docs/plans`.
+    #[serde(default)]
+    pub(super) plans: Option<String>,
+    /// The folder of architecture decision records, such as `docs/adr`.
+    #[serde(default)]
+    pub(super) adrs: Option<String>,
+    /// The folder of docs, such as `docs`.
+    #[serde(default)]
+    pub(super) docs: Option<String>,
+    /// The words a Markdown file in these folders holds before it becomes
+    /// a folder of the same name with an `index.md`. `trew validate` warns
+    /// past 80% of it and never fails on size.
+    #[serde(default)]
+    #[schemars(range(min = 1))]
+    pub(super) max_words: Option<u32>,
 }
 
 /// One `[[adopt]]` entry.
-#[derive(Deserialize)]
+#[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Adopt {
-    /// The adopted file, from the repository's root.
+    /// The adopted file, from the repository's root, such as
+    /// `rust-standards.toml`. It must stay inside the repository.
     pub(super) file: String,
 }
 
 /// One `[[rule]]` entry.
-#[derive(Deserialize)]
+#[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct RuleEntry {
-    /// The rule's id.
+    /// The rule's id: a letter or digit, then letters, digits, `.`, `_` or
+    /// `-`. Its full name is `local/<id>`.
+    #[schemars(with = "String")]
     pub(super) id: Spanned<String>,
     /// What the rule requires.
     pub(super) text: String,
-    /// The rule's check: a shell command, `review`, or a table with `kind`.
-    pub(super) check: Spanned<toml::Value>,
-    /// The most days a review stays in date.
+    /// How the rule is checked, as text. trew never runs it.
+    pub(super) check: String,
+    /// The most days a review stays in date, 90 unless set.
     #[serde(default)]
+    #[schemars(range(min = 1))]
     pub(super) max_age_days: Option<u32>,
-    /// The command's timeout in seconds.
+    /// The newest review of the rule.
     #[serde(default)]
-    pub(super) timeout_s: Option<i64>,
-    /// The newest review.
-    #[serde(default)]
+    #[schemars(with = "Option<ReviewedEntry>")]
     pub(super) reviewed: Option<Spanned<ReviewedEntry>>,
 }
 
 /// A rule's `reviewed = { by, on }`.
-#[derive(Deserialize)]
+#[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct ReviewedEntry {
     /// Who reviewed the rule.
     pub(super) by: String,
-    /// The day of the review.
+    /// The day of the review, a TOML local date such as `2026-11-30`.
+    #[schemars(with = "String", extend("format" = "date"))]
     pub(super) on: toml::value::Datetime,
 }
 
 /// One `[[review]]` entry.
-#[derive(Deserialize)]
+#[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct ReviewEntry {
-    /// The adopted rule's full name, such as `rust-standards/BASE-50`.
+    /// The full name of a declared rule, such as `rust-standards/BASE-50`
+    /// or `local/readme`.
     pub(super) rule: String,
     /// Who reviewed the rule.
     pub(super) by: String,
-    /// The day of the review.
+    /// The day of the review, a TOML local date such as `2026-11-30`.
+    #[schemars(with = "String", extend("format" = "date"))]
     pub(super) on: toml::value::Datetime,
-    /// The most days the review stays in date.
+    /// The most days the review stays in date, which replaces the rule's
+    /// when this is its newest review.
     #[serde(default)]
+    #[schemars(range(min = 1))]
     pub(super) max_age_days: Option<u32>,
+}
+
+/// One `[[group]]` entry.
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub(super) struct GroupEntry {
+    /// The group's name, which each of its rules' names starts with, such
+    /// as `scan` for `scan/secrets`. It cannot be `local`, `groups` or the
+    /// group of an adopted file.
+    #[schemars(with = "String")]
+    pub(super) name: Spanned<String>,
+    /// The group's title on the compliance page, its name unless set.
+    #[serde(default)]
+    pub(super) title: Option<String>,
 }
 
 /// Parses `text`, the standards.toml at `name`.
@@ -104,14 +162,6 @@ pub(super) fn parse(text: &str, name: &Path) -> Result<File, StandardsError> {
                 "`schema` is {:?}, and trew reads {STANDARDS_SCHEMA}",
                 file.schema.get_ref()
             ),
-        ));
-    }
-    if let Some(layout) = &file.layout {
-        return Err(StandardsError::new(
-            "layout_unsupported",
-            name,
-            Some(line_of(text, layout.span().start)),
-            "`[layout]` is not supported yet in trew/standards/v1; remove it".to_owned(),
         ));
     }
     for (key, value) in [("repository", &file.repository), ("set", &file.set)] {

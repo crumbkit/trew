@@ -85,9 +85,14 @@ pub(crate) fn standards(body: &str) -> tempfile::TempDir {
     repository(&[("standards.toml", &format!("{HEAD}{body}"))])
 }
 
-/// Returns a `[[rule]]` entry `id` whose check is `check`, a TOML value.
-pub(crate) fn rule(id: &str, check: &str) -> String {
-    format!("[[rule]]\nid = \"{id}\"\ntext = \"{id} holds.\"\ncheck = {check}\n")
+/// Returns a `[[rule]]` entry `id`, which a script checks.
+pub(crate) fn rule(id: &str) -> String {
+    format!("[[rule]]\nid = \"{id}\"\ntext = \"{id} holds.\"\ncheck = \"scripts/{id}\"\n")
+}
+
+/// Returns a `trew/results/v1` document of `rules`, JSON entries.
+pub(crate) fn results(rules: &str) -> String {
+    format!("{{\"schema\": \"trew/results/v1\", \"rules\": [{rules}]}}")
 }
 
 /// Runs git with `args` in `dir`.
@@ -149,11 +154,14 @@ pub(crate) fn json_of(output: &Output) -> Value {
     })
 }
 
-/// Runs `trew check --out report.json` in `dir`, checks its exit code and
-/// returns the report's rule `id`.
-pub(crate) fn report_rule(dir: &Path, exit: i32, id: &str) -> Value {
-    let output = trew(dir, &["check", "--out", "report.json"]);
-    assert_exit(&output, exit);
+/// Runs `trew report` with `args` and `--out report.json` in `dir`, checks
+/// that it exits with 0 and returns the report's rule `id`.
+pub(crate) fn report_rule(dir: &Path, args: &[&str], id: &str) -> Value {
+    let mut words = vec!["report"];
+    words.extend_from_slice(args);
+    words.extend(["--out", "report.json"]);
+    let output = trew(dir, &words);
+    assert_exit(&output, 0);
     let report = json_file(&dir.join("report.json"));
     report["rules"]
         .as_array()

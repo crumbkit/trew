@@ -62,7 +62,7 @@
         "no_run": 0,
         "pass": 0
       },
-      "title": "scan"
+      "title": "Secret scan"
     },
     {
       "counts": {
@@ -194,47 +194,6 @@
       "groups": [
         "/rules/groups/local"
       ],
-      "id": "/rules/local/lints",
-      "judged_by": null,
-      "kind": "standing",
-      "max": null,
-      "missing": [],
-      "omitted": {
-        "behind": 0,
-        "broken_links": 0,
-        "files": 0,
-        "findings": 0,
-        "over": 0,
-        "over_level": 0,
-        "pins": 0,
-        "too_deep": 0,
-        "unreached": 0
-      },
-      "over": [],
-      "over_level": [],
-      "owed_by": null,
-      "pins": [],
-      "purpose": null,
-      "requirement": "The lints pass.",
-      "result": "over",
-      "show": "failing",
-      "source": "imposed",
-      "targets": [],
-      "too_deep": [],
-      "unreached": [],
-      "used": null,
-      "zero": null
-    },
-    {
-      "behind": [],
-      "broken_links": [],
-      "checker": null,
-      "code": null,
-      "files": [],
-      "findings": [],
-      "groups": [
-        "/rules/groups/local"
-      ],
       "id": "/rules/local/readme",
       "judged_by": null,
       "kind": "standing",
@@ -276,7 +235,7 @@
       "groups": [
         "/rules/groups/local"
       ],
-      "id": "/rules/local/runbook",
+      "id": "/rules/local/lints",
       "judged_by": null,
       "kind": "standing",
       "max": null,
@@ -297,8 +256,8 @@
       "owed_by": null,
       "pins": [],
       "purpose": null,
-      "requirement": "The runbook is reviewed.",
-      "result": "no_run",
+      "requirement": "The lints pass.",
+      "result": "over",
       "show": "failing",
       "source": "imposed",
       "targets": [],
@@ -311,7 +270,7 @@
       "behind": [],
       "broken_links": [],
       "checker": null,
-      "code": "trew::checks::timeout",
+      "code": "team::benches::timeout",
       "files": [],
       "findings": [],
       "groups": [
@@ -381,6 +340,47 @@
       "purpose": null,
       "requirement": "The threat model is reviewed.",
       "result": "stale",
+      "show": "failing",
+      "source": "imposed",
+      "targets": [],
+      "too_deep": [],
+      "unreached": [],
+      "used": null,
+      "zero": null
+    },
+    {
+      "behind": [],
+      "broken_links": [],
+      "checker": null,
+      "code": null,
+      "files": [],
+      "findings": [],
+      "groups": [
+        "/rules/groups/local"
+      ],
+      "id": "/rules/local/runbook",
+      "judged_by": null,
+      "kind": "standing",
+      "max": null,
+      "missing": [],
+      "omitted": {
+        "behind": 0,
+        "broken_links": 0,
+        "files": 0,
+        "findings": 0,
+        "over": 0,
+        "over_level": 0,
+        "pins": 0,
+        "too_deep": 0,
+        "unreached": 0
+      },
+      "over": [],
+      "over_level": [],
+      "owed_by": null,
+      "pins": [],
+      "purpose": null,
+      "requirement": "The runbook is reviewed.",
+      "result": "no_run",
       "show": "failing",
       "source": "imposed",
       "targets": [],

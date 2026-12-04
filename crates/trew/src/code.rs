@@ -1,5 +1,6 @@
-//! [`Code`], the failure code that names why a check did not run or why an
-//! extension failed, such as `trew::checks::timeout`.
+//! [`Code`], the failure code that names why trew refused an input, such
+//! as `trew::results::unknown_id`, or why a script could not judge a rule,
+//! such as `team::scans::timeout`.
 
 use std::fmt;
 
@@ -7,7 +8,7 @@ use std::fmt;
 mod tests;
 
 /// A failure code: three segments joined by `::`, such as
-/// `trew::checks::timeout`. The first segment holds lowercase ASCII
+/// `team::scans::timeout`. The first segment holds lowercase ASCII
 /// letters, digits and `-`, and the other two hold lowercase ASCII
 /// letters, digits and `_`, which is the form the compliance report
 /// accepts.
@@ -25,7 +26,7 @@ impl fmt::Display for InvalidCode {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             f,
-            "{:?} is not a failure code such as `team::checks::timeout`: three segments joined by `::`, of lowercase letters, digits, `-` in the first and `_` in the others",
+            "{:?} is not a failure code such as `team::scans::timeout`: three segments joined by `::`, of lowercase letters, digits, `-` in the first and `_` in the others",
             self.text
         )
     }

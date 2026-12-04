@@ -1,43 +1,14 @@
-//! [`ReportWriter`], the extension that turns a run's results into an
-//! output, and [`About`], the facts about the run that a report carries.
+//! The `rules/report/v3` document that compliance-site builds its page
+//! from, and [`About`], the facts about the run that it carries.
+
+mod v3;
+
+#[cfg(test)]
+mod fixtures;
 
 use jiff::Timestamp;
 
-use crate::{ExtensionError, Results};
-
-/// Turns a run's results into bytes, such as the `rules/report/v3`
-/// document. `trew check --out <file> --format <name>` writes the output
-/// of the writer named `<name>`.
-pub trait ReportWriter: Send + Sync {
-    /// The writer's name, as `--format` gives it.
-    fn name(&self) -> &str;
-
-    /// Returns the output for `report`.
-    ///
-    /// # Errors
-    ///
-    /// Returns an [`ExtensionError`] when the output cannot be made, which
-    /// ends the run with the error's code and leaves any earlier file.
-    fn write(&self, report: &Report<'_>) -> Result<Vec<u8>, ExtensionError>;
-}
-
-/// What a writer turns into an output.
-#[derive(Clone, Copy, Debug)]
-#[non_exhaustive]
-pub struct Report<'a> {
-    /// The facts about the run.
-    pub about: &'a About,
-    /// What the run found.
-    pub results: &'a Results,
-}
-
-impl<'a> Report<'a> {
-    /// Returns the report of `results`, with `about`.
-    #[must_use]
-    pub const fn new(about: &'a About, results: &'a Results) -> Self {
-        Self { about, results }
-    }
-}
+pub use self::v3::rules_report_v3;
 
 /// The facts about a run that a report carries besides its results.
 #[derive(Clone, Debug, PartialEq, Eq)]

@@ -42,32 +42,8 @@ jobs:
       # The pull-request lane's time budget (BASE-25).
       timeout-minutes: 15
 
-  # trew runs checks with `sh -c` in their own process group on Linux and
-  # macOS, so the tests also run on macOS.
-  macos:
-    if: github.event_name != 'schedule'
-    runs-on: macos-latest
-    timeout-minutes: 15
-    permissions:
-      contents: read # actions/checkout reads the repository.
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - run: rustup toolchain install
-      - uses: taiki-e/install-action@cfdb7ed4ccc7c7dce37759eae89dc5674b469b39 # v2.90.3
-        with:
-          tool: cargo-nextest@0.9.140
-          fallback: none
-      # Only a run on main saves the cache.
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          save-if: ${{ github.ref == 'refs/heads/main' }}
-      - name: tests
-        run: cargo nextest run --locked --workspace --all-features
-
   # compliance-site's `build` reads the report trew writes for the fixture
-  # repository, at the commit COMPLIANCE_SITE_REV names.
+  # repository and its results file, at the commit COMPLIANCE_SITE_REV names.
   contract:
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
@@ -97,8 +73,8 @@ jobs:
           TREW_COMPLIANCE_SITE="$RUNNER_TEMP/compliance-site/bin/compliance-site" \
             cargo nextest run --locked -p trew-cli --test compliance_site --ignore-default-filter
 
-  # Teams build their own binaries on the library, so each pull request
-  # compares its public API with main's. It runs once main has the library.
+  # Other tools build on the library, so each pull request compares its
+  # public API with main's. It runs once main has the library.
   semver:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest

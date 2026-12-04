@@ -1,6 +1,6 @@
 # The fixture repository of the report tests: one rule for each state the
-# compliance page shows, an adopted map, a review of an adopted rule and an
-# import.
+# compliance page shows, an adopted map, a review of an adopted rule, and a
+# group whose rules results.json supplies.
 schema = "trew/standards/v1"
 repository = "acme/widgets"
 set = "acme/standards"
@@ -14,33 +14,32 @@ by = "a.person"
 on = 2020-01-01
 max_age_days = 100000
 
-[[import]]
+[[group]]
 name = "scan"
-command = "sh scan.sh"
+title = "Secret scan"
 
 [[rule]]
 id = "readme"
 text = "The README says how to run the tests."
-check = "test -f README.md"
+check = "scripts/check-readme, which results.json reports"
 
 [[rule]]
 id = "lints"
 text = "The lints pass."
-check = "echo 'error: unused import' >&2; exit 1"
+check = "cargo clippy, which results.json reports"
 
 [[rule]]
 id = "slow"
 text = "The benchmarks finish."
-check = "sleep 5"
-timeout_s = 1
+check = "the benchmark job, which results.json reports"
 
 [[rule]]
 id = "threat-model"
 text = "The threat model is reviewed."
-check = "review"
+check = "a person reads docs/threat-model.md"
 reviewed = { by = "a.person", on = 2020-01-01 }
 
 [[rule]]
 id = "runbook"
 text = "The runbook is reviewed."
-check = "review"
+check = "a person reads docs/runbook.md"

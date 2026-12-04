@@ -1,1 +1,1 @@
-standards.toml declares 2 rules and 0 imports in the groups local.
+standards.toml declares 2 rules, 0 of them reviewed, in the groups local.

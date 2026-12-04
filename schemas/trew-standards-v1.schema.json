@@ -1,0 +1,203 @@
+{
+  "$defs": {
+    "Adopt": {
+      "additionalProperties": false,
+      "description": "One `[[adopt]]` entry.",
+      "properties": {
+        "file": {
+          "description": "The adopted file, from the repository's root, such as\n`rust-standards.toml`. It must stay inside the repository.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "file"
+      ],
+      "type": "object"
+    },
+    "GroupEntry": {
+      "additionalProperties": false,
+      "description": "One `[[group]]` entry.",
+      "properties": {
+        "name": {
+          "description": "The group's name, which each of its rules' names starts with, such\nas `scan` for `scan/secrets`. It cannot be `local`, `groups` or the\ngroup of an adopted file.",
+          "type": "string"
+        },
+        "title": {
+          "description": "The group's title on the compliance page, its name unless set.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    },
+    "LayoutEntry": {
+      "additionalProperties": false,
+      "description": "The `[layout]` table: where plans, ADRs and docs live, and the size at\nwhich a file becomes a folder with an `index.md`.",
+      "properties": {
+        "adrs": {
+          "description": "The folder of architecture decision records, such as `docs/adr`.",
+          "type": "string"
+        },
+        "docs": {
+          "description": "The folder of docs, such as `docs`.",
+          "type": "string"
+        },
+        "max_words": {
+          "description": "The words a Markdown file in these folders holds before it becomes\na folder of the same name with an `index.md`. `trew validate` warns\npast 80% of it and never fails on size.",
+          "format": "uint32",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "plans": {
+          "description": "The folder of plans, from the repository's root, such as\n`docs/plans`.",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "ReviewEntry": {
+      "additionalProperties": false,
+      "description": "One `[[review]]` entry.",
+      "properties": {
+        "by": {
+          "description": "Who reviewed the rule.",
+          "type": "string"
+        },
+        "max_age_days": {
+          "description": "The most days the review stays in date, which replaces the rule's\nwhen this is its newest review.",
+          "format": "uint32",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "on": {
+          "description": "The day of the review, a TOML local date such as `2026-11-30`.",
+          "format": "date",
+          "type": "string"
+        },
+        "rule": {
+          "description": "The full name of a declared rule, such as `rust-standards/BASE-50`\nor `local/readme`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "rule",
+        "by",
+        "on"
+      ],
+      "type": "object"
+    },
+    "ReviewedEntry": {
+      "additionalProperties": false,
+      "description": "A rule's `reviewed = { by, on }`.",
+      "properties": {
+        "by": {
+          "description": "Who reviewed the rule.",
+          "type": "string"
+        },
+        "on": {
+          "description": "The day of the review, a TOML local date such as `2026-11-30`.",
+          "format": "date",
+          "type": "string"
+        }
+      },
+      "required": [
+        "by",
+        "on"
+      ],
+      "type": "object"
+    },
+    "RuleEntry": {
+      "additionalProperties": false,
+      "description": "One `[[rule]]` entry.",
+      "properties": {
+        "check": {
+          "description": "How the rule is checked, as text. trew never runs it.",
+          "type": "string"
+        },
+        "id": {
+          "description": "The rule's id: a letter or digit, then letters, digits, `.`, `_` or\n`-`. Its full name is `local/<id>`.",
+          "type": "string"
+        },
+        "max_age_days": {
+          "description": "The most days a review stays in date, 90 unless set.",
+          "format": "uint32",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "reviewed": {
+          "$ref": "#/$defs/ReviewedEntry",
+          "description": "The newest review of the rule."
+        },
+        "text": {
+          "description": "What the rule requires.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "text",
+        "check"
+      ],
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "standards.toml (`trew/standards/v1`): the standards one repository\ndeclares. trew lints it and runs nothing it names.",
+  "properties": {
+    "adopt": {
+      "description": "Each adopted file, whose rules join the repository's.",
+      "items": {
+        "$ref": "#/$defs/Adopt"
+      },
+      "type": "array"
+    },
+    "group": {
+      "description": "Each group whose rules a results file supplies with their own text.",
+      "items": {
+        "$ref": "#/$defs/GroupEntry"
+      },
+      "type": "array"
+    },
+    "layout": {
+      "$ref": "#/$defs/LayoutEntry",
+      "description": "Where the repository keeps its plans, ADRs and docs."
+    },
+    "repository": {
+      "description": "The repository's name on the compliance page, an owner and a name\nin lowercase, such as `acme/widgets`.",
+      "type": "string"
+    },
+    "review": {
+      "description": "Each review of a declared rule.",
+      "items": {
+        "$ref": "#/$defs/ReviewEntry"
+      },
+      "type": "array"
+    },
+    "rule": {
+      "description": "Each rule the repository writes itself, in the group `local`.",
+      "items": {
+        "$ref": "#/$defs/RuleEntry"
+      },
+      "type": "array"
+    },
+    "schema": {
+      "const": "trew/standards/v1",
+      "description": "`trew/standards/v1`.",
+      "type": "string"
+    },
+    "set": {
+      "description": "The standards set the compliance page compares against, such as\n`acme/standards`. The report writes it as `board.rules_from`.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "repository",
+    "set"
+  ],
+  "title": "trew/standards/v1",
+  "type": "object"
+}

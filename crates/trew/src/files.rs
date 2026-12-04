@@ -13,9 +13,56 @@ pub(crate) fn read_text(path: &Path) -> io::Result<String> {
     std::fs::read_to_string(path)
 }
 
+/// Reads the bytes of the file at `path`.
+pub(crate) fn read_bytes(path: &Path) -> io::Result<Vec<u8>> {
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "BASE-5: files.rs is the file system owner"
+    )]
+    std::fs::read(path)
+}
+
+/// Returns the size in bytes of the file at `path`.
+pub(crate) fn size(path: &Path) -> io::Result<u64> {
+    std::fs::metadata(path).map(|metadata| metadata.len())
+}
+
+/// Returns true when `path` is a directory, following links.
+pub(crate) fn is_dir(path: &Path) -> bool {
+    path.is_dir()
+}
+
 /// Returns the absolute path of `path` with every link resolved.
 pub(crate) fn canonical(path: &Path) -> io::Result<PathBuf> {
     std::fs::canonicalize(path)
+}
+
+/// Returns every file under `dir` whose name ends in `.md`, at any depth.
+/// It does not follow a link to a directory, so a link cannot make it
+/// loop or leave the repository.
+pub(crate) fn markdown_files(dir: &Path) -> io::Result<Vec<PathBuf>> {
+    let mut found = Vec::new();
+    let mut pending = vec![dir.to_path_buf()];
+    while let Some(next) = pending.pop() {
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "BASE-5: files.rs is the file system owner"
+        )]
+        let entries = std::fs::read_dir(&next)?;
+        for entry in entries {
+            let entry = entry?;
+            let kind = entry.file_type()?;
+            let path = entry.path();
+            if kind.is_dir() {
+                pending.push(path);
+            } else if kind.is_file() && path.extension().is_some_and(|extension| extension == "md")
+            {
+                found.push(path);
+            }
+        }
+    }
+    found.sort();
+    Ok(found)
 }
 
 /// Replaces the file at `path` with `bytes` through a temporary file, a

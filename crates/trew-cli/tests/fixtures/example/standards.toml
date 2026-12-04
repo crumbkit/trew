@@ -6,9 +6,9 @@ set = "acme/standards"
 [[rule]]
 id = "readme"
 text = "The README says how to run the tests."
-check = "test -f README.md"
+check = "scripts/check-readme, which results.json reports"
 
 [[rule]]
 id = "licence"
 text = "The repository has a licence."
-check = "test -f LICENSE"
+check = "scripts/check-licence, which results.json reports"

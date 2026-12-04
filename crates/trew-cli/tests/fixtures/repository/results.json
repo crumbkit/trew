@@ -1,0 +1,9 @@
+{
+  "schema": "trew/results/v1",
+  "rules": [
+    {"id": "local/readme", "result": "pass"},
+    {"id": "local/lints", "result": "fail", "output": "error: unused import"},
+    {"id": "local/slow", "result": "not_run", "code": "team::benches::timeout", "message": "the benchmarks ran for longer than ten minutes"},
+    {"id": "scan/secrets", "text": "No secret is committed.", "result": "pass"}
+  ]
+}

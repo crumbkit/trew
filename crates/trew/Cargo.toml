@@ -1,61 +1,35 @@
 [package]
 name = "trew"
-description = "Checks a repository against the standards it declares in standards.toml and writes a compliance report"
+description = "Lints the standards a repository declares in standards.toml and turns its scripts' results into a compliance report"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 readme = "../../README.md"
-keywords = ["compliance", "standards", "cli", "crumbkit"]
-categories = ["command-line-utilities", "development-tools"]
-
-[features]
-# `cli` adds `trew::cli::run`, which builds trew's crumbkit command tree, so
-# a team's own binary is one call with its own registry. It is on by
-# default, as the approved plan chose; rust-standards.toml records the
-# exception to LIB-6.
-# `cli` also turns on crumbkit-process's `forward`, which `trew::cli::run`
-# installs so that a signal to trew stops the running check's group.
-default = ["cli"]
-cli = ["dep:crumbkit", "dep:clap", "dep:schemars", "crumbkit-process/forward"]
+keywords = ["compliance", "standards", "crumbkit"]
+categories = ["development-tools"]
 
 [dependencies]
-# serde reads standards.toml, the adoption files and the import results into
+# serde reads standards.toml, the adoption files and the results files into
 # the library's own types.
 serde = { version = "1.0.229", default-features = false, features = ["std", "derive"] }
-# serde_json reads `trew/results/v1` from an import and writes the report.
+# serde_json reads `trew/results/v1` and writes the report and the schemas.
 serde_json = { version = "1.0.151", default-features = false, features = ["std"] }
 # toml reads standards.toml and the adoption files, with the span of each
-# value so a refusal names its line. A custom check's parameters are a
-# `toml::Table`, so the library re-exports the crate.
+# value so a refusal names its line.
 toml = { version = "1.2.1", default-features = false, features = ["std", "parse", "serde"] }
-# jiff reads review dates and writes the report's times.
+# jiff reads review dates, ages them and writes the report's times.
 jiff = { version = "1.0.0", default-features = false, features = ["std", "serde"] }
-# crumbkit-process runs each command check, import and git in a process
-# group of its own, within output limits and a deadline, and kills the
-# whole group on a timeout. Its `forward` feature, behind `cli`, stops each
-# live group when trew itself receives SIGINT, SIGTERM or SIGHUP.
+# crumbkit-process runs git, the one child trew starts, in a process group
+# of its own, within output limits and a deadline.
 crumbkit-process = { version = "0.6.4", default-features = false }
-# crumbkit-durable writes `--out` through a temporary file, a sync and a
-# rename, so a killed run leaves the previous file.
+# crumbkit-durable writes the report through a temporary file, a sync and a
+# rename, so a failed or killed write leaves the previous file.
 crumbkit-durable = { version = "0.6.3", default-features = false }
-# crumbkit parses the command line and prints every result, behind `cli`.
-crumbkit = { version = "0.6.4", default-features = false, features = ["derive"], optional = true }
-# clap's derive API declares the command tree, behind `cli`. A binary
-# chooses clap's user-facing features: help, usage lines, error context and
-# suggestions for mistyped commands.
-clap = { version = "4.6.7", default-features = false, features = [
-    "std",
-    "derive",
-    "help",
-    "usage",
-    "error-context",
-    "suggestions",
-], optional = true }
-# schemars describes the documents the CLI prints, behind `cli`. crumbkit
-# builds against the same major version.
-schemars = { version = "1.2.3", default-features = false, features = ["derive", "std"], optional = true }
+# schemars generates the JSON Schemas of standards.toml and the results
+# file from the types that read them.
+schemars = { version = "1.2.3", default-features = false, features = ["derive", "std"] }
 
 [dev-dependencies]
 # The tests build fixture repositories in temporary directories.

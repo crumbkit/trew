@@ -1,5 +1,5 @@
 //! The contract with compliance-site: the report trew writes for the
-//! fixture repository builds a compliance page with the expected cell
+//! fixture repository and its results file builds a compliance page with the expected cell
 //! states, in the compliance-site release that CI pins.
 //!
 //! The test needs that compliance-site, whose path TREW_COMPLIANCE_SITE
@@ -56,8 +56,17 @@ fn compliance_site_builds_the_page_from_the_report_with_the_expected_cell_states
     let dir = fixture_repository();
     let reports = dir.path().join("reports");
     std::fs::create_dir_all(reports.join("acme")).unwrap();
-    let output = trew(dir.path(), &["check", "--out", "reports/acme/widgets.json"]);
-    assert_exit(&output, 1);
+    let output = trew(
+        dir.path(),
+        &[
+            "report",
+            "--results",
+            "results.json",
+            "--out",
+            "reports/acme/widgets.json",
+        ],
+    );
+    assert_exit(&output, 0);
     let report = json_file(&reports.join("acme/widgets.json"));
     let generated: String = report["generated"].as_str().unwrap().to_owned();
     std::fs::write(dir.path().join("compliance.toml"), CONFIG).unwrap();

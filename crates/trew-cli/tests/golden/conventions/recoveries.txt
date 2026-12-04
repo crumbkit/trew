@@ -1,0 +1,39 @@
+trew report --results results/not-json.json
+  fails with trew::results::invalid
+  after a repair, retry
+
+trew report --results results/unknown-id.json
+  fails with trew::results::unknown_id
+  run trew list
+    exits 0
+
+trew report --results results/duplicate-id.json
+  fails with trew::results::duplicate_id
+  after a repair, retry
+
+trew report --results results/none.json
+  fails with trew::results::unreadable
+  after a repair, retry
+
+trew report --out nowhere/compliance.json
+  fails with trew::reports::out_failed
+  after a repair, retry
+
+trew validate
+  fails with trew::standards::missing
+  after a repair, run trew validate
+    not run, because the chain ran it already
+
+codes that no start provokes:
+  trew::standards::unreadable: It comes from the standards.toml in the directory trew runs in, which no word of the command line changes; tests/cli/commands.rs and the library's tests provoke it beside a twin whose standards.toml is admitted.
+  trew::standards::invalid: It comes from the standards.toml in the directory trew runs in, which no word of the command line changes; tests/cli/commands.rs and the library's tests provoke it beside a twin whose standards.toml is admitted.
+  trew::standards::duplicate_id: It comes from the standards.toml in the directory trew runs in, which no word of the command line changes; tests/cli/commands.rs and the library's tests provoke it beside a twin whose standards.toml is admitted.
+  trew::standards::adopted_outside: It comes from the standards.toml in the directory trew runs in, which no word of the command line changes; tests/cli/commands.rs and the library's tests provoke it beside a twin whose standards.toml is admitted.
+  trew::standards::adopted_missing: It comes from the standards.toml in the directory trew runs in, which no word of the command line changes; tests/cli/commands.rs and the library's tests provoke it beside a twin whose standards.toml is admitted.
+  trew::standards::unknown_format: It comes from the standards.toml in the directory trew runs in, which no word of the command line changes; tests/cli/commands.rs and the library's tests provoke it beside a twin whose standards.toml is admitted.
+  trew::standards::adopted_invalid: It comes from the standards.toml in the directory trew runs in, which no word of the command line changes; tests/cli/commands.rs and the library's tests provoke it beside a twin whose standards.toml is admitted.
+  trew::standards::unknown_rule: It comes from the standards.toml in the directory trew runs in, which no word of the command line changes; tests/cli/commands.rs and the library's tests provoke it beside a twin whose standards.toml is admitted.
+  trew::standards::layout_missing: It comes from the standards.toml in the directory trew runs in, which no word of the command line changes; tests/cli/commands.rs and the library's tests provoke it beside a twin whose standards.toml is admitted.
+  trew::results::too_large: It needs a results file over 16 MiB, which the fixture does not carry; tests/cli/results.rs writes one beside a twin past 8 MiB that is admitted.
+
+codes whose recoveries the check did not follow, because no declared code spells them: 0

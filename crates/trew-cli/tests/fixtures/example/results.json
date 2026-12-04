@@ -1,0 +1,7 @@
+{
+  "schema": "trew/results/v1",
+  "rules": [
+    {"id": "local/readme", "result": "pass"},
+    {"id": "local/licence", "result": "pass"}
+  ]
+}

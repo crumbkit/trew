@@ -1,4 +1,4 @@
-List each rule and what its checks run, running nothing
+List each declared rule and how it is checked
 
 Usage: trew list [OPTIONS]
 
@@ -31,11 +31,11 @@ Options:
 
 Examples:
   trew list
-          List each rule and what its checks run
+          List each rule and how it is checked
 
 Columns:
-  rule   The rule's full name, such as `local/readme`, or `<name>/*` for an import's rules.
-  check  What the rule's checks run, or the import's kind.
+  rule   The rule's full name, such as `local/readme`, or `<group>/*` for the rules a results file supplies.
+  check  How the rule is checked, as standards.toml says.
 
 Columns that --long adds:
   text  What the rule requires.

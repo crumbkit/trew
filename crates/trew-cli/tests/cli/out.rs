@@ -1,22 +1,16 @@
-//! `trew check --out`: the report it writes, the writer `--format` picks,
-//! and what a run that a signal ends leaves: the earlier file, and no check
-//! still running.
+//! `trew report --out`: the report it writes, that a write that fails
+//! leaves the earlier report, and that trew stops quietly when its
+//! standard output closes.
 
-#![expect(
-    clippy::disallowed_types,
-    reason = "the signal tests hold the trew they start, to signal it and wait for it"
-)]
-
-use std::os::unix::process::ExitStatusExt as _;
+use std::os::unix::fs::PermissionsExt as _;
 use std::path::Path;
-use std::process::{Child, Command, Stdio};
-use std::time::{Duration, Instant};
+use std::process::Stdio;
 
 use serde_json::Value;
 
 use crate::support::{
-    HEAD, assert_exit, command, fixture_repository, golden, json_file, normalized, rule, standards,
-    trew,
+    HEAD, assert_exit, command, fixture_repository, golden, json_file, normalized, repository,
+    results, rule, standards, trew,
 };
 
 /// Fails with every place where `document` breaks `schema`.
@@ -31,18 +25,24 @@ fn assert_valid(schema: &Value, document: &Value) {
 
 #[test]
 fn the_report_matches_boards_rules_report_v3_schema_but_for_the_program_name() {
-    let body = format!(
-        "{}{}{}",
-        rule("builds", "\"true\""),
-        rule("lints", "\"false\""),
-        rule("docs", "\"review\"")
+    let dir = fixture_repository();
+    assert_exit(
+        &trew(
+            dir.path(),
+            &[
+                "report",
+                "--results",
+                "results.json",
+                "--out",
+                "report.json",
+            ],
+        ),
+        0,
     );
-    let dir = standards(&body);
-    assert_exit(&trew(dir.path(), &["check", "--out", "report.json"]), 1);
     let report = json_file(&dir.path().join("report.json"));
-    let mut schema = json_file(std::path::Path::new(concat!(
+    let mut schema = json_file(Path::new(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/tests/fixtures/rules-report-v3.schema.json"
+        "/../../schemas/rules-report-v3.schema.json"
     )));
     // Board's schema asks for a bare version number; trew writes
     // `trew <version>`, which compliance-site shows as it is.
@@ -55,111 +55,31 @@ fn the_report_matches_boards_rules_report_v3_schema_but_for_the_program_name() {
 }
 
 #[test]
-fn format_picks_another_writer() {
-    let dir = standards(&rule("builds", "\"true\""));
-    let output = trew(
-        dir.path(),
-        &["check", "--out", "rows.json", "--format", "trew/rows/v1"],
-    );
-    assert_exit(&output, 0);
-    let rows = json_file(&dir.path().join("rows.json"));
-    assert_eq!(rows[0]["rule"], "local/builds");
-    assert_eq!(rows[0]["state"], "current");
-}
-
-/// The script of a check that records its process group, which is the
-/// shell's own process id, then says it started and waits.
-const WAITS: &str = "\"echo $$ > group; touch started; sleep 30\"";
-
-/// Starts `trew check` with `args` in `dir`, whose one rule runs `WAITS`,
-/// and returns trew once the check has started, with the check's process
-/// group.
-fn started(dir: &Path, args: &[&str]) -> (Child, String) {
-    let child = command(dir, args).spawn().unwrap();
-    let started = dir.join("started");
-    let deadline = Instant::now() + Duration::from_secs(30);
-    while !started.exists() {
-        assert!(Instant::now() < deadline, "the check never started");
-        std::thread::sleep(Duration::from_millis(20));
-    }
-    let group = std::fs::read_to_string(dir.join("group"))
-        .unwrap()
-        .trim()
-        .to_owned();
-    (child, group)
-}
-
-/// Sends `signal`, such as `TERM`, to the process `pid`.
-fn signal(pid: u32, signal: &str) {
-    let status = Command::new("kill")
-        .arg(format!("-{signal}"))
-        .arg(pid.to_string())
-        .status()
-        .unwrap();
-    assert!(status.success(), "kill -{signal} {pid} failed");
-}
-
-/// Fails unless the process group `group` is gone within ten seconds.
-fn assert_group_gone(group: &str) {
-    let deadline = Instant::now() + Duration::from_secs(10);
-    loop {
-        let alive = Command::new("kill")
-            .args(["-0", "--", &format!("-{group}")])
-            .stderr(Stdio::null())
-            .status()
-            .unwrap()
-            .success();
-        if !alive {
-            return;
-        }
-        assert!(
-            Instant::now() < deadline,
-            "the check's process group {group} outlived trew"
-        );
-        std::thread::sleep(Duration::from_millis(50));
-    }
-}
-
-#[test]
-fn a_run_ended_by_sigterm_before_the_rename_leaves_the_earlier_report_and_no_check_running() {
-    let dir = standards(&rule("waits", WAITS));
-    let report = dir.path().join("report.json");
-    std::fs::write(&report, "the earlier report\n").unwrap();
-    let (mut child, group) = started(dir.path(), &["check", "--out", "report.json"]);
-    signal(child.id(), "TERM");
-    let status = child.wait().unwrap();
-    assert_eq!(status.signal(), Some(15), "{status:?}");
-    assert_group_gone(&group);
+fn a_write_that_fails_leaves_the_earlier_report_and_exits_with_1_and_its_writable_twin_replaces_it()
+{
+    let dir = repository(&[
+        ("standards.toml", &format!("{HEAD}{}", rule("readme"))),
+        ("out/report.json", "the earlier report\n"),
+    ]);
+    let out = dir.path().join("out");
+    std::fs::set_permissions(&out, std::fs::Permissions::from_mode(0o555)).unwrap();
+    let output = trew(dir.path(), &["report", "--out", "out/report.json"]);
+    std::fs::set_permissions(&out, std::fs::Permissions::from_mode(0o755)).unwrap();
+    assert_exit(&output, 1);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("trew::reports::out_failed"), "{stderr}");
     assert_eq!(
-        std::fs::read_to_string(&report).unwrap(),
+        std::fs::read_to_string(out.join("report.json")).unwrap(),
         "the earlier report\n"
     );
-    let leftovers: Vec<String> = std::fs::read_dir(dir.path())
-        .unwrap()
-        .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
-        .filter(|name| name.ends_with(".tmp"))
-        .collect();
-    assert!(leftovers.is_empty(), "{leftovers:?}");
-}
-
-#[test]
-fn ctrl_c_ends_trew_as_sigint_does_and_stops_the_running_check() {
-    let dir = standards(&rule("waits", WAITS));
-    let (mut child, group) = started(dir.path(), &["check"]);
-    signal(child.id(), "INT");
-    let status = child.wait().unwrap();
-    assert_eq!(status.signal(), Some(2), "{status:?}");
-    assert_group_gone(&group);
-}
-
-#[test]
-fn sighup_stops_the_running_check() {
-    let dir = standards(&rule("waits", WAITS));
-    let (mut child, group) = started(dir.path(), &["check"]);
-    signal(child.id(), "HUP");
-    let status = child.wait().unwrap();
-    assert_eq!(status.signal(), Some(1), "{status:?}");
-    assert_group_gone(&group);
+    assert_exit(
+        &trew(dir.path(), &["report", "--out", "out/report.json"]),
+        0,
+    );
+    assert_eq!(
+        json_file(&out.join("report.json"))["$type"],
+        "rules/report/v3"
+    );
 }
 
 #[test]
@@ -167,10 +87,10 @@ fn a_run_outside_git_writes_a_report_whose_commit_is_null() {
     let dir = tempfile::tempdir().unwrap();
     std::fs::write(
         dir.path().join("standards.toml"),
-        format!("{HEAD}{}", rule("builds", "\"true\"")),
+        format!("{HEAD}{}", rule("readme")),
     )
     .unwrap();
-    assert_exit(&trew(dir.path(), &["check", "--out", "report.json"]), 0);
+    assert_exit(&trew(dir.path(), &["report", "--out", "report.json"]), 0);
     let report = json_file(&dir.path().join("report.json"));
     assert_eq!(report["repository"]["name"], "acme/widgets");
     assert!(report["repository"]["commit"].is_null(), "{report:#}");
@@ -179,30 +99,76 @@ fn a_run_outside_git_writes_a_report_whose_commit_is_null() {
 
 #[test]
 fn a_run_inside_git_writes_a_report_with_its_commit() {
-    let dir = standards(&rule("builds", "\"true\""));
-    assert_exit(&trew(dir.path(), &["check", "--out", "report.json"]), 0);
+    let dir = standards(&rule("readme"));
+    assert_exit(&trew(dir.path(), &["report", "--out", "report.json"]), 0);
     let report = json_file(&dir.path().join("report.json"));
     assert!(report["repository"]["commit"].is_string(), "{report:#}");
     assert!(report["repository"]["committed"].is_string(), "{report:#}");
 }
 
 #[test]
-fn a_finished_run_replaces_the_earlier_report() {
-    let dir = standards(&rule("builds", "\"true\""));
-    let report = dir.path().join("report.json");
-    std::fs::write(&report, "the earlier report\n").unwrap();
-    assert_exit(&trew(dir.path(), &["check", "--out", "report.json"]), 0);
-    assert_eq!(json_file(&report)["$type"], "rules/report/v3");
-}
-
-#[test]
 fn the_report_of_the_fixture_repository_matches_its_golden_file() {
     let dir = fixture_repository();
-    let output = trew(dir.path(), &["check", "--out", "report.json"]);
-    assert_exit(&output, 1);
+    let output = trew(
+        dir.path(),
+        &[
+            "report",
+            "--results",
+            "results.json",
+            "--out",
+            "report.json",
+        ],
+    );
+    assert_exit(&output, 0);
     let report = normalized(json_file(&dir.path().join("report.json")));
     golden(
         "tests/golden/report.json",
         &format!("{}\n", serde_json::to_string_pretty(&report).unwrap()),
     );
+}
+
+#[test]
+fn trew_stops_quietly_with_0_when_its_standard_output_closes_and_its_twin_that_is_read_prints_every_row()
+ {
+    let rules: String = (0..2_000).map(|id| rule(&format!("rule-{id}"))).collect();
+    let dir = standards(&rules);
+    let mut child = command(dir.path(), &["report"])
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    // Closing the only reader before trew writes its more than 64 KiB of
+    // rows makes every write after the pipe fills fail with a broken pipe.
+    drop(child.stdout.take());
+    let output = child.wait_with_output().unwrap();
+    assert_exit(&output, 0);
+    assert!(
+        output.stderr.is_empty(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let read = trew(dir.path(), &["report"]);
+    assert_exit(&read, 0);
+    assert!(read.stdout.len() > 64 * 1024, "{}", read.stdout.len());
+}
+
+#[test]
+fn results_supplies_the_rows_of_a_group() {
+    let dir = repository(&[
+        (
+            "standards.toml",
+            &format!("{HEAD}[[group]]\nname = \"scan\"\n"),
+        ),
+        (
+            "results.json",
+            &results(
+                r#"{"id": "scan/secrets", "text": "No secret is committed.", "result": "fail", "output": "a key in .env"}"#,
+            ),
+        ),
+    ]);
+    let output = trew(dir.path(), &["report", "--results", "results.json"]);
+    assert_exit(&output, 0);
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains("scan/secrets"), "{stdout}");
+    assert!(stdout.contains("a key in .env"), "{stdout}");
 }

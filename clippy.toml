@@ -3,9 +3,10 @@
 # which suppresses the lint with #[expect] and a reason (BASE-5):
 #
 # - the environment, the working directory and the clock: the entry point,
-#   crates/trew/src/cli.rs, which reads them once and passes values down;
+#   crates/trew-cli/src/main.rs, which reads them once and passes values down;
 # - the file system: crates/trew/src/files.rs;
-# - child processes and their deadlines: crates/trew/src/process.rs;
+# - child processes and their deadlines: crates/trew/src/git.rs, which runs
+#   git, the one child trew starts;
 # - the standard streams: crumbkit, which prints every result.
 
 allow-unwrap-in-tests = true
@@ -18,18 +19,18 @@ max-fn-params-bools = 3 # BASE-16
 
 disallowed-methods = [
     # BASE-6
-    { path = "std::env::var", reason = "read the environment snapshot that cli.rs takes" },
-    { path = "std::env::var_os", reason = "read the environment snapshot that cli.rs takes" },
-    { path = "std::env::vars", reason = "only cli.rs captures the environment" },
-    { path = "std::env::vars_os", reason = "only cli.rs captures the environment" },
+    { path = "std::env::var", reason = "read the environment snapshot that main.rs takes" },
+    { path = "std::env::var_os", reason = "read the environment snapshot that main.rs takes" },
+    { path = "std::env::vars", reason = "only main.rs captures the environment" },
+    { path = "std::env::vars_os", reason = "only main.rs captures the environment" },
     { path = "std::env::set_var", reason = "build a snapshot in the test instead" },
     { path = "std::env::remove_var", reason = "build a snapshot in the test instead" },
-    { path = "std::env::current_dir", reason = "take the directory from cli.rs" },
+    { path = "std::env::current_dir", reason = "take the directory from main.rs" },
     { path = "std::env::set_current_dir", reason = "pass the directory to the operation instead" },
     # BASE-5: the clock
-    { path = "std::time::Instant::now", reason = "read the time in process.rs, which owns deadlines" },
-    { path = "std::time::SystemTime::now", reason = "take the time from cli.rs" },
-    { path = "jiff::Timestamp::now", reason = "take the time from cli.rs" },
+    { path = "std::time::Instant::now", reason = "read the time in git.rs, which owns deadlines" },
+    { path = "std::time::SystemTime::now", reason = "take the time from main.rs" },
+    { path = "jiff::Timestamp::now", reason = "take the time from main.rs" },
     # BASE-5: the file system
     { path = "std::fs::read", reason = "read files through files.rs" },
     { path = "std::fs::read_to_string", reason = "read files through files.rs" },
@@ -49,11 +50,11 @@ disallowed-methods = [
     # BASE-11
     { path = "std::thread::sleep", reason = "wait for an observable signal" },
     # PROC-1
-    { path = "std::process::Command::new", reason = "start processes through process.rs" },
-    { path = "std::process::Command::spawn", reason = "start processes through process.rs" },
-    { path = "std::process::Command::status", reason = "start processes through process.rs" },
-    { path = "std::process::Command::output", reason = "start processes through process.rs" },
-    { path = "std::os::unix::process::CommandExt::exec", reason = "replacing this process bypasses process.rs" },
+    { path = "std::process::Command::new", reason = "start processes through git.rs" },
+    { path = "std::process::Command::spawn", reason = "start processes through git.rs" },
+    { path = "std::process::Command::status", reason = "start processes through git.rs" },
+    { path = "std::process::Command::output", reason = "start processes through git.rs" },
+    { path = "std::os::unix::process::CommandExt::exec", reason = "replacing this process bypasses git.rs" },
 ]
 
 disallowed-types = [

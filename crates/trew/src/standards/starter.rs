@@ -9,5 +9,5 @@ set = "acme/standards"             # the standards set the page compares against
 [[rule]]
 id = "readme"
 text = "The README says how to run the tests."
-check = "test -f README.md"        # a shell command, "review", or { kind = "<custom>", ... }
+check = "scripts/check-readme"     # how the rule is checked; trew never runs it
 "#;

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "trew/validate/v1",
-  "description": "How many rules, groups and imports standards.toml declares.",
+  "description": "How many rules and groups standards.toml declares, and each layout file past 80% of max_words.",
   "type": "object",
   "properties": {
     "data": {
@@ -631,6 +631,33 @@
     "failures"
   ],
   "$defs": {
+    "SizeLine": {
+      "description": "A layout file past 80% of `max_words`, as `trew validate` prints it.",
+      "type": "object",
+      "properties": {
+        "file": {
+          "description": "The file, from the repository's root.",
+          "type": "string"
+        },
+        "max_words": {
+          "description": "The layout's `max_words`.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "words": {
+          "description": "The words it holds.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "file",
+        "words",
+        "max_words"
+      ]
+    },
     "Validated": {
       "description": "What `trew validate` read.",
       "type": "object",
@@ -642,8 +669,15 @@
             "type": "string"
           }
         },
-        "imports": {
-          "description": "How many imports it declares.",
+        "layout": {
+          "description": "The layout folders, in order.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "reviewed": {
+          "description": "How many reviews the rules hold.",
           "type": "integer",
           "format": "uint",
           "minimum": 0
@@ -653,12 +687,21 @@
           "type": "integer",
           "format": "uint",
           "minimum": 0
+        },
+        "warnings": {
+          "description": "Each layout file past 80% of `max_words`. Size never fails a run.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SizeLine"
+          }
         }
       },
       "required": [
         "rules",
-        "imports",
-        "groups"
+        "reviewed",
+        "groups",
+        "layout",
+        "warnings"
       ]
     }
   }

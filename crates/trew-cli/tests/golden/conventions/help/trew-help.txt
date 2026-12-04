@@ -1,11 +1,11 @@
-Check a repository against the standards it declares in standards.toml
+Lint a repository's standards.toml and turn its scripts' results into a compliance report
 
 Usage: trew [OPTIONS] <COMMAND>
 
 Verbs
-  check     Run every rule's checks and print one row per rule, failing rows first
-  list      List each rule and what its checks run, running nothing
-  validate  Read standards.toml and the files it adopts, running nothing
+  validate  Lint standards.toml and the files it adopts, running nothing
+  list      List each declared rule and how it is checked
+  report    Turn results files into one row per rule, failing rows first, and write the compliance report
 
 Commands
   commands  Explore trew's commands

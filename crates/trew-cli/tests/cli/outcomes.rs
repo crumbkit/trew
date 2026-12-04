@@ -1,115 +1,153 @@
-//! One test for each row of the outcome table, each with a passing twin:
-//! the result the report writes and the exit code of `trew check`.
+//! One test for each result and review state, each with a twin: the
+//! result the report writes, and that `trew report` exits with 0 once the
+//! report is written, whatever the rules say.
 
 use serde_json::Value;
 
-use crate::support::{report_rule, rule, standards};
+use crate::support::{
+    HEAD, assert_exit, json_of, report_rule, repository, results, rule, standards, trew,
+};
+
+/// Returns a repository with the rule `local/lints` and `results.json`
+/// holding `entry`.
+fn lints_with(entry: &str) -> tempfile::TempDir {
+    repository(&[
+        ("standards.toml", &format!("{HEAD}{}", rule("lints"))),
+        ("results.json", &results(entry)),
+    ])
+}
+
+/// The arguments that read `results.json`.
+const RESULTS: &[&str] = &["--results", "results.json"];
 
 #[test]
-fn a_passing_command_is_within_and_exits_with_0() {
-    let dir = standards(&rule("builds", "\"true\""));
-    let row = report_rule(dir.path(), 0, "/rules/local/builds");
+fn pass_is_within_and_its_failing_twin_is_over() {
+    let dir = lints_with(r#"{"id": "local/lints", "result": "pass"}"#);
+    let row = report_rule(dir.path(), RESULTS, "/rules/local/lints");
     assert_eq!(row["result"], "within");
     assert_eq!(row["code"], Value::Null);
-}
-
-#[test]
-fn a_review_in_date_is_within_and_exits_with_0() {
-    let body = format!(
-        "{}max_age_days = 100000\nreviewed = {{ by = \"a.person\", on = 2020-01-01 }}\n",
-        rule("docs", "\"review\"")
-    );
-    let dir = standards(&body);
-    assert_eq!(
-        report_rule(dir.path(), 0, "/rules/local/docs")["result"],
-        "within"
-    );
-}
-
-#[test]
-fn a_failing_command_is_over_and_exits_with_1_and_its_passing_twin_is_within() {
-    let dir = standards(&rule("lints", "\"echo bad; exit 1\""));
-    let row = report_rule(dir.path(), 1, "/rules/local/lints");
+    let twin = lints_with(r#"{"id": "local/lints", "result": "fail", "output": "error: x"}"#);
+    let row = report_rule(twin.path(), RESULTS, "/rules/local/lints");
     assert_eq!(row["result"], "over");
     assert_eq!(row["code"], Value::Null);
-    let twin = standards(&rule("lints", "\"echo fine; exit 0\""));
-    assert_eq!(
-        report_rule(twin.path(), 0, "/rules/local/lints")["result"],
-        "within"
-    );
 }
 
 #[test]
-fn a_command_that_times_out_is_unreadable_with_its_code_and_exits_with_1_and_its_twin_in_time_is_within()
- {
-    let dir = standards(&rule(
-        "slow",
-        "{ kind = \"command\", command = \"sleep 5\", timeout_s = 1 }",
-    ));
-    let row = report_rule(dir.path(), 1, "/rules/local/slow");
+fn not_run_is_unreadable_with_its_code_and_its_passing_twin_is_within() {
+    let dir = lints_with(
+        r#"{"id": "local/lints", "result": "not_run", "code": "team::lints::timeout", "message": "slow"}"#,
+    );
+    let row = report_rule(dir.path(), RESULTS, "/rules/local/lints");
     assert_eq!(row["result"], "unreadable");
-    assert_eq!(row["code"], "trew::checks::timeout");
-    let twin = standards(&rule(
-        "slow",
-        "{ kind = \"command\", command = \"sleep 0\", timeout_s = 30 }",
-    ));
+    assert_eq!(row["code"], "team::lints::timeout");
+    let twin = lints_with(r#"{"id": "local/lints", "result": "pass"}"#);
     assert_eq!(
-        report_rule(twin.path(), 0, "/rules/local/slow")["result"],
+        report_rule(twin.path(), RESULTS, "/rules/local/lints")["result"],
         "within"
     );
 }
 
-#[test]
-fn a_command_that_cannot_start_is_unreadable_and_the_other_rules_still_run() {
-    let body = format!(
-        "{}{}",
-        rule("missing", "\"/no/such/program\""),
-        rule("builds", "\"true\"")
-    );
-    let dir = standards(&body);
-    let missing = report_rule(dir.path(), 1, "/rules/local/missing");
-    assert_eq!(missing["result"], "unreadable");
-    assert_eq!(missing["code"], "trew::checks::not_started");
-    let builds = report_rule(dir.path(), 1, "/rules/local/builds");
-    assert_eq!(builds["result"], "within");
+/// Returns a standards.toml body with the rule `local/docs`, reviewed on
+/// `on` if given, which stays in date for `days`.
+fn docs_reviewed(on: Option<&str>, days: u32) -> String {
+    let mut body = format!("{}max_age_days = {days}\n", rule("docs"));
+    if let Some(on) = on {
+        body.push_str(&format!(
+            "[[review]]\nrule = \"local/docs\"\nby = \"a.person\"\non = {on}\n"
+        ));
+    }
+    body
 }
 
 #[test]
-fn a_stale_review_is_stale_and_exits_with_0_and_its_twin_in_date_is_within() {
-    let stale = format!(
-        "{}reviewed = {{ by = \"a.person\", on = 2020-01-01 }}\n",
-        rule("docs", "\"review\"")
-    );
-    let dir = standards(&stale);
+fn a_review_in_date_is_within_and_its_stale_twin_is_stale() {
+    let dir = standards(&docs_reviewed(Some("2020-01-01"), 100_000));
     assert_eq!(
-        report_rule(dir.path(), 0, "/rules/local/docs")["result"],
+        report_rule(dir.path(), &[], "/rules/local/docs")["result"],
+        "within"
+    );
+    let twin = standards(&docs_reviewed(Some("2020-01-01"), 90));
+    assert_eq!(
+        report_rule(twin.path(), &[], "/rules/local/docs")["result"],
         "stale"
     );
-    let twin = format!(
-        "{}max_age_days = 100000\nreviewed = {{ by = \"a.person\", on = 2020-01-01 }}\n",
-        rule("docs", "\"review\"")
-    );
-    let twin = standards(&twin);
+}
+
+#[test]
+fn a_rule_never_reviewed_and_never_given_a_result_is_no_run_and_its_reviewed_twin_is_within() {
+    let dir = standards(&docs_reviewed(None, 100_000));
     assert_eq!(
-        report_rule(twin.path(), 0, "/rules/local/docs")["result"],
+        report_rule(dir.path(), &[], "/rules/local/docs")["result"],
+        "no_run"
+    );
+    let twin = standards(&docs_reviewed(Some("2020-01-01"), 100_000));
+    assert_eq!(
+        report_rule(twin.path(), &[], "/rules/local/docs")["result"],
         "within"
     );
 }
 
 #[test]
-fn a_rule_never_reviewed_is_no_run_and_exits_with_0_and_its_reviewed_twin_is_within() {
-    let dir = standards(&rule("docs", "\"review\""));
+fn a_result_wins_over_a_stale_review() {
+    let dir = repository(&[
+        (
+            "standards.toml",
+            &format!("{HEAD}{}", docs_reviewed(Some("2020-01-01"), 90)),
+        ),
+        (
+            "results.json",
+            &results(r#"{"id": "local/docs", "result": "pass"}"#),
+        ),
+    ]);
     assert_eq!(
-        report_rule(dir.path(), 0, "/rules/local/docs")["result"],
-        "no_run"
-    );
-    let twin = format!(
-        "{}max_age_days = 100000\nreviewed = {{ by = \"a.person\", on = 2020-01-01 }}\n",
-        rule("docs", "\"review\"")
-    );
-    let twin = standards(&twin);
-    assert_eq!(
-        report_rule(twin.path(), 0, "/rules/local/docs")["result"],
+        report_rule(dir.path(), RESULTS, "/rules/local/docs")["result"],
         "within"
     );
+}
+
+#[test]
+fn a_rule_of_a_group_takes_its_text_from_the_results_file() {
+    let dir = repository(&[
+        (
+            "standards.toml",
+            &format!("{HEAD}[[group]]\nname = \"scan\"\ntitle = \"Secret scan\"\n"),
+        ),
+        (
+            "results.json",
+            &results(
+                r#"{"id": "scan/secrets", "text": "No secret is committed.", "result": "pass"}"#,
+            ),
+        ),
+    ]);
+    let row = report_rule(dir.path(), RESULTS, "/rules/scan/secrets");
+    assert_eq!(row["result"], "within");
+    assert_eq!(row["requirement"], "No secret is committed.");
+    assert_eq!(row["groups"], serde_json::json!(["/rules/groups/scan"]));
+}
+
+/// Returns the row of `local/docs` that `trew report --json` prints for a
+/// review `days_ago` days before today that stays in date for 90 days.
+fn docs_row(days_ago: i64) -> Value {
+    let today = jiff::Timestamp::now()
+        .to_zoned_datetime(jiff::tz::TimeZone::UTC)
+        .date();
+    let on = today.checked_sub(jiff::Span::new().days(days_ago)).unwrap();
+    let dir = standards(&docs_reviewed(Some(&on.to_string()), 90));
+    let output = trew(dir.path(), &["report", "--json", "--full"]);
+    assert_exit(&output, 0);
+    json_of(&output)["data"][0].clone()
+}
+
+#[test]
+fn a_review_with_14_days_left_warns_on_its_row_and_its_twin_with_15_days_left_does_not() {
+    let soon = docs_row(76);
+    assert_eq!(soon["state"], "current");
+    assert_eq!(soon["days_left"], 14);
+    assert!(
+        soon["detail"].as_str().unwrap().contains("14 days left"),
+        "{soon}"
+    );
+    let later = docs_row(75);
+    assert_eq!(later["days_left"], 15);
+    assert_eq!(later["detail"], "");
 }

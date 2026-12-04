@@ -4,13 +4,13 @@ This reference is generated from the help of `trew`. Edit the help in the tool's
 
 ## `trew`
 
-Check a repository against the standards it declares in standards.toml
+Lint a repository's standards.toml and turn its scripts' results into a compliance report
 
 ### Commands
 
-- [`trew check`](#trew-check): Run every rule's checks and print one row per rule, failing rows first
-- [`trew list`](#trew-list): List each rule and what its checks run, running nothing
-- [`trew validate`](#trew-validate): Read standards.toml and the files it adopts, running nothing
+- [`trew validate`](#trew-validate): Lint standards.toml and the files it adopts, running nothing
+- [`trew list`](#trew-list): List each declared rule and how it is checked
+- [`trew report`](#trew-report): Turn results files into one row per rule, failing rows first, and write the compliance report
 - [`trew commands`](#trew-commands): Explore trew's commands
 - [`trew schemas`](#trew-schemas): Explore the JSON documents that trew prints
 
@@ -22,61 +22,23 @@ Check a repository against the standards it declares in standards.toml
 - `--full`: With --json, print every field of every row. The default prints only the fields of the columns. Works after every subcommand.
 - `--no-input`: Fail instead of asking a question. Works after every subcommand.
 
-### Exit codes
+## `trew validate`
 
-- `2`: standards.toml, or a file it adopts, cannot be read, so nothing ran.
-
-## `trew check`
-
-Run every rule's checks and print one row per rule, failing rows first
-
-### Arguments
-
-- `--out <FILE>`: Also write the report to this file, replacing it only once the run is done. With --rule, the report holds only that rule
-- `--format <NAME>`: The writer of the report that --out writes. Default: `rules/report/v3`.
-- `--rule <NAME>`: Run only this rule, such as local/readme
+Lint standards.toml and the files it adopts, running nothing
 
 ### Examples
 
-Run every rule's checks and print one row per rule.
+Lint standards.toml and the files it adopts.
 
 ```sh
-trew check
+trew validate
 ```
 
-Also write the rules/report/v3 document that compliance-site builds its page from.
-
-```sh
-trew check --out compliance.json
-```
-
-Run one rule.
-
-```sh
-trew check --rule local/readme
-```
-
-### Columns
-
-- `state`: `failing`, `not_readable`, `stale` or `current`.
-- `rule`: The rule's full name, such as `local/readme`, or the name of an import that supplied no rules.
-- `detail`: Why the row is not current, in one line.
-
-### Columns that `--long` adds
-
-- `check`: What the rule's checks run.
-
-Effects: additive, idempotent, open-world.
-
-Children: one indented line under each row for each of its lines.
-
-### Exit codes
-
-- `2`: standards.toml, or a file it adopts, cannot be read, so nothing ran.
+Effects: read-only, closed-world.
 
 ## `trew list`
 
-List each rule and what its checks run, running nothing
+List each declared rule and how it is checked
 
 ### Arguments
 
@@ -85,7 +47,7 @@ List each rule and what its checks run, running nothing
 
 ### Examples
 
-List each rule and what its checks run.
+List each rule and how it is checked.
 
 ```sh
 trew list
@@ -93,8 +55,8 @@ trew list
 
 ### Columns
 
-- `rule`: The rule's full name, such as `local/readme`, or `<name>/*` for an import's rules.
-- `check`: What the rule's checks run, or the import's kind.
+- `rule`: The rule's full name, such as `local/readme`, or `<group>/*` for the rules a results file supplies.
+- `check`: How the rule is checked, as standards.toml says.
 
 ### Columns that `--long` adds
 
@@ -102,27 +64,42 @@ trew list
 
 Effects: read-only, closed-world.
 
-### Exit codes
+## `trew report`
 
-- `2`: standards.toml, or a file it adopts, cannot be read, so nothing ran.
+Turn results files into one row per rule, failing rows first, and write the compliance report
 
-## `trew validate`
+### Arguments
 
-Read standards.toml and the files it adopts, running nothing
+- `--results <FILE>`: A trew/results/v1 file that a script wrote. Repeat --results, or separate the files with commas, to read several. Takes more than one value.
+- `--out <FILE>`: Also write the rules/report/v3 document to this file, replacing it only once the whole report is ready
 
 ### Examples
 
-Read standards.toml and the files it adopts.
+Print one row per rule from a script's results, failing rows first.
 
 ```sh
-trew validate
+trew report --results results.json
 ```
 
-Effects: read-only, closed-world.
+Also write the rules/report/v3 document that compliance-site builds its page from.
 
-### Exit codes
+```sh
+trew report --results results.json --out compliance.json
+```
 
-- `2`: standards.toml, or a file it adopts, cannot be read, so nothing ran.
+### Columns
+
+- `state`: `failing`, `not_readable`, `stale` or `current`. A row that is not current warns; no row fails the run, which exits with 0 once the report is written.
+- `rule`: The rule's full name, such as `local/readme`.
+- `detail`: Why the row is not current, or that its review ends soon, in one line.
+
+### Columns that `--long` adds
+
+- `check`: How the rule is checked, as standards.toml says.
+
+Effects: additive, idempotent, closed-world.
+
+Children: one indented line under each row for each of its lines.
 
 ## `trew commands`
 
@@ -131,10 +108,6 @@ Explore trew's commands
 ### Commands
 
 - [`trew commands list`](#trew-commands-list): List a branch of trew's commands with their arguments, examples and columns
-
-### Exit codes
-
-- `2`: standards.toml, or a file it adopts, cannot be read, so nothing ran.
 
 ## `trew commands list`
 
@@ -161,10 +134,6 @@ trew commands list
 
 Effects: read-only, closed-world.
 
-### Exit codes
-
-- `2`: standards.toml, or a file it adopts, cannot be read, so nothing ran.
-
 ## `trew schemas`
 
 Explore the JSON documents that trew prints
@@ -173,10 +142,6 @@ Explore the JSON documents that trew prints
 
 - [`trew schemas list`](#trew-schemas-list): List the JSON documents that trew prints, with a description of each
 - [`trew schemas show`](#trew-schemas-show): Print the JSON Schema of each document
-
-### Exit codes
-
-- `2`: standards.toml, or a file it adopts, cannot be read, so nothing ran.
 
 ## `trew schemas list`
 
@@ -208,10 +173,6 @@ trew schemas list
 
 Effects: read-only, closed-world.
 
-### Exit codes
-
-- `2`: standards.toml, or a file it adopts, cannot be read, so nothing ran.
-
 ## `trew schemas show`
 
 Print the JSON Schema of each document
@@ -222,10 +183,10 @@ Print the JSON Schema of each document
 
 ### Examples
 
-Print the JSON Schema of the rows that trew check prints.
+Print the JSON Schema of the rows that trew report prints.
 
 ```sh
-trew schemas show trew/check/v1
+trew schemas show trew/report/v1
 ```
 
 ### Columns
@@ -234,7 +195,3 @@ trew schemas show trew/check/v1
 - `schema`: The document's 2020-12 JSON Schema.
 
 Effects: read-only, closed-world.
-
-### Exit codes
-
-- `2`: standards.toml, or a file it adopts, cannot be read, so nothing ran.

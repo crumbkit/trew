@@ -2,12 +2,17 @@
 
 ## Unreleased
 
-- `trew check`, `trew list` and `trew validate` read standards.toml
-  (`trew/standards/v1`), the rust-standards and typescript-standards
-  adoption maps it adopts, and the rules its imports print.
-- `trew check --out <file>` writes the `rules/report/v3` document that
-  compliance-site builds its page from, replacing the earlier file only
-  once the run is done.
-- The `trew` library holds the `Format`, `RuleSource`, `CheckKind` and
-  `ReportWriter` traits, and a `Registry` that a team's own binary passes to
-  `trew::cli::run`.
+- `trew validate` lints standards.toml (`trew/standards/v1`): its shape,
+  that each adopted file exists inside the repository, that each review
+  names a declared rule, and that each `[layout]` folder exists. It warns
+  about a layout file past 80% of `max_words`.
+- `trew list` prints each declared rule and how it is checked.
+- `trew report --results <file> [--out <file>]` reads `trew/results/v1`
+  files, prints one row per rule with failing rows first, and writes the
+  `rules/report/v3` document that compliance-site builds its page from. A
+  rule with no result takes its newest review, which goes stale after
+  `max_age_days`.
+- standards.toml declares `[layout]` and `[[group]]`, and `schemas/` holds
+  the JSON Schemas of standards.toml, the results file and the report.
+- The `trew` library reads standards.toml and results files and writes the
+  report; the command line is the `trew-cli` crate.

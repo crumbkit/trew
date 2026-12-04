@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "trew/list/v1",
-  "description": "One row per rule and import with what its checks run.",
+  "description": "One row per declared rule with how it is checked, and one per group whose rules a results file supplies.",
   "type": "object",
   "properties": {
     "cut": {
@@ -108,15 +108,15 @@
   ],
   "$defs": {
     "RuleLine": {
-      "description": "One rule, or one import, as `trew list` prints it.",
+      "description": "One rule, or one group of supplied rules, as `trew list` prints it.",
       "type": "object",
       "properties": {
         "check": {
-          "description": "What the rule's checks run, or the import's kind.",
+          "description": "How the rule is checked, as standards.toml says.",
           "type": "string"
         },
         "rule": {
-          "description": "The rule's full name, such as `local/readme`, or `<name>/*` for an\nimport's rules.",
+          "description": "The rule's full name, such as `local/readme`, or `<group>/*` for\nthe rules a results file supplies.",
           "type": "string"
         },
         "text": {
