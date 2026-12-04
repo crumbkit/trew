@@ -44,6 +44,10 @@ pub enum Basis {
         /// The days until the review goes out of date, for a review in
         /// date.
         days_left: Option<i64>,
+        /// Whether the review is dated after the day of the judgement,
+        /// which is most likely a typing mistake and keeps it in date too
+        /// long. The rule is judged as the date says, and the row warns.
+        after_today: bool,
     },
 }
 
@@ -105,6 +109,19 @@ impl Judged {
             Basis::Review { days_left: Some(days), .. } if days <= REVIEW_WARN_DAYS
         )
     }
+
+    /// Returns true when the rule's newest review is dated after the day
+    /// of the judgement.
+    #[must_use]
+    pub const fn review_after_today(&self) -> bool {
+        matches!(
+            self.basis,
+            Basis::Review {
+                after_today: true,
+                ..
+            }
+        )
+    }
 }
 
 /// Returns each rule of `standards` and each rule that `supplied` adds to a
@@ -122,7 +139,7 @@ pub fn judge(standards: &Standards, supplied: &Supplied, today: Date) -> Vec<Jud
             let found = supplied.found.iter().find(|found| found.name() == name);
             let (verdict, basis) = match found {
                 Some(found) => from_result(&found.outcome),
-                None => from_review(rule.reviewed.as_ref(), rule.max_age_days, today),
+                None => from_review(rule.newest_review(), rule.review_max_age_days(), today),
             };
             judged.push(Judged {
                 group: rule.group.clone(),
@@ -167,11 +184,14 @@ fn from_review(reviewed: Option<&Reviewed>, max_age_days: u32, today: Date) -> (
         reviewed: reviewed.cloned(),
         max_age_days,
         days_left,
+        after_today: reviewed.is_some_and(|review| review.on > today),
     };
     let Some(review) = reviewed else {
         return (Verdict::NoRun, basis(None));
     };
     // A maximum age that runs past the last date jiff holds never ends.
+    // standards.toml caps the age at MAX_AGE_DAYS_CAP, so only a Rule built
+    // in code with a larger age reaches this.
     let Ok(ends) = jiff::Span::new()
         .try_days(i64::from(max_age_days))
         .and_then(|span| review.on.checked_add(span))

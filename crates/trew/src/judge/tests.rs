@@ -15,10 +15,14 @@ fn standards(on: Option<Date>) -> Standards {
         "The docs are reviewed.",
         "a person reads them",
     );
-    rule.reviewed = on.map(|on| Reviewed::new("a.person", on));
+    rule.reviews = on
+        .map(|on| Reviewed::new("a.person", on))
+        .into_iter()
+        .collect();
     Standards {
         repository: "acme/widgets".to_owned(),
         set: "acme/standards".to_owned(),
+        adopted: Vec::new(),
         rules: vec![rule],
         groups: vec![
             Group::new("scan", "scan", true),
@@ -174,4 +178,18 @@ fn each_verdict_writes_its_report_word() {
     .map(Verdict::word)
     .collect();
     assert_eq!(words, ["over", "unreadable", "stale", "no_run", "within"]);
+}
+
+#[test]
+fn a_review_dated_after_today_is_flagged_and_its_twin_dated_today_is_not() {
+    let future = judge(
+        &standards(Some(date(2099, 1, 1))),
+        &Supplied::default(),
+        TODAY,
+    );
+    let rule = future.first().unwrap();
+    assert_eq!(rule.verdict, Verdict::Within);
+    assert!(rule.review_after_today());
+    let today = judge(&standards(Some(TODAY)), &Supplied::default(), TODAY);
+    assert!(!today.first().unwrap().review_after_today());
 }

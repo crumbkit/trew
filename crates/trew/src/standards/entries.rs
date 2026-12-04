@@ -8,7 +8,7 @@ use toml::Spanned;
 
 use super::file::{File, ReviewedEntry, date_of, line_of};
 use super::{LOCAL_GROUP, RESERVED_GROUP, STANDARDS_FILE, StandardsError};
-use crate::rule::{DEFAULT_MAX_AGE_DAYS, is_word};
+use crate::rule::{DEFAULT_MAX_AGE_DAYS, MAX_AGE_DAYS_CAP, is_word};
 use crate::{Group, Reviewed, Rule};
 
 /// Returns the error `trew::standards::<reason>` at the byte `offset` of
@@ -22,17 +22,20 @@ fn at(text: &str, offset: usize, reason: &str, message: String) -> StandardsErro
     )
 }
 
-/// Returns `days`, refusing 0, at the byte `offset` of `text`.
+/// Returns `days`, refusing 0 and more than [`MAX_AGE_DAYS_CAP`], at the
+/// byte `offset` of `text`.
 fn max_age(days: Option<u32>, text: &str, offset: usize) -> Result<u32, StandardsError> {
     match days {
         None => Ok(DEFAULT_MAX_AGE_DAYS),
-        Some(0) => Err(at(
+        Some(days @ 1..=MAX_AGE_DAYS_CAP) => Ok(days),
+        Some(days) => Err(at(
             text,
             offset,
             "invalid",
-            "`max_age_days` is a whole number of days above 0".to_owned(),
+            format!(
+                "`max_age_days` is {days}, and it must be a whole number of days from 1 to {MAX_AGE_DAYS_CAP}"
+            ),
         )),
-        Some(days) => Ok(days),
     }
 }
 
@@ -77,11 +80,13 @@ pub(super) fn rules(file: &File, text: &str) -> Result<Vec<Rule>, StandardsError
                 entry.check.clone(),
             );
             rule.max_age_days = max_age(entry.max_age_days, text, start)?;
-            rule.reviewed = entry
+            rule.reviews = entry
                 .reviewed
                 .as_ref()
                 .map(|reviewed| reviewed_of(reviewed, text))
-                .transpose()?;
+                .transpose()?
+                .into_iter()
+                .collect();
             Ok(rule)
         })
         .collect()
@@ -140,7 +145,8 @@ pub(super) fn groups(
         .collect()
 }
 
-/// Gives each rule in `rules` the newest `[[review]]` that names it.
+/// Adds each `[[review]]` to the reviews of the rule it names, in the
+/// order of the entries. [`Rule::newest_review`] picks the newest.
 pub(super) fn apply_reviews(
     file: &File,
     text: &str,
@@ -168,16 +174,12 @@ pub(super) fn apply_reviews(
                 "`on` is a date such as 2026-11-30".to_owned(),
             )
         })?;
-        let days = review
+        let mut reviewed = Reviewed::new(review.by.clone(), on);
+        reviewed.max_age_days = review
             .max_age_days
             .map(|days| max_age(Some(days), text, start))
             .transpose()?;
-        if rule.reviewed.as_ref().is_none_or(|newest| newest.on < on) {
-            rule.reviewed = Some(Reviewed::new(review.by.clone(), on));
-            if let Some(days) = days {
-                rule.max_age_days = days;
-            }
-        }
+        rule.reviews.push(reviewed);
     }
     Ok(())
 }

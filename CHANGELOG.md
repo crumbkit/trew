@@ -11,8 +11,11 @@
   files, prints one row per rule with failing rows first, and writes the
   `rules/report/v3` document that compliance-site builds its page from. A
   rule with no result takes its newest review, which goes stale after
-  `max_age_days`.
+  `max_age_days` (at most 3650). A row warns when its review is dated
+  after today, and a note counts the rules that are not current by state.
 - standards.toml declares `[layout]` and `[[group]]`, and `schemas/` holds
   the JSON Schemas of standards.toml, the results file and the report.
 - The `trew` library reads standards.toml and results files and writes the
-  report; the command line is the `trew-cli` crate.
+  report; the command line is the `trew-cli` crate. A caller can parse
+  standards.toml from text, read a results document from bytes, build
+  results in memory, and read every review of a rule and the adopted files.

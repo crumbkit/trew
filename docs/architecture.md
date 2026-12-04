@@ -11,18 +11,23 @@ A report goes through four steps, each owned by one module:
 
 1. `standards.rs` reads and lints `standards.toml` and each file it
    adopts into `Standards`: the repository's name, the standards set, the
-   rules with their newest reviews, the groups and the layout. Any problem
+   adopted files, the rules with every review, the groups and the layout.
+   `read` reads standards.toml from disk and `parse` takes its text. Any problem
    stops with a `StandardsError`, whose code is
    `trew::standards::<reason>`. `standards/layout.rs` also measures the
    Markdown files under the layout folders for `trew validate`'s warnings.
 2. `results.rs` reads `trew/results/v1` files against `Standards` into
    `Supplied`: each rule's `Outcome` and each file past the warning size.
+   `Supplied::add_document` reads one document from bytes, and
+   `Found::new` and `Supplied::new` build results a caller already holds.
    Any problem stops with a `ResultsError`, `trew::results::<reason>`.
 3. `judge.rs` gives each rule a `Verdict` on a day: from its result when a
-   results file names it, and otherwise from its newest review.
+   results file names it, and otherwise from its newest review, which
+   `Rule::newest_review` picks whatever order the reviews come in.
 4. `report/v3.rs` writes the `Judged` rules, with the `About` of the run
    (the repository, its git commit and the CI run), as `rules/report/v3`,
-   and `write_report` replaces the earlier file in one rename.
+   and `write_report` replaces the earlier file in one rename. The JSON
+   bytes are the library's report API; it keeps no typed report.
 
 `schemas.rs` generates the JSON Schemas of standards.toml and the results
 file from the serde types that read them; `schemas/` holds copies that a
@@ -52,8 +57,11 @@ test keeps equal.
 `commands.rs` runs `validate`, `list` and `report` and returns crumbkit
 documents, `rows.rs` turns judged rules into the rows `trew report`
 prints, `failure.rs` turns every error into a `CliError` with a code and a
-recovery, and `codes.rs` declares the codes. Every refusal exits with 1;
-a row that is not current only warns.
+recovery, and `codes.rs` declares the codes. Every refusal exits with 1.
+No row changes the exit code: a note counts the rows that are not
+current by state, and a current row warns when its review ends soon or
+is dated after today. The rows stay in the command line, because they
+are its text; the library's `Verdict` already sorts worst first.
 
 ## The report
 

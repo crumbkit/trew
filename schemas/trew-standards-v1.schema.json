@@ -66,8 +66,9 @@
           "type": "string"
         },
         "max_age_days": {
-          "description": "The most days the review stays in date, which replaces the rule's\nwhen this is its newest review.",
+          "description": "The most days the review stays in date, from 1 to 3650, which\nreplaces the rule's own when this is its newest review.",
           "format": "uint32",
+          "maximum": 3650,
           "minimum": 1,
           "type": "integer"
         },
@@ -121,8 +122,9 @@
           "type": "string"
         },
         "max_age_days": {
-          "description": "The most days a review stays in date, 90 unless set.",
+          "description": "The most days a review stays in date, from 1 to 3650, 90 unless\nset.",
           "format": "uint32",
+          "maximum": 3650,
           "minimum": 1,
           "type": "integer"
         },

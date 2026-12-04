@@ -36,8 +36,8 @@ run.
 | `id` | The rule's id, a letter or digit followed by letters, digits, `.`, `_` or `-`. It is unique in the file. Its full name is `local/<id>`. |
 | `text` | What the rule requires. |
 | `check` | How the rule is checked, as text. trew never runs it. |
-| `max_age_days` | The days a review stays in date, 90 unless set. |
-| `reviewed` | The newest review, `{ by = "<who>", on = <date> }`, which a `[[review]]` may give instead. |
+| `max_age_days` | The days a review stays in date, from 1 to 3650, 90 unless set. Any other number is refused with `trew::standards::invalid`. |
+| `reviewed` | A review, `{ by = "<who>", on = <date> }`. A `[[review]]` may give more. |
 
 ## `[[adopt]]`: rules from an adoption map
 
@@ -60,7 +60,13 @@ joined.
 | `rule` | A declared rule's full name, such as `rust-standards/BASE-50` or `local/threat-model`. Any other name is refused with `trew::standards::unknown_rule`. |
 | `by` | Who reviewed it. |
 | `on` | The day of the review. |
-| `max_age_days` | The days it stays in date, which replaces the rule's when this is its newest review. |
+| `max_age_days` | The days it stays in date, from 1 to 3650, which replaces the rule's own while this is its newest review. |
+
+A rule keeps every review. The newest is the one with the latest `on`;
+of two on the same day, the one with the shorter maximum age. That
+review's `max_age_days` applies, or else the rule's own, whatever order the
+entries come in. A review dated after the day of the report counts as the
+date says, and its row warns that the date is in the future.
 
 ## `[[group]]`: rules a results file supplies
 

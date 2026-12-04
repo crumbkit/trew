@@ -41,6 +41,8 @@ pub struct Standards {
     pub repository: String,
     /// The standards set, such as `acme/standards`.
     pub set: String,
+    /// Each adopted file, from the repository's root, in `[[adopt]]` order.
+    pub adopted: Vec<PathBuf>,
     /// Every declared rule: each adopted file's, in `[[adopt]]` order, then
     /// the `[[rule]]` entries.
     pub rules: Vec<Rule>,
@@ -142,18 +144,33 @@ pub fn read(root: &Path) -> Result<Standards, StandardsError> {
             ));
         }
     };
-    let file = file::parse(&text, name)?;
+    parse(root, &text)
+}
+
+/// Parses `text`, the standards.toml of the repository at `root`, and lints
+/// it as [`read`] does. Each adopted file and layout folder is still read
+/// under `root`, because standards.toml names them by path; a caller that
+/// already holds standards.toml's text passes it here instead of having
+/// trew read it again.
+///
+/// # Errors
+///
+/// Returns a [`StandardsError`] with each code [`read`] gives except
+/// `missing`, and `unreadable` only for an adopted file or a layout folder.
+pub fn parse(root: &Path, text: &str) -> Result<Standards, StandardsError> {
+    let name = Path::new(STANDARDS_FILE);
+    let file = file::parse(text, name)?;
     let layout = file
         .layout
         .as_ref()
-        .map(|entry| layout::read(root, entry.get_ref(), &text, entry.span().start))
+        .map(|entry| layout::read(root, entry.get_ref(), text, entry.span().start))
         .transpose()?;
-    let adopted = adopt::read_all(root, &file, &text)?;
-    let local = entries::rules(&file, &text)?;
-    let supplied = entries::groups(&file, &text, &adopted.groups)?;
+    let adopted = adopt::read_all(root, &file, text)?;
+    let local = entries::rules(&file, text)?;
+    let supplied = entries::groups(&file, text, &adopted.groups)?;
     let mut rules = adopted.rules;
     rules.extend(local);
-    entries::apply_reviews(&file, &text, &mut rules)?;
+    entries::apply_reviews(&file, text, &mut rules)?;
     let mut groups: Vec<Group> = adopted
         .groups
         .iter()
@@ -164,6 +181,11 @@ pub fn read(root: &Path) -> Result<Standards, StandardsError> {
     Ok(Standards {
         repository: file.repository.into_inner(),
         set: file.set.into_inner(),
+        adopted: file
+            .adopt
+            .iter()
+            .map(|entry| PathBuf::from(&entry.get_ref().file))
+            .collect(),
         rules,
         groups,
         layout,

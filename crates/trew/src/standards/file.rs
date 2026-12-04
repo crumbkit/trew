@@ -93,9 +93,10 @@ pub(super) struct RuleEntry {
     pub(super) text: String,
     /// How the rule is checked, as text. trew never runs it.
     pub(super) check: String,
-    /// The most days a review stays in date, 90 unless set.
+    /// The most days a review stays in date, from 1 to 3650, 90 unless
+    /// set.
     #[serde(default)]
-    #[schemars(range(min = 1))]
+    #[schemars(range(min = 1, max = 3650))]
     pub(super) max_age_days: Option<u32>,
     /// The newest review of the rule.
     #[serde(default)]
@@ -126,10 +127,10 @@ pub(super) struct ReviewEntry {
     /// The day of the review, a TOML local date such as `2026-11-30`.
     #[schemars(with = "String", extend("format" = "date"))]
     pub(super) on: toml::value::Datetime,
-    /// The most days the review stays in date, which replaces the rule's
-    /// when this is its newest review.
+    /// The most days the review stays in date, from 1 to 3650, which
+    /// replaces the rule's own when this is its newest review.
     #[serde(default)]
-    #[schemars(range(min = 1))]
+    #[schemars(range(min = 1, max = 3650))]
     pub(super) max_age_days: Option<u32>,
 }
 

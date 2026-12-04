@@ -24,12 +24,13 @@ fn found(group: &str, id: &str, text: Option<&str>, outcome: Outcome) -> Found {
 /// `rust-standards`, `scan` and `local`.
 pub(super) fn standards() -> Standards {
     let mut stale = Rule::new("rust-standards", "BASE-50", "BASE-50 holds.", "review");
-    stale.reviewed = Some(Reviewed::new("a.person", date(2026, 6, 1)));
+    stale.reviews = vec![Reviewed::new("a.person", date(2026, 6, 1))];
     let mut reviewed = local("reviewed");
-    reviewed.reviewed = Some(Reviewed::new("a.person", date(2026, 11, 1)));
+    reviewed.reviews = vec![Reviewed::new("a.person", date(2026, 11, 1))];
     Standards {
         repository: "acme/widgets".to_owned(),
         set: "acme/standards".to_owned(),
+        adopted: Vec::new(),
         rules: vec![
             stale,
             local("builds"),

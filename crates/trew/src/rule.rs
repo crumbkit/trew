@@ -6,6 +6,11 @@ use jiff::civil::Date;
 /// The maximum age in days of a review when the rule sets none.
 pub const DEFAULT_MAX_AGE_DAYS: u32 = 90;
 
+/// The largest `max_age_days` standards.toml accepts, ten years. A larger
+/// value is refused with `trew::standards::invalid`, so a typing mistake
+/// cannot keep a review in date for ever.
+pub const MAX_AGE_DAYS_CAP: u32 = 3650;
+
 /// One requirement that standards.toml or a file it adopts declares.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
@@ -19,13 +24,17 @@ pub struct Rule {
     pub text: String,
     /// How the rule is checked, as prose. trew never runs it.
     pub check: String,
-    /// The most days a review stays in date.
+    /// The rule's own maximum age of a review in days, 90 unless the rule
+    /// sets it. A review that sets its own replaces it while that review is
+    /// the newest; [`Rule::review_max_age_days`] gives the age that applies.
     pub max_age_days: u32,
-    /// The newest review, or `None` when nobody has reviewed the rule.
-    pub reviewed: Option<Reviewed>,
+    /// Every review of the rule, in the order standards.toml lists them:
+    /// the rule's own `reviewed`, then each `[[review]]` that names it.
+    pub reviews: Vec<Reviewed>,
 }
 
-/// One review: who reviewed a rule and on which day.
+/// One review: who reviewed a rule, on which day, and for how long it
+/// stays in date if the review says.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Reviewed {
@@ -33,6 +42,10 @@ pub struct Reviewed {
     pub by: String,
     /// The day of the review.
     pub on: Date,
+    /// The most days the review stays in date, when the `[[review]]`
+    /// entry sets it. It replaces the rule's own while this is the newest
+    /// review.
+    pub max_age_days: Option<u32>,
 }
 
 /// One group of rules, which the report shows as one row of counts.
@@ -64,8 +77,34 @@ impl Rule {
             text: text.into(),
             check: check.into(),
             max_age_days: DEFAULT_MAX_AGE_DAYS,
-            reviewed: None,
+            reviews: Vec::new(),
         }
+    }
+
+    /// Returns the newest review: the latest `on`, and of two reviews on
+    /// the same day the one with the shorter maximum age, so the order of
+    /// the entries never changes the answer. `None` when nobody has
+    /// reviewed the rule.
+    #[must_use]
+    pub fn newest_review(&self) -> Option<&Reviewed> {
+        self.reviews.iter().reduce(|newest, review| {
+            let later = (review.on, std::cmp::Reverse(self.age_of(review)))
+                > (newest.on, std::cmp::Reverse(self.age_of(newest)));
+            if later { review } else { newest }
+        })
+    }
+
+    /// Returns the most days the newest review stays in date: that
+    /// review's own `max_age_days`, or else the rule's.
+    #[must_use]
+    pub fn review_max_age_days(&self) -> u32 {
+        self.newest_review()
+            .map_or(self.max_age_days, |review| self.age_of(review))
+    }
+
+    /// Returns the most days `review` stays in date.
+    fn age_of(&self, review: &Reviewed) -> u32 {
+        review.max_age_days.unwrap_or(self.max_age_days)
     }
 
     /// Returns the rule's full name, `<group>/<id>`, which `[[review]]`
@@ -77,10 +116,15 @@ impl Rule {
 }
 
 impl Reviewed {
-    /// Returns the review by `by` on `on`.
+    /// Returns the review by `by` on `on`, which takes the rule's maximum
+    /// age.
     #[must_use]
     pub fn new(by: impl Into<String>, on: Date) -> Self {
-        Self { by: by.into(), on }
+        Self {
+            by: by.into(),
+            on,
+            max_age_days: None,
+        }
     }
 }
 

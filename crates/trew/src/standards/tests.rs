@@ -174,8 +174,8 @@ fn a_review_entry_gives_an_adopted_rule_its_newest_review_and_maximum_age() {
     ])
     .unwrap();
     let rule = declarations.rules.first().unwrap();
-    assert_eq!(rule.reviewed.as_ref().unwrap().by, "b");
-    assert_eq!(rule.max_age_days, 30);
+    assert_eq!(rule.newest_review().unwrap().by, "b");
+    assert_eq!(rule.review_max_age_days(), 30);
 }
 
 #[test]
@@ -189,7 +189,7 @@ fn a_review_of_an_undeclared_rule_is_refused_and_its_twin_of_a_declared_rule_is_
     );
     let declarations = read_body(&body("local/readme")).unwrap();
     let rule = declarations.rules.first().unwrap();
-    assert_eq!(rule.reviewed.as_ref().unwrap().by, "a");
+    assert_eq!(rule.newest_review().unwrap().by, "a");
 }
 
 #[test]
@@ -212,7 +212,7 @@ fn a_rule_records_its_own_review_inline() {
     let body = "[[rule]]\nid = \"x\"\ntext = \"t\"\ncheck = \"review\"\nmax_age_days = 30\nreviewed = { by = \"a.person\", on = 2026-11-30 }\n";
     let declarations = read_body(body).unwrap();
     let rule = declarations.rules.first().unwrap();
-    assert_eq!(rule.reviewed.as_ref().unwrap().by, "a.person");
+    assert_eq!(rule.newest_review().unwrap().by, "a.person");
     assert_eq!(rule.max_age_days, 30);
 }
 
@@ -466,4 +466,126 @@ fn an_adopted_file_behind_a_link_that_leaves_the_root_is_refused_and_a_link_insi
     assert_eq!(error.code.as_str(), "trew::standards::adopted_outside");
     write("linked.toml");
     assert!(read(dir.path()).is_ok());
+}
+
+/// Returns a standards.toml body with the rule `local/readme` and two
+/// reviews of it: one on 2026-01-01 with `max_age_days = 1000` and one on
+/// 2026-06-01 without it, the older first when `older_first` is true.
+fn two_reviews(older_first: bool) -> String {
+    let older =
+        "[[review]]\nrule = \"local/readme\"\nby = \"a\"\non = 2026-01-01\nmax_age_days = 1000\n";
+    let newer = "[[review]]\nrule = \"local/readme\"\nby = \"b\"\non = 2026-06-01\n";
+    if older_first {
+        format!("{README}{older}{newer}")
+    } else {
+        format!("{README}{newer}{older}")
+    }
+}
+
+#[test]
+fn the_newest_review_without_its_own_age_takes_the_rules_age_in_either_order() {
+    for older_first in [true, false] {
+        let standards = read_body(&two_reviews(older_first)).unwrap();
+        let rule = standards.rules.first().unwrap();
+        assert_eq!(
+            rule.newest_review().unwrap().by,
+            "b",
+            "older_first {older_first}"
+        );
+        assert_eq!(rule.review_max_age_days(), 90, "older_first {older_first}");
+        assert_eq!(rule.reviews.len(), 2);
+        let judged = crate::judge(
+            &standards,
+            &crate::Supplied::default(),
+            jiff::civil::date(2026, 12, 4),
+        );
+        assert_eq!(
+            judged.first().unwrap().verdict,
+            crate::Verdict::Stale,
+            "older_first {older_first}"
+        );
+    }
+}
+
+#[test]
+fn the_newest_review_with_its_own_age_keeps_it_in_either_order() {
+    let older = "[[review]]\nrule = \"local/readme\"\nby = \"a\"\non = 2026-01-01\n";
+    let newer =
+        "[[review]]\nrule = \"local/readme\"\nby = \"b\"\non = 2026-06-01\nmax_age_days = 1000\n";
+    for body in [
+        format!("{README}{older}{newer}"),
+        format!("{README}{newer}{older}"),
+    ] {
+        let standards = read_body(&body).unwrap();
+        let rule = standards.rules.first().unwrap();
+        assert_eq!(rule.review_max_age_days(), 1000);
+        assert_eq!(rule.max_age_days, 90);
+    }
+}
+
+#[test]
+fn of_two_reviews_on_one_day_the_shorter_age_applies_in_either_order() {
+    let short =
+        "[[review]]\nrule = \"local/readme\"\nby = \"a\"\non = 2026-06-01\nmax_age_days = 10\n";
+    let long =
+        "[[review]]\nrule = \"local/readme\"\nby = \"b\"\non = 2026-06-01\nmax_age_days = 1000\n";
+    for body in [
+        format!("{README}{short}{long}"),
+        format!("{README}{long}{short}"),
+    ] {
+        let standards = read_body(&body).unwrap();
+        assert_eq!(standards.rules.first().unwrap().review_max_age_days(), 10);
+    }
+}
+
+#[test]
+fn a_rule_age_over_the_cap_is_refused_and_its_twin_at_the_cap_is_read() {
+    let body = |days: u32| format!("{README}max_age_days = {days}\n");
+    let (code, line) = refusal(&body(crate::MAX_AGE_DAYS_CAP + 1));
+    assert_eq!(code, "trew::standards::invalid");
+    assert_eq!(line, Some(4));
+    let standards = read_body(&body(crate::MAX_AGE_DAYS_CAP)).unwrap();
+    assert_eq!(
+        standards.rules.first().unwrap().max_age_days,
+        crate::MAX_AGE_DAYS_CAP
+    );
+}
+
+#[test]
+fn a_review_age_over_the_cap_is_refused_and_its_twin_at_the_cap_is_read() {
+    let body = |days: u32| {
+        format!(
+            "{README}[[review]]\nrule = \"local/readme\"\nby = \"a\"\non = 2026-01-01\nmax_age_days = {days}\n"
+        )
+    };
+    assert_eq!(
+        refusal(&body(crate::MAX_AGE_DAYS_CAP + 1)).0,
+        "trew::standards::invalid"
+    );
+    let standards = read_body(&body(crate::MAX_AGE_DAYS_CAP)).unwrap();
+    assert_eq!(
+        standards.rules.first().unwrap().review_max_age_days(),
+        crate::MAX_AGE_DAYS_CAP
+    );
+}
+
+#[test]
+fn the_schema_caps_each_maximum_age_at_the_same_number_as_the_reader() {
+    let schema = crate::standards_schema();
+    let text = serde_json::to_string(&schema).unwrap();
+    let cap = format!("\"maximum\":{}", crate::MAX_AGE_DAYS_CAP);
+    assert_eq!(text.matches(&cap).count(), 2, "{text}");
+}
+
+#[test]
+fn the_adopted_files_are_kept_in_adopt_order() {
+    let standards = read_files(&[
+        (
+            "standards.toml",
+            &format!("{HEAD}[[adopt]]\nfile = \"r.toml\"\n"),
+        ),
+        ("r.toml", MAP),
+    ])
+    .unwrap();
+    assert_eq!(standards.adopted, [Path::new("r.toml")]);
 }

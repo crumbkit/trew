@@ -154,11 +154,117 @@ impl fmt::Display for ResultsError {
 impl std::error::Error for ResultsError {}
 
 impl Found {
+    /// Returns the result `outcome` for the rule `id` of `group`, with the
+    /// rule's `text` for a rule of a `[[group]]`. A caller that already
+    /// holds results builds them with this and [`Supplied::new`]; nothing
+    /// checks them against standards.toml, and [`crate::judge`] ignores a
+    /// result for a rule that is neither declared nor in a `[[group]]`.
+    #[must_use]
+    pub fn new(
+        group: impl Into<String>,
+        id: impl Into<String>,
+        text: Option<String>,
+        outcome: Outcome,
+    ) -> Self {
+        Self {
+            group: group.into(),
+            id: id.into(),
+            text,
+            outcome,
+        }
+    }
+
     /// Returns the rule's full name, `<group>/<id>`.
     #[must_use]
     pub fn name(&self) -> String {
         format!("{}/{}", self.group, self.id)
     }
+}
+
+impl Supplied {
+    /// Returns the results `found`, with no large file.
+    #[must_use]
+    pub const fn new(found: Vec<Found>) -> Self {
+        Self {
+            found,
+            large: Vec::new(),
+        }
+    }
+
+    /// Reads `bytes`, one `trew/results/v1` document named `file`, against
+    /// the rules and groups that `standards` declares, and adds its results
+    /// to these. A caller that already holds a results file's bytes passes
+    /// them here; [`read_results`] does the same for files on disk.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResultsError`] with the codes that [`read_results`]
+    /// gives, except `unreadable`. A rule given here and in an earlier
+    /// document is `duplicate_id`. On an error nothing is added.
+    pub fn add_document(
+        &mut self,
+        file: &Path,
+        bytes: &[u8],
+        standards: &Standards,
+    ) -> Result<(), ResultsError> {
+        let refused = |reason: &str, message: String| ResultsError {
+            code: Code::trew("results", reason),
+            file: file.to_path_buf(),
+            message,
+        };
+        let size = u64::try_from(bytes.len()).unwrap_or(u64::MAX);
+        too_large(size).map_err(|message| refused("too_large", message))?;
+        let parsed: ResultsFile = serde_json::from_slice(bytes).map_err(|error| {
+            refused(
+                "invalid",
+                format!("the file is not a {RESULTS_SCHEMA} document: {error}"),
+            )
+        })?;
+        if parsed.schema != RESULTS_SCHEMA {
+            return Err(refused(
+                "invalid",
+                format!(
+                    "`schema` is {:?}, and trew reads {RESULTS_SCHEMA}",
+                    parsed.schema
+                ),
+            ));
+        }
+        let mut seen: BTreeSet<String> = self.found.iter().map(Found::name).collect();
+        let mut added = Vec::new();
+        for entry in parsed.rules {
+            let found =
+                found(entry, standards).map_err(|(reason, message)| refused(reason, message))?;
+            if !seen.insert(found.name()) {
+                return Err(refused(
+                    "duplicate_id",
+                    format!(
+                        "the rule {} is given twice; give each rule one result across every results file",
+                        found.name()
+                    ),
+                ));
+            }
+            added.push(found);
+        }
+        self.found.extend(added);
+        if size > RESULTS_WARN_BYTES {
+            self.large.push(LargeFile {
+                file: file.to_path_buf(),
+                bytes: size,
+            });
+        }
+        Ok(())
+    }
+}
+
+/// Returns the sentence that refuses a results file of `bytes` bytes, more
+/// than [`RESULTS_MAX_BYTES`].
+fn too_large(bytes: u64) -> Result<(), String> {
+    if bytes > RESULTS_MAX_BYTES {
+        return Err(format!(
+            "the file holds {bytes} bytes, more than the {RESULTS_MAX_BYTES} a results file may hold; write one file per group"
+        ));
+    }
+    Ok(())
 }
 
 /// Reads each results file in `files`, relative to `dir`, against the rules
@@ -179,7 +285,6 @@ pub fn read_results(
     standards: &Standards,
 ) -> Result<Supplied, ResultsError> {
     let mut supplied = Supplied::default();
-    let mut seen = BTreeSet::new();
     for file in files {
         let refused = |reason: &str, message: String| ResultsError {
             code: Code::trew("results", reason),
@@ -187,53 +292,14 @@ pub fn read_results(
             message,
         };
         let path = dir.join(file);
+        // The size is checked before the read, so an oversized file is
+        // refused without holding it in memory.
         let bytes =
             crate::files::size(&path).map_err(|error| refused("unreadable", unreadable(&error)))?;
-        if bytes > RESULTS_MAX_BYTES {
-            return Err(refused(
-                "too_large",
-                format!(
-                    "the file holds {bytes} bytes, more than the {RESULTS_MAX_BYTES} a results file may hold; write one file per group"
-                ),
-            ));
-        }
-        if bytes > RESULTS_WARN_BYTES {
-            supplied.large.push(LargeFile {
-                file: file.clone(),
-                bytes,
-            });
-        }
+        too_large(bytes).map_err(|message| refused("too_large", message))?;
         let content = crate::files::read_bytes(&path)
             .map_err(|error| refused("unreadable", unreadable(&error)))?;
-        let parsed: ResultsFile = serde_json::from_slice(&content).map_err(|error| {
-            refused(
-                "invalid",
-                format!("the file is not a {RESULTS_SCHEMA} document: {error}"),
-            )
-        })?;
-        if parsed.schema != RESULTS_SCHEMA {
-            return Err(refused(
-                "invalid",
-                format!(
-                    "`schema` is {:?}, and trew reads {RESULTS_SCHEMA}",
-                    parsed.schema
-                ),
-            ));
-        }
-        for entry in parsed.rules {
-            let found =
-                found(entry, standards).map_err(|(reason, message)| refused(reason, message))?;
-            if !seen.insert(found.name()) {
-                return Err(refused(
-                    "duplicate_id",
-                    format!(
-                        "the rule {} is given twice; give each rule one result across every results file",
-                        found.name()
-                    ),
-                ));
-            }
-            supplied.found.push(found);
-        }
+        supplied.add_document(file, &content, standards)?;
     }
     Ok(supplied)
 }
