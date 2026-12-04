@@ -2,6 +2,13 @@
 
 - [README.md](README.md): what trew does, how to install and run it, its
   limits and its exit codes.
+- [docs/guide.md](docs/guide.md): how a team writes its standards.toml
+  and a script that writes results, from an empty repository to a report.
+- [docs/layout.md](docs/layout.md): where trew keeps its plans, ADRs and
+  docs, and when a doc becomes a folder.
+- [docs/plans/](docs/plans/): one plan for each change.
+- [docs/adr/README.md](docs/adr/README.md): the architecture decision
+  records.
 - [docs/standards-toml.md](docs/standards-toml.md): every key of
   standards.toml v1, the adoption maps trew reads, and the results file.
 - [docs/architecture.md](docs/architecture.md): the library's modules, the
