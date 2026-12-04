@@ -1,6 +1,8 @@
 # 4. trew's own rules are its CI lanes
 
-Status: accepted.
+Status: accepted; [ADR 5](0005-trews-own-report-carries-its-language-version-rule.md)
+supersedes the part that says the report comes from the lanes' results
+alone.
 
 ## Decision
 
