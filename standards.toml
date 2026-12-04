@@ -14,8 +14,13 @@ adrs = "docs/adr"
 docs = "docs"
 max_words = 1200
 
+# The Rust standards. standards/rust-standards.toml is their index, which
+# scripts/write-index writes: each rule's concern group, each group's title
+# and the version pin of BASE-58, which `trew report` judges in
+# rust-toolchain.toml.
 [[adopt]]
 file = "rust-standards.toml"
+index = "standards/rust-standards.toml"
 
 # One rule for each lane of .github/workflows/ci.yml that runs on a push to
 # main. CI's `compliance` job passes each lane job's result to

@@ -219,12 +219,13 @@ fn every_verdict_is_named_where_trew_cli_maps_verdicts_to_states() {
 #[test]
 fn an_adopted_rule_keeps_its_concern_group_and_a_supplied_twin_has_none() {
     let mut standards = standards(None);
-    let mut adopted = Rule::new("rust-standards", "BASE-58", "Pinned.", "review");
+    let mut adopted = Rule::new("example-standards", "BASE-58", "Pinned.", "review");
     adopted.concern = Some("language-version".to_owned());
     standards.rules.push(adopted);
-    standards
-        .groups
-        .insert(0, Group::new("rust-standards", "rust-standards", false));
+    standards.groups.insert(
+        0,
+        Group::new("example-standards", "example-standards", false),
+    );
     standards
         .groups
         .push(Group::new("language-version", "Language version", true));
@@ -245,7 +246,7 @@ fn an_adopted_rule_keeps_its_concern_group_and_a_supplied_twin_has_none() {
         concerns,
         [
             (
-                "rust-standards/BASE-58".to_owned(),
+                "example-standards/BASE-58".to_owned(),
                 Some("language-version".to_owned())
             ),
             ("local/docs".to_owned(), None),

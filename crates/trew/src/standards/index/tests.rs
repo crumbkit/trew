@@ -1,14 +1,15 @@
-use super::{Index, is_commit, parse};
-use crate::standards::concern::Lookup;
+use super::{Index, Lookup, is_commit, parse};
 
-/// A valid index of `example-standards` with one rule.
-const VALID: &str = "standard = \"example-standards\"\nsource = \"acme/example-standards\"\ncommit = \"1111111111111111111111111111111111111111\"\ngroups_commit = \"2222222222222222222222222222222222222222\"\n\n[rules]\n\"EX-1\" = \"language-version\"\n";
+/// A valid index of `example-standards` with one rule and one pin.
+const VALID: &str = "schema = \"trew/index/v2\"\nstandard = \"example-standards\"\nsource = \"acme/example-standards\"\ncommit = \"1111111111111111111111111111111111111111\"\ngroups_commit = \"2222222222222222222222222222222222222222\"\n\n[groups]\n\"language-version\" = \"Language version\"\n\n[rules]\n\"EX-1\" = \"language-version\"\n\n[[pin]]\nrule = \"EX-1\"\nfile = \"tool.toml\"\nkey = \"tool.channel\"\nrelease = \"x.y.z\"\n";
 
 #[test]
-fn a_valid_index_is_read_with_its_rules_and_looks_up_each_one() {
+fn a_valid_index_is_read_with_its_rules_titles_and_pins_and_looks_up_each_rule() {
     let index: Index = parse(VALID).unwrap();
     assert_eq!(index.standard, "example-standards");
     assert_eq!(index.source, "acme/example-standards");
+    assert_eq!(index.groups["language-version"], "Language version");
+    assert_eq!(index.pin.len(), 1);
     assert_eq!(
         index.lookup("EX-1"),
         Lookup::Group("language-version".to_owned())
@@ -19,11 +20,24 @@ fn a_valid_index_is_read_with_its_rules_and_looks_up_each_one() {
             commit: "1111111111111111111111111111111111111111".to_owned()
         }
     );
+    let pins = index.pins_of("EX-1", std::path::Path::new("ui"));
+    assert_eq!(pins.len(), 1);
+    assert_eq!(pins[0].file(), std::path::Path::new("ui/tool.toml"));
+    assert!(index.pins_of("EX-2", std::path::Path::new("")).is_empty());
+}
+
+#[test]
+fn an_index_without_a_schema_is_refused_as_version_1_and_its_twin_with_one_is_read() {
+    let v1 = VALID.replace("schema = \"trew/index/v2\"\n", "");
+    assert!(parse(&v1).unwrap_err().contains("trew/index/v1"));
+    let other = VALID.replace("trew/index/v2", "trew/index/v3");
+    assert!(parse(&other).unwrap_err().contains("trew/index/v3"));
+    assert!(parse(VALID).is_ok());
 }
 
 #[test]
 fn an_unknown_key_is_refused_and_its_twin_without_it_is_read() {
-    let unknown = VALID.replace("[rules]", "colour = \"red\"\n[rules]");
+    let unknown = VALID.replace("[groups]", "colour = \"red\"\n[groups]");
     assert!(parse(&unknown).unwrap_err().contains("colour"));
     assert!(parse(VALID).is_ok());
 }
@@ -51,12 +65,41 @@ fn a_short_or_uppercase_commit_is_refused_and_its_twin_of_40_lowercase_digits_is
 #[test]
 fn a_rule_or_group_id_that_is_not_a_word_is_refused_and_its_word_twin_is_read() {
     for bad in [
-        VALID.replace("\"EX-1\"", "\"EX 1\""),
+        VALID.replace("\"EX-1\" =", "\"EX 1\" ="),
         VALID.replace("\"language-version\"", "\"language version\""),
         VALID.replace("\"example-standards\"\nsource", "\"-example\"\nsource"),
     ] {
         assert!(parse(&bad).is_err(), "{bad}");
     }
+    assert!(parse(VALID).is_ok());
+}
+
+#[test]
+fn a_group_without_a_title_or_named_local_is_refused_and_its_titled_twin_is_read() {
+    for bad in [
+        VALID.replace("\"language-version\" = \"Language version\"\n", ""),
+        VALID.replace("\"Language version\"", "\" \""),
+        VALID
+            .replace(
+                "\"language-version\" = \"Language",
+                "\"local\" = \"Language",
+            )
+            .replace("= \"language-version\"", "= \"local\""),
+    ] {
+        assert!(parse(&bad).is_err(), "{bad}");
+    }
+    assert!(parse(VALID).is_ok());
+}
+
+#[test]
+fn a_pin_of_a_rule_the_index_lacks_or_given_twice_is_refused_and_its_twin_is_read() {
+    let unknown = VALID.replace("rule = \"EX-1\"", "rule = \"EX-2\"");
+    assert!(parse(&unknown).unwrap_err().contains("EX-2"));
+    let pin = &VALID[VALID.find("[[pin]]").unwrap()..];
+    let twice = format!("{VALID}{pin}");
+    assert!(parse(&twice).unwrap_err().contains("two pins"));
+    let malformed = VALID.replace("release = \"x.y.z\"", "release = \"x\"");
+    assert!(parse(&malformed).is_err());
     assert!(parse(VALID).is_ok());
 }
 

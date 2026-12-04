@@ -18,6 +18,8 @@ A report goes through four steps, each owned by one module:
    Markdown files under the layout folders for `trew validate`'s warnings.
 2. `results.rs` reads `trew/results/v1` files against `Standards` into
    `Supplied`: each rule's `Outcome` and each file past the warning size.
+   `pin.rs`'s `judge_pins` adds the result of each rule a version pin
+   judges, and a results file that names such a rule is refused.
    `Supplied::add_document` reads one document from bytes, and
    `Found::new` and `Supplied::new` build results a caller already holds.
    Any problem stops with a `ResultsError`, `trew::results::<reason>`.
@@ -29,8 +31,8 @@ A report goes through four steps, each owned by one module:
    and `write_report` replaces the earlier file in one rename. The JSON
    bytes are the library's report API; it keeps no typed report.
 
-`schemas.rs` generates the JSON Schemas of standards.toml and the results
-file from the serde types that read them; `schemas/` holds copies that a
+`schemas.rs` generates the JSON Schemas of standards.toml, the index and
+the results file from the serde types that read them; `schemas/` holds copies that a
 test keeps equal.
 
 ## Boundaries
@@ -39,13 +41,16 @@ test keeps equal.
   refusing unknown keys, and keeps each value's position so a refusal
   names its line. A path that standards.toml names, an adopted file, an
   index or a layout folder, must resolve under the repository's root, links
-  included. `standards/adoption.rs` reads the adoption maps, and
-  `standards/concern.rs` gives each adopted rule its concern group from
-  the copies under `crates/trew/standards/`, which are compiled into the
-  library and read once. `standards/index.rs` reads the index a
-  repository commits for a standard trew does not ship (ADR 6), and
-  `standards/adopt.rs` picks the embedded or committed index for each
-  map.
+  included. `standards/adoption.rs` reads any standard's adoption map,
+  `standards/index.rs` reads the `trew/index/v2` index a repository
+  commits for it (ADR 6, ADR 7), and `standards/adopt.rs` joins each
+  adopted rule to its concern group and its version pins from that index.
+  trew names no standard, no concern group and no pin file of its own.
+- **Pins.** `pin.rs` reads a `[[pin]]` entry, from an index or a
+  `[[group]]`, into a `Pin`, and `judge_pins` judges each pinned rule
+  against the repository's files into a result, which `trew report` adds
+  to the results files' before `judge.rs` runs. `pin/release.rs` matches a
+  release's shape.
 - **Processes.** `git.rs` is the one module that starts a process: git,
   with fixed arguments, through crumbkit-process, in a process group of
   its own with a 30-second deadline and a 64 KiB limit on each stream.

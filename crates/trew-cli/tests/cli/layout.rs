@@ -29,16 +29,37 @@ fn trews_own_standards_toml_validates_with_no_warning() {
 #[test]
 fn a_doc_near_trews_max_words_warns() {
     let standards = std::fs::read_to_string(root().join("standards.toml")).unwrap();
-    let adopted = std::fs::read_to_string(root().join("rust-standards.toml")).unwrap();
     let long = vec!["word"; 961].join(" ");
-    let dir = repository(&[
-        ("standards.toml", &standards),
-        ("rust-standards.toml", &adopted),
-        ("docs/plans/a-plan.md", &long),
-        ("docs/adr/README.md", "decisions\n"),
-    ]);
+    let mut files = vec![
+        ("standards.toml".to_owned(), standards.clone()),
+        ("docs/plans/a-plan.md".to_owned(), long),
+        ("docs/adr/README.md".to_owned(), "decisions\n".to_owned()),
+    ];
+    for path in adopted_paths(&standards) {
+        let text = std::fs::read_to_string(root().join(&path)).unwrap();
+        files.push((path, text));
+    }
+    let files: Vec<(&str, &str)> = files
+        .iter()
+        .map(|(path, text)| (path.as_str(), text.as_str()))
+        .collect();
+    let dir = repository(&files);
     let output = trew(dir.path(), &["validate", "--json"]);
     assert_exit(&output, 0);
     let warnings = json_of(&output)["data"]["warnings"].to_string();
     assert!(warnings.contains("docs/plans/a-plan.md"), "{warnings}");
+}
+
+/// Returns the file and the index of each `[[adopt]]` entry of the
+/// standards.toml `text`, read from its `file = "..."` and
+/// `index = "..."` lines, which only `[[adopt]]` entries hold.
+fn adopted_paths(text: &str) -> Vec<String> {
+    text.lines()
+        .filter_map(|line| {
+            let (key, value) = line.split_once('=')?;
+            ["file", "index"]
+                .contains(&key.trim())
+                .then(|| value.trim().trim_matches('"').to_owned())
+        })
+        .collect()
 }

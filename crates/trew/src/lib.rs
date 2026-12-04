@@ -3,7 +3,8 @@
 //! into a compliance report.
 //!
 //! standards.toml (`trew/standards/v1`) names the repository and the
-//! standards set, adopts files such as `rust-standards.toml`, writes rules
+//! standards set, adopts files such as `acme-standards.toml` with the
+//! index of their standard, writes rules
 //! of its own, records reviews, declares the groups whose rules a results
 //! file supplies, and names where plans, ADRs and docs live. A rule's
 //! `check` is text: trew never runs it.
@@ -13,6 +14,8 @@
 //! - [`read_results`] reads `trew/results/v1` files into [`Supplied`], and
 //!   [`Supplied::add_document`] reads one from bytes. [`Found::new`] and
 //!   [`Supplied::new`] build results a caller already holds.
+//! - [`judge_pins`] judges each rule that has a version [`Pin`] against
+//!   the repository's files, and gives its result.
 //! - [`judge`] gives each rule its [`Verdict`]: from a result when one
 //!   names it, and otherwise from its newest review.
 //! - [`rules_report_v3`] writes the `rules/report/v3` document that
@@ -38,6 +41,7 @@ mod code;
 mod files;
 mod git;
 mod judge;
+mod pin;
 mod report;
 mod results;
 mod rule;
@@ -46,6 +50,7 @@ mod standards;
 
 pub use self::code::{Code, InvalidCode};
 pub use self::judge::{Basis, Judged, REVIEW_WARN_DAYS, Verdict, judge};
+pub use self::pin::{Pin, judge_pins};
 pub use self::report::{About, SourceRun, rules_report_v3};
 pub use self::results::{
     Found, LargeFile, Outcome, RESULTS_MAX_BYTES, RESULTS_SCHEMA, RESULTS_WARN_BYTES, ResultsError,

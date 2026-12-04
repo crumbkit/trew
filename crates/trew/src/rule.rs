@@ -15,15 +15,17 @@ pub const MAX_AGE_DAYS_CAP: u32 = 3650;
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Rule {
-    /// The rule's group: the adopted standard, such as `rust-standards`,
-    /// or `local` for a rule standards.toml writes itself.
+    /// The rule's group: the adopted standard, such as `acme-standards`,
+    /// a `[[group]]` that declares a pin of the rule, or `local` for a
+    /// rule standards.toml writes itself.
     pub group: String,
     /// The rule's id within its group, such as `BASE-50` or `readme`.
     pub id: String,
     /// The concern group that the rule's standard names for it, such as
-    /// `language-version` for `rust-standards/BASE-58`, from trew's index
-    /// of the standard. `None` for a rule standards.toml writes itself, and
-    /// for an adopted rule that the index lacks.
+    /// `language-version` for `acme-standards/BASE-58`, from the index of
+    /// the standard the repository commits. `None` for a rule
+    /// standards.toml writes itself, and for an adopted rule whose map
+    /// names no index or whose index lacks it.
     pub concern: Option<String>,
     /// What the rule requires, as prose.
     pub text: String,
@@ -36,6 +38,10 @@ pub struct Rule {
     /// Every review of the rule, in the order standards.toml lists them:
     /// the rule's own `reviewed`, then each `[[review]]` that names it.
     pub reviews: Vec<Reviewed>,
+    /// The version pins that judge the rule, from its standard's index or
+    /// its `[[group]]`. `trew report` judges a rule with pins itself, and
+    /// it passes only when every pin holds.
+    pub pins: Vec<crate::Pin>,
 }
 
 /// One review: who reviewed a rule, on which day, and for how long it
@@ -85,6 +91,7 @@ impl Rule {
             check: check.into(),
             max_age_days: DEFAULT_MAX_AGE_DAYS,
             reviews: Vec::new(),
+            pins: Vec::new(),
         }
     }
 

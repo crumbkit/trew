@@ -1,7 +1,7 @@
 //! scripts/compliance-results.sh, which CI's `compliance` job runs to turn
 //! each lane job's result into trew's own results file, and the job's
-//! wiring of it and of scripts/language-version.sh into trew's own report.
-//! Each refusal has an admitted twin.
+//! wiring of it into trew's own report, in which the built `trew` judges
+//! the version pin of trew's own index. Each refusal has an admitted twin.
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
@@ -14,10 +14,17 @@ use crate::support::{assert_exit, json_of, trew};
 /// `compliance` job all name.
 const LANES: [&str; 2] = ["lane", "contract"];
 
-/// The language-version rules that trew's rust-standards.toml binds and
-/// the `language version` step of ci.yml's `compliance` job judges with
-/// scripts/language-version.sh.
-const LANGUAGE_RULES: [&str; 1] = ["rust-standards/BASE-58"];
+/// Returns the full name of each rule of trew's own standards.toml that a
+/// version pin judges, which `trew report` judges itself.
+fn pinned_rules() -> Vec<String> {
+    trew::read(&root())
+        .unwrap()
+        .rules
+        .iter()
+        .filter(|rule| !rule.pins.is_empty())
+        .map(trew::Rule::name)
+        .collect()
+}
 
 /// The repository's root.
 fn root() -> PathBuf {
@@ -186,11 +193,7 @@ fn trews_standards_toml_declares_exactly_the_lanes_the_script_judges() {
     declared.sort();
     let mut lanes: Vec<String> = LANES.iter().map(|lane| format!("local/{lane}")).collect();
     lanes.sort();
-    let mut expected: Vec<String> = lanes
-        .iter()
-        .cloned()
-        .chain(LANGUAGE_RULES.iter().map(|rule| (*rule).to_owned()))
-        .collect();
+    let mut expected: Vec<String> = lanes.iter().cloned().chain(pinned_rules()).collect();
     expected.sort();
     assert_eq!(declared, expected);
     let expected = lanes;
@@ -610,26 +613,6 @@ fn step_commands(text: &str, job: &str, name: &str) -> Vec<Vec<String>> {
     commands(&run_text(&step_lines(text, job, name)))
 }
 
-/// Returns the rules that a step's `commands` pass to
-/// scripts/language-version.sh: the words after the script's path up to a
-/// `>`, or `None` when no command runs the script.
-fn language_rules(commands: &[Vec<String>]) -> Option<Vec<String>> {
-    let words = commands.iter().find(|words| {
-        words
-            .iter()
-            .any(|word| word == "scripts/language-version.sh")
-    })?;
-    Some(
-        words
-            .iter()
-            .skip_while(|word| *word != "scripts/language-version.sh")
-            .skip(1)
-            .take_while(|word| *word != ">")
-            .cloned()
-            .collect(),
-    )
-}
-
 /// Returns the word after the first `>` in a step's `commands`, the file
 /// the step writes its results to.
 fn redirect_target(commands: &[Vec<String>]) -> Option<String> {
@@ -669,26 +652,27 @@ fn step_start(text: &str, job: &str, name: &str) -> Option<usize> {
 
 /// The steps of the `compliance` job that [`report_wiring_problems`]
 /// reads.
-const REPORT_STEPS: [&str; 3] = ["results", "language version", "report"];
+const REPORT_STEPS: [&str; 2] = ["results", "report"];
 
 /// Returns each way the job `job` in a workflow's `text` fails to report
-/// trew's language-version rules: its `language version` step must run
-/// scripts/language-version.sh with exactly [`LANGUAGE_RULES`]; the
-/// `results` and `language version` steps must start before the `report`
-/// step and write different files; the `report` step's `trew report` must
-/// pass `--results` with each of those files; and none of the three steps
-/// may set `if` or `working-directory`. A `working-directory` under the
-/// job's or the workflow's `defaults` is not read.
+/// trew's own rules: the `results` step must start before the `report`
+/// step and write a file; the `report` step's `trew report` must pass
+/// `--results` with that file; neither step may set `if` or
+/// `working-directory`, because `trew report` reads standards.toml and the
+/// pinned files from the directory it runs in; and no step may run a
+/// language-version script, because the built `trew` judges the pins. A
+/// `working-directory` under the job's or the workflow's `defaults` is not
+/// read.
 fn report_wiring_problems(text: &str, job: &str) -> Vec<String> {
     let mut problems = Vec::new();
-    match language_rules(&step_commands(text, job, "language version")) {
-        None => problems.push(
-            "the job has no language version step that runs scripts/language-version.sh".to_owned(),
-        ),
-        Some(rules) if rules != LANGUAGE_RULES => problems.push(format!(
-            "the language version step judges {rules:?}, not {LANGUAGE_RULES:?}"
-        )),
-        Some(_) => {}
+    if job_lines(text, job)
+        .iter()
+        .any(|line| line.contains("language-version.sh"))
+    {
+        problems.push(
+            "the job runs a language-version script, and the built trew judges the pins itself"
+                .to_owned(),
+        );
     }
     for step in REPORT_STEPS {
         let keys = step_keys(&step_lines(text, job, step));
@@ -701,38 +685,26 @@ fn report_wiring_problems(text: &str, job: &str) -> Vec<String> {
             ));
         }
     }
-    let report = step_start(text, job, "report");
-    for step in ["results", "language version"] {
-        if let (Some(start), Some(report)) = (step_start(text, job, step), report)
-            && start > report
-        {
-            problems.push(format!("the {step} step runs after the report step"));
-        }
-    }
-    let targets = ["results", "language version"]
-        .map(|step| (step, redirect_target(&step_commands(text, job, step))));
-    if let [(_, Some(results)), (_, Some(language))] = &targets
-        && results == language
+    if let (Some(start), Some(report)) = (
+        step_start(text, job, "results"),
+        step_start(text, job, "report"),
+    ) && start > report
     {
-        problems.push(format!(
-            "the results step and the language version step both write {results}"
-        ));
+        problems.push("the results step runs after the report step".to_owned());
     }
     let passed = results_arguments(&step_commands(text, job, "report"));
-    for (step, target) in targets {
-        match target {
-            None => problems.push(format!("the {step} step writes no results file")),
-            Some(file) if !passed.contains(&file) => problems.push(format!(
-                "the report step passes no --results {file} from the {step} step"
-            )),
-            Some(_) => {}
-        }
+    match redirect_target(&step_commands(text, job, "results")) {
+        None => problems.push("the results step writes no results file".to_owned()),
+        Some(file) if !passed.contains(&file) => problems.push(format!(
+            "the report step passes no --results {file} from the results step"
+        )),
+        Some(_) => {}
     }
     problems
 }
 
-/// A `compliance` job whose steps report both results files, for the
-/// twins below to alter one piece at a time.
+/// A `compliance` job whose report step reports the lanes' results file,
+/// for the twins below to alter one piece at a time.
 const REPORTED_JOB: &str = r#"  compliance:
     needs: [lane, contract]
     steps:
@@ -743,12 +715,10 @@ const REPORTED_JOB: &str = r#"  compliance:
         run: |
           sh scripts/compliance-results.sh \
             "lane=$LANE" "contract=$CONTRACT" > "$RUNNER_TEMP/results.json"
-      - name: language version
-        run: sh scripts/language-version.sh rust-standards/BASE-58 > "$RUNNER_TEMP/language-version.json"
       - name: report
         run: |
-          target/debug/trew report --results "$RUNNER_TEMP/results.json" \
-            --results "$RUNNER_TEMP/language-version.json" --out compliance.json
+          target/debug/trew report \
+            --results "$RUNNER_TEMP/results.json" --out compliance.json
 "#;
 
 /// Returns the problems [`report_wiring_problems`] finds in
@@ -759,10 +729,15 @@ fn report_problems_after(from: &str, to: &str) -> Vec<String> {
     report_wiring_problems(&REPORTED_JOB.replace(from, to), "compliance")
 }
 
+/// The problem the report wiring check names when the report step does not
+/// pass the results step's file.
+const NO_RESULTS: &str =
+    "the report step passes no --results \"$RUNNER_TEMP/results.json\" from the results step";
+
 #[test]
-fn the_compliance_job_judges_the_bound_language_rules_and_reports_both_results_files() {
-    // A rule bound in rust-standards.toml but not judged reads stale on the
-    // page, and a results file not passed to `trew report` reaches no row.
+fn the_compliance_job_reports_the_lanes_results_and_runs_no_language_version_script() {
+    // A results file not passed to `trew report` reaches no row, and a
+    // pinned rule also given by a results file is refused.
     assert_eq!(
         report_wiring_problems(&workflow("ci.yml"), "compliance"),
         Vec::<String>::new()
@@ -774,159 +749,57 @@ fn the_compliance_job_judges_the_bound_language_rules_and_reports_both_results_f
 }
 
 #[test]
-fn the_report_wiring_check_refuses_a_report_step_without_the_language_results() {
+fn the_report_wiring_check_refuses_a_language_version_script_and_admits_the_job_without_it() {
     assert_eq!(
         report_problems_after(
-            " \\\n            --results \"$RUNNER_TEMP/language-version.json\"",
-            ""
+            "      - name: report\n",
+            "      - name: language version\n        run: sh scripts/language-version.sh > \"$RUNNER_TEMP/l.json\"\n      - name: report\n"
         ),
-        [
-            "the report step passes no --results \"$RUNNER_TEMP/language-version.json\" from the language version step"
-        ]
+        ["the job runs a language-version script, and the built trew judges the pins itself"]
     );
 }
 
 #[test]
 fn the_report_wiring_check_refuses_a_report_step_without_the_lane_results() {
     assert_eq!(
-        report_problems_after(
-            "report --results \"$RUNNER_TEMP/results.json\" \\\n            ",
-            "report "
-        ),
-        ["the report step passes no --results \"$RUNNER_TEMP/results.json\" from the results step"]
+        report_problems_after("--results \"$RUNNER_TEMP/results.json\" --out", "--out"),
+        [NO_RESULTS]
     );
 }
 
 #[test]
-fn the_report_wiring_check_refuses_a_language_rule_the_map_does_not_bind() {
-    assert_eq!(
-        report_problems_after(
-            "rust-standards/BASE-58 >",
-            "rust-standards/BASE-58 language-version/rust-version >"
-        ),
-        [
-            "the language version step judges [\"rust-standards/BASE-58\", \"language-version/rust-version\"], not [\"rust-standards/BASE-58\"]"
-        ]
-    );
-}
-
-#[test]
-fn the_report_wiring_check_refuses_a_job_without_a_language_version_step() {
-    assert_eq!(
-        report_problems_after("- name: language version", "- name: language"),
-        [
-            "the job has no language version step that runs scripts/language-version.sh",
-            "the language version step writes no results file",
-        ]
-    );
-}
-
-/// The language version step of [`REPORTED_JOB`].
-const LANGUAGE_STEP: &str = "      - name: language version\n        run: sh scripts/language-version.sh rust-standards/BASE-58 > \"$RUNNER_TEMP/language-version.json\"\n";
-
-/// Returns the problems [`report_wiring_problems`] finds in
-/// [`REPORTED_JOB`] after each replacement of `from` with `to` in turn,
-/// each `from` occurring in the text it replaces.
-fn report_problems_after_all(replacements: &[(&str, &str)]) -> Vec<String> {
-    let job = replacements
-        .iter()
-        .fold(REPORTED_JOB.to_owned(), |job, (from, to)| {
-            assert!(job.contains(from), "{from}");
-            job.replace(from, to)
-        });
-    report_wiring_problems(&job, "compliance")
-}
-
-#[test]
-fn the_report_wiring_check_refuses_a_language_version_step_after_the_report_step() {
+fn the_report_wiring_check_refuses_a_results_step_after_the_report_step() {
     // `trew report` would read a file that does not exist yet, so the job
     // fails on main and uploads no report.
-    let moved = REPORTED_JOB.replace(LANGUAGE_STEP, "") + LANGUAGE_STEP;
+    let results = &REPORTED_JOB[REPORTED_JOB.find("      - name: results").unwrap()
+        ..REPORTED_JOB.find("      - name: report").unwrap()];
+    let moved = REPORTED_JOB.replace(results, "") + results;
     assert_eq!(
         report_wiring_problems(&moved, "compliance"),
-        ["the language version step runs after the report step"]
+        ["the results step runs after the report step"]
     );
 }
 
 #[test]
-fn the_report_wiring_check_admits_a_language_version_step_before_the_results_step() {
-    let moved = REPORTED_JOB.replace(LANGUAGE_STEP, "").replace(
-        "      - name: results\n",
-        &format!("{LANGUAGE_STEP}      - name: results\n"),
+fn the_report_wiring_check_admits_a_results_file_of_any_other_name() {
+    let renamed = REPORTED_JOB.replace(
+        "\"$RUNNER_TEMP/results.json\"",
+        "\"$RUNNER_TEMP/lanes.json\"",
     );
-    assert_ne!(moved, REPORTED_JOB);
     assert_eq!(
-        report_wiring_problems(&moved, "compliance"),
+        report_wiring_problems(&renamed, "compliance"),
         Vec::<String>::new()
     );
 }
 
 #[test]
-fn the_report_wiring_check_refuses_a_language_version_step_that_overwrites_the_lane_results() {
-    // The script's output would replace the lanes' results, and the report
-    // would show the lane rules with no result under a green job.
-    assert_eq!(
-        report_problems_after_all(&[
-            (
-                "BASE-58 > \"$RUNNER_TEMP/language-version.json\"",
-                "BASE-58 > \"$RUNNER_TEMP/results.json\""
-            ),
-            (
-                " \\\n            --results \"$RUNNER_TEMP/language-version.json\"",
-                ""
-            ),
-        ]),
-        ["the results step and the language version step both write \"$RUNNER_TEMP/results.json\""]
-    );
-}
-
-#[test]
-fn the_report_wiring_check_refuses_a_results_step_that_writes_the_language_results_file() {
-    assert_eq!(
-        report_problems_after_all(&[
-            (
-                "\"contract=$CONTRACT\" > \"$RUNNER_TEMP/results.json\"",
-                "\"contract=$CONTRACT\" > \"$RUNNER_TEMP/language-version.json\""
-            ),
-            (
-                "report --results \"$RUNNER_TEMP/results.json\" \\",
-                "report \\"
-            ),
-        ]),
-        [
-            "the results step and the language version step both write \"$RUNNER_TEMP/language-version.json\""
-        ]
-    );
-}
-
-#[test]
-fn the_report_wiring_check_admits_a_language_results_file_of_any_other_name() {
-    assert_eq!(
-        report_problems_after_all(&[(
-            "\"$RUNNER_TEMP/language-version.json\"",
-            "\"$RUNNER_TEMP/language.json\""
-        )]),
-        Vec::<String>::new()
-    );
-}
-
-/// The report step's continued `--results` for the language version
-/// step's file and the `--out` after it, as [`REPORTED_JOB`] writes them.
-const LANGUAGE_ARGUMENT: &str =
-    " \\\n            --results \"$RUNNER_TEMP/language-version.json\" --out compliance.json";
-
-/// The problem the report wiring check names when the report step does not
-/// pass the language version step's file.
-const NO_LANGUAGE_RESULTS: &str = "the report step passes no --results \"$RUNNER_TEMP/language-version.json\" from the language version step";
-
-#[test]
-fn the_report_wiring_check_refuses_language_results_only_in_a_comment() {
+fn the_report_wiring_check_refuses_results_only_in_a_comment() {
     assert_eq!(
         report_problems_after(
-            LANGUAGE_ARGUMENT,
-            " --out compliance.json # --results \"$RUNNER_TEMP/language-version.json\""
+            "--results \"$RUNNER_TEMP/results.json\" --out compliance.json",
+            "--out compliance.json # --results \"$RUNNER_TEMP/results.json\""
         ),
-        [NO_LANGUAGE_RESULTS]
+        [NO_RESULTS]
     );
 }
 
@@ -945,11 +818,8 @@ fn the_report_wiring_check_admits_a_trailing_comment_after_the_arguments() {
 fn the_report_wiring_check_refuses_a_report_command_whose_continuation_is_dropped() {
     // The second line would run as its own command, which fails with 127.
     assert_eq!(
-        report_problems_after(
-            "\"$RUNNER_TEMP/results.json\" \\\n",
-            "\"$RUNNER_TEMP/results.json\"\n"
-        ),
-        [NO_LANGUAGE_RESULTS]
+        report_problems_after("trew report \\\n", "trew report\n"),
+        [NO_RESULTS]
     );
 }
 
@@ -957,21 +827,21 @@ fn the_report_wiring_check_refuses_a_report_command_whose_continuation_is_droppe
 fn the_report_wiring_check_admits_a_report_command_on_one_line() {
     assert_eq!(
         report_problems_after(
-            "\"$RUNNER_TEMP/results.json\" \\\n            --results",
-            "\"$RUNNER_TEMP/results.json\" --results"
+            "trew report \\\n            --results",
+            "trew report --results"
         ),
         Vec::<String>::new()
     );
 }
 
 #[test]
-fn the_report_wiring_check_refuses_language_results_passed_to_another_command() {
+fn the_report_wiring_check_refuses_results_passed_to_another_command() {
     assert_eq!(
         report_problems_after(
-            LANGUAGE_ARGUMENT,
-            " --out compliance.json\n          echo --results \"$RUNNER_TEMP/language-version.json\""
+            "--results \"$RUNNER_TEMP/results.json\" --out compliance.json",
+            "--out compliance.json\n          echo --results \"$RUNNER_TEMP/results.json\""
         ),
-        [NO_LANGUAGE_RESULTS]
+        [NO_RESULTS]
     );
 }
 
@@ -987,86 +857,59 @@ fn the_report_wiring_check_admits_another_command_beside_the_report_command() {
 }
 
 #[test]
-fn the_report_wiring_check_refuses_a_condition_on_the_language_version_step() {
+fn the_report_wiring_check_refuses_a_condition_on_the_report_step() {
     assert_eq!(
         report_problems_after(
-            "      - name: language version\n",
-            "      - name: language version\n        if: false\n"
+            "      - name: report\n",
+            "      - name: report\n        if: false\n"
         ),
-        ["the language version step sets if, so it may be skipped"]
+        ["the report step sets if, so it may be skipped"]
     );
 }
 
 #[test]
-fn the_report_wiring_check_refuses_a_working_directory_on_the_language_version_step() {
-    // The script reads rust-toolchain.toml from the directory it runs in.
+fn the_report_wiring_check_refuses_a_working_directory_on_the_report_step() {
+    // trew reads standards.toml and the pinned files from the directory it
+    // runs in.
     assert_eq!(
         report_problems_after(
-            "      - name: language version\n",
-            "      - name: language version\n        working-directory: crates\n"
+            "      - name: report\n",
+            "      - name: report\n        working-directory: crates\n"
         ),
-        ["the language version step sets working-directory, so it runs outside the root"]
+        ["the report step sets working-directory, so it runs outside the root"]
     );
 }
 
 #[test]
-fn the_report_wiring_check_admits_other_keys_on_the_language_version_step() {
+fn the_report_wiring_check_admits_other_keys_on_the_report_step() {
     assert_eq!(
         report_problems_after(
-            "      - name: language version\n",
-            "      - name: language version\n        timeout-minutes: 5\n"
+            "      - name: report\n",
+            "      - name: report\n        timeout-minutes: 5\n"
         ),
         Vec::<String>::new()
     );
 }
 
 #[test]
-fn trews_own_checkout_passes_its_language_rules_and_the_report_reads_them_current() {
-    let output = Command::new("/bin/sh")
-        .arg(root().join("scripts/language-version.sh"))
-        .args(LANGUAGE_RULES)
-        .current_dir(root())
-        .env_clear()
-        .env("PATH", "/usr/bin:/bin")
-        .output()
-        .unwrap();
-    assert_exit(&output, 0);
-    let language: Value = serde_json::from_slice(&output.stdout).unwrap();
-    assert!(schema_problems(&language).is_empty());
-    let results: Vec<&str> = language["rules"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|rule| rule["result"].as_str().unwrap())
-        .collect();
-    assert_eq!(results, ["pass"; LANGUAGE_RULES.len()]);
-
+fn trews_own_checkout_passes_its_pinned_rules_and_the_report_reads_them_current() {
+    let pinned = pinned_rules();
+    assert!(!pinned.is_empty(), "trew's own index pins no rule");
     let dir = tempfile::tempdir().unwrap();
     let lanes = dir.path().join("results.json");
-    std::fs::write(
-        &lanes,
-        document_of(&["lane=success", "contract=success"]).to_string(),
-    )
-    .unwrap();
-    let language_file = dir.path().join("language-version.json");
-    std::fs::write(&language_file, language.to_string()).unwrap();
+    let document = document_of(&["lane=success", "contract=success"]);
+    assert!(schema_problems(&document).is_empty());
+    std::fs::write(&lanes, document.to_string()).unwrap();
     let output = trew(
         &root(),
-        &[
-            "report",
-            "--results",
-            lanes.to_str().unwrap(),
-            "--results",
-            language_file.to_str().unwrap(),
-            "--json",
-        ],
+        &["report", "--results", lanes.to_str().unwrap(), "--json"],
     );
     assert_exit(&output, 0);
     let states = states(&json_of(&output));
-    for rule in LANGUAGE_RULES {
+    for rule in pinned {
         assert!(
-            states.contains(&(rule.to_owned(), "current".to_owned())),
-            "{states:?}"
+            states.contains(&(rule.clone(), "current".to_owned())),
+            "{rule}: {states:?}"
         );
     }
 }

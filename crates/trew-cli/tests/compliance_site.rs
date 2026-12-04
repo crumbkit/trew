@@ -104,9 +104,17 @@ fn an_adopted_rule_and_a_supplied_rule_in_one_concern_group_draw_in_one_row() {
     let dir = fixture_repository();
     append(
         dir.path(),
-        "rust-standards.toml",
-        "\n[[binding]]\nrule = \"BASE-58\"\nowners = [\"rust-toolchain.toml\"]\nchecks = [\"review\"]\n",
+        "example-standards.toml",
+        "\n[[binding]]\nrule = \"BASE-58\"\nowners = [\"tool.toml\"]\nchecks = [\"review\"]\n",
     );
+    let index = std::fs::read_to_string(dir.path().join("example-index.toml"))
+        .unwrap()
+        .replace(
+            "[groups]\n",
+            "[groups]\n\"language-version\" = \"Language version\"\n",
+        )
+        .replace("[rules]\n", "[rules]\n\"BASE-58\" = \"language-version\"\n");
+    std::fs::write(dir.path().join("example-index.toml"), index).unwrap();
     append(
         dir.path(),
         "standards.toml",
@@ -130,8 +138,8 @@ fn an_adopted_rule_and_a_supplied_rule_in_one_concern_group_draw_in_one_row() {
     assert_eq!(
         row["members"],
         serde_json::json!([
-            "/rules/language-version/go-version",
-            "/rules/rust-standards/BASE-58"
+            "/rules/example-standards/BASE-58",
+            "/rules/language-version/go-version"
         ])
     );
     assert_eq!(row["cells"][0]["repository"], "acme/widgets");
@@ -149,7 +157,10 @@ fn compliance_site_builds_the_page_from_the_report_with_the_expected_cell_states
     let repository = &data["repositories"][0];
     assert_eq!(repository["name"], "acme/widgets");
     assert_eq!(repository["report"], "current");
-    assert_eq!(repository["board_version"], "trew 0.1.0");
+    assert_eq!(
+        repository["board_version"],
+        concat!("trew ", env!("CARGO_PKG_VERSION"))
+    );
     assert_eq!(repository["drift"]["other_set"], false);
     let cells: Vec<(String, String, String)> = data["rows"]
         .as_array()
@@ -169,7 +180,7 @@ fn compliance_site_builds_the_page_from_the_report_with_the_expected_cell_states
         ("/rules/local/runbook", "stale"),
         ("/rules/local/slow", "not_readable"),
         ("/rules/local/threat-model", "stale"),
-        ("/rules/rust-standards/BASE-50", "current"),
+        ("/rules/example-standards/BASE-50", "current"),
         ("/rules/scan/secrets", "current"),
     ];
     for (id, state) in expected {

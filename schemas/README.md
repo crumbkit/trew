@@ -4,9 +4,10 @@
   library's types.
 - `trew-results-v1.schema.json`: a results file, generated from the
   library's types.
-- `trew-index-v1.schema.json`: a standard's rule-to-group index, which a
-  repository commits and names in `[[adopt]] index`, generated from the
-  library's types.
+- `trew-index-v2.schema.json`: a standard's index (`trew/index/v2`), with
+  each rule's concern group, each group's title and each version pin,
+  which a repository commits and names in `[[adopt]] index`, generated
+  from the library's types.
 - `rules-report-v3.schema.json`: the report trew writes, copied from
   crates/board-plugin-rules/types/rules/report/v3.schema.json in
   crumbkit/board at commit ea6782a0908978e2e747b4d766fa9998a9203075. trew

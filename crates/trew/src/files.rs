@@ -27,6 +27,11 @@ pub(crate) fn size(path: &Path) -> io::Result<u64> {
     std::fs::metadata(path).map(|metadata| metadata.len())
 }
 
+/// Returns true when `path` is a regular file, following links.
+pub(crate) fn is_file(path: &Path) -> bool {
+    path.is_file()
+}
+
 /// Returns true when `path` is a directory, following links.
 pub(crate) fn is_dir(path: &Path) -> bool {
     path.is_dir()

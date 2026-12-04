@@ -299,7 +299,8 @@ fn too_large(bytes: u64) -> Result<(), String> {
 /// with a result other than `fail` or a non-blank `code` or `message`
 /// with one other than `not_run`; `unknown_id` for a rule that
 /// standards.toml neither declares nor puts in a `[[group]]`; and
-/// `duplicate_id` for a rule given twice, in one file or across files.
+/// `duplicate_id` for a rule given twice, in one file or across files, or
+/// for a rule with a version pin, which [`crate::judge_pins`] judges.
 pub fn read_results(
     dir: &Path,
     files: &[PathBuf],
@@ -359,7 +360,17 @@ fn found(mut entry: ResultEntry, standards: &Standards) -> Result<Found, (&'stat
     entry.output = given(entry.output);
     entry.code = given(entry.code);
     entry.message = given(entry.message);
-    if standards.rule(&entry.id).is_some() {
+    if let Some(rule) = standards.rule(&entry.id) {
+        if let Some(pin) = rule.pins.first() {
+            return Err((
+                "duplicate_id",
+                format!(
+                    "the rule {} has a version pin in {}, which trew report judges itself; remove the rule from the results file",
+                    entry.id,
+                    pin.file().display()
+                ),
+            ));
+        }
         if entry.text.is_some() {
             return Err((
                 "invalid",

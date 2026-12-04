@@ -1,17 +1,71 @@
-//! scripts/write-index, which prints the rule-to-group index of one
-//! standard from a clone of it and of crumbkit/standards at named commits.
-//! A repository commits the index and names it in `[[adopt]] index`. Each
-//! refusal stops with 2 and prints nothing on standard output, beside a
-//! twin that reads every commit and prints an index trew reads.
+//! scripts/write-index, which prints the `trew/index/v2` index of one
+//! standard from a clone of it and of crumbkit/standards at named commits,
+//! or from clones it makes itself. A repository commits the index and
+//! names it in `[[adopt]] index`. Each refusal stops with 2 and prints
+//! nothing on standard output, beside a twin that reads every commit and
+//! prints an index trew reads.
 
+use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
-use crate::refresh_standards::{UNKNOWN, clone_with, root};
-use crate::support::{HEAD, assert_exit, json_of, repository, trew};
+use crate::support::{HEAD, assert_exit, json_file, json_of, repository, trew};
+
+/// A commit no fixture clone holds.
+const UNKNOWN: &str = "0123456789abcdef0123456789abcdef01234567";
+
+/// The example standard's pins.toml, with a comment before its one pin.
+const PINS: &str = "# Where a project pins its tool.\n\n[[pin]]\nrule = \"EX-1\"\nfile = \"tool.toml\"\nkey = \"tool.channel\"\nrelease = \"x.y.z\"\n";
+
+/// The repository's root.
+fn root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
+/// Runs git with `args` in `dir`, apart from the developer's git
+/// configuration, and checks that it succeeded.
+fn git(dir: &Path, args: &[&str]) -> String {
+    let output = Command::new("git")
+        .args(args)
+        .current_dir(dir)
+        .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .env("GIT_CONFIG_NOSYSTEM", "1")
+        .output()
+        .unwrap();
+    assert_exit(&output, 0);
+    String::from_utf8(output.stdout).unwrap().trim().to_owned()
+}
+
+/// Makes a new git repository at `dir` from `files`, or commits them on
+/// top of the one there, and returns the commit.
+fn clone_with(dir: &Path, files: &[(&str, &str)]) -> String {
+    if !dir.join(".git").exists() {
+        std::fs::create_dir_all(dir).unwrap();
+        git(dir, &["init", "--quiet", "--initial-branch=main"]);
+    }
+    for (path, text) in files {
+        let path = dir.join(path);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    }
+    git(dir, &["add", "--all"]);
+    git(
+        dir,
+        &[
+            "-c",
+            "user.name=Test",
+            "-c",
+            "user.email=test@example.com",
+            "commit",
+            "--quiet",
+            "--message=fixture",
+        ],
+    );
+    git(dir, &["rev-parse", "HEAD"])
+}
 
 /// A folder of two clones: `standards`, whose bin/rule-groups stands in
 /// for crumbkit/standards' and puts EX-1 in `language-version` and EX-2 in
-/// `testing`, and `example-standards`.
+/// `testing`, and `example-standards`, whose profiles/pins.toml pins EX-1.
 struct Clones {
     /// The folder that holds both clones.
     dir: tempfile::TempDir,
@@ -30,7 +84,7 @@ impl Clones {
             &[
                 (
                     "groups.toml",
-                    "[[group]]\nid = \"language-version\"\n[[group]]\nid = \"testing\"\n",
+                    "# The shared groups.\n\n[[group]]\nid = \"language-version\"\ntitle = \"Language version\"\n\n[[group]]\nid = \"build\"\ntitle = \"Build and lints\"\n\n[[group]]\nid = \"testing\"\ntitle = \"Tests\"\n",
                 ),
                 (
                     "bin/rule-groups",
@@ -40,7 +94,7 @@ impl Clones {
         );
         let example = clone_with(
             &dir.path().join("example-standards"),
-            &[("README.md", "example\n")],
+            &[("README.md", "example\n"), ("profiles/pins.toml", PINS)],
         );
         Self {
             dir,
@@ -86,9 +140,11 @@ fn assert_refused(output: &Output) -> String {
 }
 
 /// Returns the data of `trew validate --json` in a repository that adopts
-/// an example-standards map binding EX-1 and EX-2 with `index`.
+/// an example-standards map binding EX-1 and EX-2 with `index`, and checks
+/// that `trew report` judges EX-1 from the pin the index copied.
 fn validate_with(index: &str) -> serde_json::Value {
     let dir = repository(&[
+        ("tool.toml", "[tool]\nchannel = \"1.100.0\"\n"),
         (
             "standards.toml",
             &format!(
@@ -103,11 +159,23 @@ fn validate_with(index: &str) -> serde_json::Value {
     ]);
     let output = trew(dir.path(), &["validate", "--json"]);
     assert_exit(&output, 0);
-    json_of(&output)["data"].clone()
+    let data = json_of(&output)["data"].clone();
+    let report = trew(dir.path(), &["report", "--out", "report.json"]);
+    assert_exit(&report, 0);
+    let report = json_file(&dir.path().join("report.json"));
+    let ex1 = report["rules"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|rule| rule["id"] == "/rules/example-standards/EX-1")
+        .cloned()
+        .unwrap();
+    assert_eq!(ex1["result"], "within", "{ex1:#}");
+    data
 }
 
 #[test]
-fn readable_commits_print_an_index_that_trew_reads_with_each_rules_concern_group() {
+fn readable_commits_print_a_version_2_index_that_trew_reads_with_each_rules_group_title_and_pin() {
     let clones = Clones::new();
     let output = clones.run(&words(&clones.readable()));
     assert_exit(&output, 0);
@@ -125,7 +193,17 @@ fn readable_commits_print_an_index_that_trew_reads_with_each_rules_concern_group
         "{index}"
     );
     assert!(
-        index.starts_with("# Written by scripts/write-index"),
+        index.starts_with("# Written by crumbkit/trew's scripts/write-index"),
+        "{index}"
+    );
+    assert!(index.contains("schema = \"trew/index/v2\""), "{index}");
+    assert!(
+        index.contains("[groups]\n\"language-version\" = \"Language version\"\n\"testing\" = \"Tests\"\n\n[rules]"),
+        "{index}"
+    );
+    assert!(!index.contains("Build and lints"), "{index}");
+    assert!(
+        index.ends_with(&PINS[PINS.find("[[pin]]").unwrap()..]),
         "{index}"
     );
     let data = validate_with(&index);
@@ -213,4 +291,87 @@ fn a_bad_argument_stops_with_2_and_prints_nothing() {
     ] {
         assert_refused(&clones.run(&args));
     }
+}
+
+#[test]
+fn a_standard_without_pins_gives_an_index_without_pins() {
+    let clones = Clones::new();
+    let folder = clones.dir.path().join("example-standards");
+    std::fs::remove_file(folder.join("profiles/pins.toml")).unwrap();
+    let example = clone_with(&folder, &[]);
+    let output = clones.run(&[
+        &format!("standards={}", clones.standards),
+        &format!("example-standards={example}"),
+    ]);
+    assert_exit(&output, 0);
+    let index = String::from_utf8(output.stdout).unwrap();
+    assert!(!index.contains("\n[[pin]]"), "{index}");
+}
+
+#[test]
+fn a_group_without_a_title_stops_with_2_and_prints_nothing() {
+    let clones = Clones::new();
+    let untitled = clone_with(
+        &clones.dir.path().join("standards"),
+        &[(
+            "groups.toml",
+            "[[group]]\nid = \"language-version\"\ntitle = \"Language version\"\n",
+        )],
+    );
+    let output = clones.run(&[
+        &format!("standards={untitled}"),
+        &format!("example-standards={}", clones.example),
+    ]);
+    let stderr = assert_refused(&output);
+    assert!(stderr.contains("testing"), "{stderr}");
+}
+
+#[test]
+fn without_a_folder_it_clones_both_repositories_from_the_base_url() {
+    let clones = Clones::new();
+    let base = tempfile::tempdir().unwrap();
+    std::fs::create_dir(base.path().join("crumbkit")).unwrap();
+    for (name, from) in [
+        ("standards", "standards"),
+        ("example-standards", "example-standards"),
+    ] {
+        git(
+            base.path(),
+            &[
+                "clone",
+                "--quiet",
+                "--bare",
+                &clones.dir.path().join(from).display().to_string(),
+                &base
+                    .path()
+                    .join("crumbkit")
+                    .join(name)
+                    .display()
+                    .to_string(),
+            ],
+        );
+    }
+    let run = |args: &[String]| {
+        Command::new("/bin/sh")
+            .arg(root().join("scripts/write-index"))
+            .args(args)
+            .env_clear()
+            .env("PATH", "/usr/bin:/bin")
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .env("GIT_CONFIG_NOSYSTEM", "1")
+            .env(
+                "WRITE_INDEX_GIT_BASE",
+                format!("file://{}", base.path().display()),
+            )
+            .output()
+            .unwrap()
+    };
+    let output = run(&clones.readable());
+    assert_exit(&output, 0);
+    let index = String::from_utf8(output.stdout).unwrap();
+    validate_with(&index);
+    let mut missing = clones.readable();
+    missing.push("source=acme/none".to_owned());
+    let stderr = assert_refused(&run(&missing));
+    assert!(stderr.contains("cannot clone acme/none"), "{stderr}");
 }

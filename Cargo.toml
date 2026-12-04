@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/trew", "crates/trew-cli"]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.100"
 license = "MIT OR Apache-2.0"
@@ -13,7 +13,7 @@ repository = "https://github.com/crumbkit/trew"
 # The CLI crate depends on the library in this workspace, which takes a
 # version beside the path, because cargo-deny treats a path dependency
 # without a version as a wildcard.
-trew = { version = "0.1.0", path = "crates/trew", default-features = false }
+trew = { version = "0.2.0", path = "crates/trew", default-features = false }
 
 # BASE-27: overflow checks stay on in release builds, and panics unwind.
 [profile.release]

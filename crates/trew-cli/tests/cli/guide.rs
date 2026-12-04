@@ -55,12 +55,18 @@ fn guide_standards() -> String {
 
 /// The smallest adoption map, as the guide shows it.
 fn guide_adoption_map() -> String {
-    guide_block("toml", "schema = \"rust-standards/adoption/v1\"")
+    guide_block("toml", "schema = \"acme-standards/adoption/v1\"")
+}
+
+/// The smallest index, as the guide shows it.
+fn guide_index() -> String {
+    guide_block("toml", "schema = \"trew/index/v2\"")
 }
 
 /// The `[[adopt]]` table of the guide's example, which a team that adopts
 /// no standard drops.
-const GUIDE_ADOPT: &str = "[[adopt]]\nfile = \"rust-standards.toml\"\n\n";
+const GUIDE_ADOPT: &str =
+    "[[adopt]]\nfile = \"acme-standards.toml\"\nindex = \"standards/acme-standards.toml\"\n\n";
 
 /// Runs examples/results.sh with `sh` in `dir` and returns what it printed.
 fn run_script(dir: &Path) -> Value {
@@ -92,9 +98,11 @@ fn schema_problems(document: &Value) -> Vec<String> {
 fn scripted(files: &[(&str, &str)]) -> tempfile::TempDir {
     let standards = guide_standards();
     let map = guide_adoption_map();
+    let index = guide_index();
     let mut all = vec![
         ("standards.toml", standards.as_str()),
-        ("rust-standards.toml", map.as_str()),
+        ("acme-standards.toml", map.as_str()),
+        ("standards/acme-standards.toml", index.as_str()),
         ("docs/plans/README.md", "plans\n"),
         ("docs/adr/README.md", "decisions\n"),
     ];
@@ -164,13 +172,16 @@ fn without_a_licence_the_script_reports_the_licence_rule_as_failing() {
 }
 
 /// A repository with the guide's standards.toml example, the adoption map
-/// the guide shows, and the layout folders when `with_folders` is true.
+/// and index the guide shows, and the layout folders when `with_folders`
+/// is true.
 fn guide_repository(with_folders: bool) -> tempfile::TempDir {
     let standards = guide_standards();
     let map = guide_adoption_map();
+    let index = guide_index();
     let mut files = vec![
         ("standards.toml", standards.as_str()),
-        ("rust-standards.toml", map.as_str()),
+        ("acme-standards.toml", map.as_str()),
+        ("standards/acme-standards.toml", index.as_str()),
         ("README.md", "Run the tests with `cargo test`.\n"),
     ];
     if with_folders {

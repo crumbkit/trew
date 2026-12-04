@@ -1,24 +1,52 @@
 # Changelog
 
-## Unreleased
+## 0.2.0
 
-- trew reads a standard it does not ship. An `[[adopt]]` entry names the
-  standard's index, committed in the repository, in `index`; the map's
-  `schema` is `<standard>/adoption/v1`, and each bound rule joins the
-  concern group the index names (ADR 6). `scripts/write-index` prints an
-  index from clones of the standard and of crumbkit/standards, and
-  `scripts/refresh-standards` writes the built-in indexes with it. trew
-  refuses a missing index (`trew::standards::index_missing`), a malformed
-  one (`index_invalid`), one of another standard or a second index of
-  one standard (`index_mismatch`) and an index on or of a built-in
-  standard (`index_built_in`), and warns about
-  a rule whose concern group it does not know
-  (`trew::standards::unknown_concern`).
-  `schemas/trew-index-v1.schema.json` describes the index.
-- trew's own report on main also holds `rust-standards/BASE-58`, which
-  rust-standards.toml binds to rust-toolchain.toml: CI's `compliance` job
-  runs `scripts/language-version.sh` from the checkout and passes its
-  results file to `trew report` beside the lanes' results (ADR 5).
+- trew names no language and no standard. Every standard reaches it
+  through the index the adopting repository commits and names in
+  `[[adopt]] index`; the map's `schema` is `<standard>/adoption/v1`
+  (ADR 6, ADR 7). trew no longer embeds the rust-, typescript- and
+  swift-standards indexes or crumbkit/standards' groups.toml, and
+  `scripts/refresh-standards` is gone.
+- The index is `trew/index/v2` (`schemas/trew-index-v2.schema.json`):
+  `schema`, `standard`, `source`, `commit`, `groups_commit`, a `[groups]`
+  table of each concern group's title, a `[rules]` table of each rule's
+  concern group, and the standard's `[[pin]]` entries.
+  `scripts/write-index` writes it, copying the pins from the standard's
+  `profiles/pins.toml`, and clones both repositories itself when given no
+  folder. trew refuses a v1 index and a malformed one
+  (`trew::standards::index_invalid`), a missing one (`index_missing`),
+  and one of another standard or a second index of one standard
+  (`index_mismatch`).
+- `trew report` judges version pins itself. A pin names a rule, a file
+  (read in the adoption map's folder), a TOML `key`, the first `line`
+  and/or a line `prefix`, and the release's shape (`x.y.z`, `x.y` or
+  `x.y[.z]`, optionally led by bracketed letters such as `[v]`). A rule
+  passes only when all its pins hold, and a failing row names each file.
+  A `[[group]]` may declare `[[group.pin]]` entries for its own rules. A
+  results file that also gives a pinned rule is refused with
+  `trew::results::duplicate_id`.
+- A key pin parses the file as TOML, where v0.1.0's
+  `scripts/language-version.sh` matched lines, so some files read
+  differently. A `channel` outside `[toolchain]`, a file that is invalid
+  TOML elsewhere, a byte order mark and a file that is not UTF-8 passed
+  the script and fail now; a `channel` in an inline table, a dotted key,
+  an escaped string and a triple-quoted string failed the script and pass
+  now.
+- A map with no `index` is read under its standard only, with no concern
+  group and no pin, and warns `trew::standards::index_absent`. Two
+  indexes that title one concern group differently warn
+  `trew::standards::group_title`, and the first wins.
+  `trew::standards::unknown_concern` and `trew::standards::index_built_in`
+  are gone.
+- `scripts/language-version.sh` is deleted, and the reusable workflow
+  `.github/workflows/compliance.yml` runs trew v0.2.0 and has no
+  `language-version` input. A repository that has not moved keeps
+  calling the workflow at an older commit, which still downloads v0.1.0
+  and its script.
+- trew's own report on main holds `rust-standards/BASE-58`, which its
+  CI's `compliance` job judges with the trew it builds, from the pin in
+  trew's own index, `standards/rust-standards.toml`.
 
 ## 0.1.0
 

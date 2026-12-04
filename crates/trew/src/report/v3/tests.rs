@@ -62,7 +62,7 @@ fn each_verdict_writes_its_result_and_only_an_unreadable_rule_has_a_code() {
             "unreadable",
             json!("team::benches::timeout"),
         ),
-        ("/rules/rust-standards/BASE-50", "stale", Value::Null),
+        ("/rules/example-standards/BASE-50", "stale", Value::Null),
         ("/rules/local/unreviewed", "no_run", Value::Null),
         ("/rules/scan/secrets", "within", Value::Null),
     ] {
@@ -76,7 +76,7 @@ fn each_verdict_writes_its_result_and_only_an_unreadable_rule_has_a_code() {
 fn each_rule_is_an_imposed_written_rule_in_its_group() {
     let document = document();
     let supplied = rule(&document, "/rules/scan/secrets");
-    let rule = rule(&document, "/rules/rust-standards/BASE-50");
+    let rule = rule(&document, "/rules/example-standards/BASE-50");
     assert_eq!(rule["source"], "imposed");
     assert_eq!(rule["kind"], "standing");
     assert_eq!(rule["show"], "failing");
@@ -85,7 +85,7 @@ fn each_rule_is_an_imposed_written_rule_in_its_group() {
     assert_eq!(rule["requirement"], "BASE-50 holds.");
     assert_eq!(supplied["requirement"], "No secret is committed.");
     assert_eq!(supplied["groups"], json!(["/rules/groups/scan"]));
-    assert_eq!(rule["groups"], json!(["/rules/groups/rust-standards"]));
+    assert_eq!(rule["groups"], json!(["/rules/groups/example-standards"]));
     assert_eq!(rule["omitted"]["files"], 0);
 }
 
@@ -97,7 +97,7 @@ fn each_group_counts_its_members_and_rolls_up_their_state() {
     assert_eq!(
         ids,
         [
-            "/rules/groups/rust-standards",
+            "/rules/groups/example-standards",
             "/rules/groups/scan",
             "/rules/groups/local"
         ]
@@ -105,7 +105,7 @@ fn each_group_counts_its_members_and_rolls_up_their_state() {
     let states: Vec<&Value> = groups.iter().map(|group| &group["state"]).collect();
     assert_eq!(states, ["stale", "passing", "failing"]);
     let titles: Vec<&Value> = groups.iter().map(|group| &group["title"]).collect();
-    assert_eq!(titles, ["rust-standards", "Secret scan", "Local rules"]);
+    assert_eq!(titles, ["example-standards", "Secret scan", "Local rules"]);
     let local = groups.get(2).unwrap();
     assert_eq!(local["counts"]["within"], 2);
     assert_eq!(local["counts"]["over"], 1);
@@ -120,13 +120,13 @@ fn a_report_refuses_nothing_because_a_refused_input_writes_no_report() {
     assert_eq!(document()["refused"], json!([]));
 }
 
-/// Returns the document written when `rust-standards/BASE-50` names the
+/// Returns the document written when `example-standards/BASE-50` names the
 /// concern group `language-version`, which standards.toml also declares
 /// with a supplied rule `language-version/go-version` that passes.
 fn document_with_a_concern_group() -> Value {
     let mut standards = standards();
     for rule in &mut standards.rules {
-        if rule.name() == "rust-standards/BASE-50" {
+        if rule.name() == "example-standards/BASE-50" {
             rule.concern = Some("language-version".to_owned());
         }
     }
@@ -149,9 +149,9 @@ fn document_with_a_concern_group() -> Value {
 fn an_adopted_rule_names_its_standard_then_its_concern_group_and_a_supplied_twin_only_its_group() {
     let document = document_with_a_concern_group();
     assert_eq!(
-        rule(&document, "/rules/rust-standards/BASE-50")["groups"],
+        rule(&document, "/rules/example-standards/BASE-50")["groups"],
         json!([
-            "/rules/groups/rust-standards",
+            "/rules/groups/example-standards",
             "/rules/groups/language-version"
         ])
     );
@@ -175,7 +175,7 @@ fn a_concern_group_counts_its_adopted_and_supplied_members() {
     assert_eq!(group["counts"]["within"], 1);
     assert_eq!(group["state"], "stale");
     let standard = document["groups"].as_array().unwrap().first().unwrap();
-    assert_eq!(standard["id"], "/rules/groups/rust-standards");
+    assert_eq!(standard["id"], "/rules/groups/example-standards");
     assert_eq!(standard["counts"]["stale"], 1);
     assert_eq!(standard["counts"]["within"], 0);
 }

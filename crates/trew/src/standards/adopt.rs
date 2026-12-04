@@ -1,16 +1,16 @@
-//! Reading the files that standards.toml adopts, each with the reader its
-//! `schema` names: a built-in standard with trew's embedded index, and any
-//! other standard with the index the repository commits and names in
-//! `[[adopt]] index` (ADR 6).
+//! Reading the files that standards.toml adopts. Each is the adoption map
+//! of a standard, `<standard>/adoption/v1`, and its `[[adopt]]` entry
+//! names the index the repository commits for that standard (ADR 6,
+//! ADR 7). A map with no index is read under its standard only, with a
+//! warning.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::io;
 use std::path::{Path, PathBuf};
 
-use super::adoption::{self, Unread};
-use super::concern::{self, Lookup};
+use super::adoption;
 use super::file::{Adopt, File, line_of};
-use super::index::{self, Index};
+use super::index::{self, Index, Lookup};
 use super::{Inside, LOCAL_GROUP, RESERVED_GROUP, StandardsError, StandardsWarning, inside};
 use crate::Rule;
 
@@ -18,19 +18,25 @@ use crate::Rule;
 pub(super) struct Adopted {
     /// Every adopted rule.
     pub(super) rules: Vec<Rule>,
-    /// Each group, once, in the order its first rule came.
+    /// Each standard, once, in the order its first map came.
     pub(super) groups: Vec<String>,
-    /// Each adopted rule that its standard's index lacks, or whose concern
-    /// group trew's shared list lacks.
+    /// The title of each concern group the indexes name, the first index
+    /// in `[[adopt]]` order winning.
+    pub(super) titles: BTreeMap<String, String>,
+    /// Each map with no index, each adopted rule that its standard's index
+    /// lacks, and each concern group that two indexes title differently.
     pub(super) warnings: Vec<StandardsWarning>,
 }
 
-/// The index a map's rules are looked up in.
-enum Indexed {
-    /// trew's embedded index of a built-in standard.
-    Embedded,
-    /// The index the repository commits, at this path from its root.
-    Committed(Index, PathBuf),
+/// One adopted map, read.
+struct Map {
+    /// The map's standard, from its `schema`.
+    standard: String,
+    /// One rule per binding.
+    rules: Vec<Rule>,
+    /// The index the `[[adopt]]` entry names, with its path from the
+    /// repository's root.
+    index: Option<(Index, PathBuf)>,
 }
 
 /// Reads each file that `file`, the standards.toml whose text is `text`,
@@ -40,31 +46,40 @@ pub(super) fn read_all(root: &Path, file: &File, text: &str) -> Result<Adopted, 
     let mut adopted = Adopted {
         rules: Vec::new(),
         groups: Vec::new(),
+        titles: BTreeMap::new(),
         warnings: Vec::new(),
     };
     let mut names = BTreeSet::new();
     let mut index_paths: BTreeMap<String, PathBuf> = BTreeMap::new();
+    let mut lines: BTreeMap<String, usize> = BTreeMap::new();
     for entry in &file.adopt {
         let line = line_of(text, entry.span().start);
         let path = Path::new(&entry.get_ref().file);
         let at = |reason: &str, message: String| {
             StandardsError::new(reason, standards, Some(line), message)
         };
-        let (rules, indexed) = read_one(root, entry.get_ref(), &at)?;
-        if let Indexed::Committed(index, index_path) = &indexed {
-            check_one_index(&mut index_paths, index, index_path, &at)?;
+        let Map {
+            standard,
+            rules,
+            index,
+        } = read_one(root, entry.get_ref(), &at)?;
+        lines.entry(standard.clone()).or_insert(line);
+        let folder = path.parent().unwrap_or_else(|| Path::new(""));
+        match &index {
+            Some((index, index_path)) => {
+                check_one_index(&mut index_paths, index, index_path, &at)?;
+                add_titles(&mut adopted, index, index_path, line);
+            }
+            None => adopted.warnings.push(StandardsWarning::new(
+                "index_absent",
+                line,
+                format!(
+                    "the adopted file {} names no `index`, so the report shows its rules only under {standard}, with no concern group and no version pin; write the index of {standard} with crumbkit/trew's scripts/write-index at the commit the map names, commit it and name it in `index`",
+                    path.display()
+                ),
+            )),
         }
         for mut rule in rules {
-            if rule.group == LOCAL_GROUP || rule.group == RESERVED_GROUP {
-                return Err(at(
-                    "adopted_invalid",
-                    format!(
-                        "the adopted file {} puts rules in the group {}, which trew keeps for itself",
-                        path.display(),
-                        rule.group
-                    ),
-                ));
-            }
             if !names.insert(rule.name()) {
                 return Err(at(
                     "duplicate_id",
@@ -78,22 +93,38 @@ pub(super) fn read_all(root: &Path, file: &File, text: &str) -> Result<Adopted, 
             if !adopted.groups.contains(&rule.group) {
                 adopted.groups.push(rule.group.clone());
             }
-            if let Some(warning) = join_concern(&mut rule, &indexed, line) {
-                adopted.warnings.push(warning);
+            if let Some((index, index_path)) = &index {
+                rule.pins = index.pins_of(&rule.id, folder);
+                if let Some(warning) = join_concern(&mut rule, index, index_path, line) {
+                    adopted.warnings.push(warning);
+                }
             }
             adopted.rules.push(rule);
+        }
+    }
+    for (standard, line) in &lines {
+        if adopted.titles.contains_key(standard) {
+            return Err(StandardsError::new(
+                "adopted_invalid",
+                standards,
+                Some(*line),
+                format!(
+                    "the standard {standard} has the name of a concern group that an index names, and the report names both /rules/groups/{standard}"
+                ),
+            ));
         }
     }
     Ok(adopted)
 }
 
-/// Reads the file that `entry` adopts into its rules, with the index they
-/// are looked up in. `at` builds a refusal at the entry's line.
+/// Reads the file that `entry` adopts into its standard and rules, with
+/// its index when the entry names one. `at` builds a refusal at the
+/// entry's line.
 fn read_one(
     root: &Path,
     entry: &Adopt,
     at: &impl Fn(&str, String) -> StandardsError,
-) -> Result<(Vec<Rule>, Indexed), StandardsError> {
+) -> Result<Map, StandardsError> {
     let path = Path::new(&entry.file);
     let text = read_map(root, path, at)?;
     let schema = schema_of(&text).ok_or_else(|| {
@@ -105,37 +136,44 @@ fn read_one(
             ),
         )
     })?;
-    let unread = |unread: Unread| match unread {
-        Unread::UnknownSchema(schema) => unknown_format(path, &schema, at),
-        Unread::Invalid(message) => at(
-            "adopted_invalid",
-            format!("the adopted file {}: {message}", path.display()),
-        ),
-    };
-    match (adoption::built_in(&schema), &entry.index) {
-        (Some(standard), Some(_)) => Err(at(
-            "index_built_in",
+    let standard = adoption::standard_of(&schema).ok_or_else(|| {
+        at(
+            "unknown_format",
             format!(
-                "the adopted file {} is a map of {standard}, whose index trew embeds; remove `index`",
+                "the adopted file {} has the schema {schema:?}, and trew reads an adoption map whose schema is <standard>/adoption/v1",
                 path.display()
             ),
-        )),
-        (Some(_), None) => Ok((
-            adoption::read(&schema, &text).map_err(unread)?,
-            Indexed::Embedded,
-        )),
-        (None, None) => Err(unknown_format(path, &schema, at)),
-        (None, Some(index_path)) => {
-            let standard =
-                adoption::standard_of(&schema).ok_or_else(|| unknown_format(path, &schema, at))?;
-            check_name(path, standard, at)?;
+        )
+    })?;
+    if standard == LOCAL_GROUP || standard == RESERVED_GROUP {
+        return Err(at(
+            "adopted_invalid",
+            format!(
+                "the adopted file {} is a map of the standard {standard}, a name trew keeps for its own groups",
+                path.display()
+            ),
+        ));
+    }
+    let index = match &entry.index {
+        Some(index_path) => {
             let index_path = PathBuf::from(index_path);
             let index = index::read(root, &index_path, at)?;
             check_index(&index, &index_path, standard, at)?;
-            let rules = adoption::read_as(standard, &text).map_err(unread)?;
-            Ok((rules, Indexed::Committed(index, index_path)))
+            Some((index, index_path))
         }
-    }
+        None => None,
+    };
+    let rules = adoption::read(standard, &text).map_err(|invalid| {
+        at(
+            "adopted_invalid",
+            format!("the adopted file {}: {}", path.display(), invalid.0),
+        )
+    })?;
+    Ok(Map {
+        standard: standard.to_owned(),
+        rules,
+        index,
+    })
 }
 
 /// Resolves and reads the adopted map at `path` under `root`.
@@ -182,64 +220,14 @@ fn read_map(
     })
 }
 
-/// Returns the refusal of the map at `path`, whose `schema` no reader
-/// reads.
-fn unknown_format(
-    path: &Path,
-    schema: &str,
-    at: &impl Fn(&str, String) -> StandardsError,
-) -> StandardsError {
-    at(
-        "unknown_format",
-        format!(
-            "the adopted file {} has the schema {schema:?}, and trew reads {}; for another standard, the schema is <standard>/adoption/v1 and the `[[adopt]]` entry names the standard's index in `index`",
-            path.display(),
-            adoption::known()
-        ),
-    )
-}
-
-/// Refuses the standard `standard` of the map at `path` when its name is
-/// one trew keeps for itself or a shared concern group's id, because the
-/// report names each group `/rules/groups/<name>`.
-fn check_name(
-    path: &Path,
-    standard: &str,
-    at: &impl Fn(&str, String) -> StandardsError,
-) -> Result<(), StandardsError> {
-    if standard == LOCAL_GROUP
-        || standard == RESERVED_GROUP
-        || concern::shared_group(standard).is_some()
-    {
-        return Err(at(
-            "adopted_invalid",
-            format!(
-                "the adopted file {} is a map of the standard {standard}, a name trew keeps for its own groups",
-                path.display()
-            ),
-        ));
-    }
-    Ok(())
-}
-
 /// Refuses `index`, read from `path`, unless it is the index of
-/// `standard`, a standard trew does not embed.
+/// `standard`.
 fn check_index(
     index: &Index,
     path: &Path,
     standard: &str,
     at: &impl Fn(&str, String) -> StandardsError,
 ) -> Result<(), StandardsError> {
-    if adoption::is_built_in(&index.standard) {
-        return Err(at(
-            "index_built_in",
-            format!(
-                "the index {} is of {}, whose index trew embeds; name the index of {standard}",
-                path.display(),
-                index.standard
-            ),
-        ));
-    }
     if index.standard != standard {
         return Err(at(
             "index_mismatch",
@@ -280,43 +268,43 @@ fn check_one_index(
     }
 }
 
-/// Gives `rule` the concern group its index names, or returns the warning
-/// at standards.toml's `line` that leaves it under its standard only.
-fn join_concern(rule: &mut Rule, indexed: &Indexed, line: usize) -> Option<StandardsWarning> {
-    let lookup = match indexed {
-        Indexed::Embedded => concern::lookup(&rule.group, &rule.id),
-        Indexed::Committed(index, _) => index.lookup(&rule.id),
-    };
-    match (lookup, indexed) {
-        (Lookup::Group(group), Indexed::Committed(_, path))
-            if concern::shared_group(&group).is_none() =>
-        {
-            Some(StandardsWarning::new(
-                "unknown_concern",
+/// Adds the title of each concern group that `index`, read from `path`,
+/// names, keeping an earlier index's title and warning at standards.toml's
+/// `line` when this one differs.
+fn add_titles(adopted: &mut Adopted, index: &Index, path: &Path, line: usize) {
+    for (group, title) in &index.groups {
+        match adopted.titles.get(group) {
+            Some(first) if first != title => adopted.warnings.push(StandardsWarning::new(
+                "group_title",
                 line,
                 format!(
-                    "{} is in the concern group {group} in the index {}, which trew's list of concern groups lacks, so the report shows it only under {}; fix the index if it was edited by hand, or write it again with scripts/write-index, and if the group is new, a trew release with a newer list of groups puts it there",
-                    rule.name(),
-                    path.display(),
-                    rule.group
+                    "the index {} titles the concern group {group} {title:?}, and an earlier index titles it {first:?}, which trew uses; write the indexes again from one commit of crumbkit/standards",
+                    path.display()
                 ),
-            ))
+            )),
+            Some(_) => {}
+            None => {
+                adopted.titles.insert(group.clone(), title.clone());
+            }
         }
-        (Lookup::Group(group), _) => {
+    }
+}
+
+/// Gives `rule` the concern group that `index`, read from `path`, names,
+/// or returns the warning at standards.toml's `line` that leaves it under
+/// its standard only.
+fn join_concern(
+    rule: &mut Rule,
+    index: &Index,
+    path: &Path,
+    line: usize,
+) -> Option<StandardsWarning> {
+    match index.lookup(&rule.id) {
+        Lookup::Group(group) => {
             rule.concern = Some(group);
             None
         }
-        (Lookup::Missing { commit }, Indexed::Embedded) => Some(StandardsWarning::new(
-            "not_indexed",
-            line,
-            format!(
-                "{} is not in trew's index of {} at commit {commit}, so the report shows it only under {}; a trew release with a newer index puts it in its concern group",
-                rule.name(),
-                rule.group,
-                rule.group
-            ),
-        )),
-        (Lookup::Missing { commit }, Indexed::Committed(_, path)) => Some(StandardsWarning::new(
+        Lookup::Missing { commit } => Some(StandardsWarning::new(
             "not_indexed",
             line,
             format!(
@@ -327,7 +315,6 @@ fn join_concern(rule: &mut Rule, indexed: &Indexed, line: usize) -> Option<Stand
                 rule.group
             ),
         )),
-        (Lookup::NoIndex, _) => None,
     }
 }
 

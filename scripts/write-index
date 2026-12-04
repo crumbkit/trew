@@ -1,23 +1,34 @@
 #!/bin/sh
-# Prints one standard's rule-to-group index, the file a repository commits
-# and names in standards.toml's `[[adopt]] index`:
+# Prints one standard's index (trew/index/v2), the file a repository
+# commits and names in standards.toml's `[[adopt]] index`:
 #
-#   scripts/write-index <dir> standards=<commit> <standard>=<commit> \
+#   scripts/write-index [<dir>] standards=<commit> <standard>=<commit> \
 #     [source=<owner>/<name>] >standards/<standard>.toml
 #
 # <dir> holds a clone of crumbkit/standards under `standards` and a clone
-# of the standard under its own name, such as <dir>/ruby-standards, and
-# each clone must already hold its commit (fetch first). The script reads
-# each commit with `git archive`, so it never changes a clone's checkout.
-# `source` is the standard's repository, crumbkit/<standard> unless given.
+# of the standard under its own name, such as <dir>/acme-standards, and
+# each clone must already hold its commit (fetch first). Without <dir>,
+# the script clones both into a temporary folder that it removes when it
+# exits: crumbkit/standards and `source` from https://github.com, or from
+# the base URL in WRITE_INDEX_GIT_BASE. The script reads each commit with
+# `git archive`, so it never changes a clone's checkout. `source` is the
+# standard's repository, crumbkit/<standard> unless given.
 #
-# The index maps each rule id of the standard's profiles to its concern
-# group, as crumbkit/standards' bin/rule-groups prints them at the
-# standards commit, and names both commits. scripts/refresh-standards
-# writes trew's embedded indexes with this script, so both have one
-# format. The script stops with 2 and prints nothing on standard output
-# when an argument is missing, repeated or unknown, a commit or any object
-# of its tree cannot be read, or rule-groups fails.
+# The index holds:
+#
+#   - each rule id of the standard's profiles with its concern group, as
+#     crumbkit/standards' bin/rule-groups prints them at the standards
+#     commit;
+#   - the title of each of those groups, from crumbkit/standards'
+#     groups.toml at the same commit, under [groups];
+#   - each [[pin]] of the standard's profiles/pins.toml, copied as it is,
+#     when the standard has one;
+#   - both commits.
+#
+# trew reads the pins and judges them; this script does not check them.
+# It stops with 2 and prints nothing on standard output when an argument
+# is missing, repeated or unknown, a clone fails, a commit or any object
+# of its tree cannot be read, rule-groups fails, or a group has no title.
 set -eu
 
 refuse() {
@@ -25,10 +36,17 @@ refuse() {
   exit 2
 }
 
-usage="usage: write-index <dir> standards=<commit> <standard>=<commit> [source=<owner>/<name>]"
-[ $# -ge 3 ] && [ $# -le 4 ] || refuse "$usage"
-dir=$1
-shift
+usage="usage: write-index [<dir>] standards=<commit> <standard>=<commit> [source=<owner>/<name>]"
+[ $# -ge 2 ] || refuse "$usage"
+dir=
+case $1 in
+  *=*) ;;
+  *)
+    dir=$1
+    shift
+    ;;
+esac
+[ $# -ge 2 ] && [ $# -le 3 ] || refuse "$usage"
 
 standards_commit=
 standard=
@@ -71,10 +89,20 @@ for pair in "$@"; do
 done
 [ -n "$standards_commit" ] && [ -n "$standard" ] || refuse "$usage"
 [ -n "$source" ] || source=crumbkit/$standard
-by=${WRITE_INDEX_BY:-write-index}
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
+
+# Without a folder, clone both repositories into the temporary folder.
+if [ -z "$dir" ]; then
+  base=${WRITE_INDEX_GIT_BASE:-https://github.com}
+  dir=$work/clones
+  mkdir "$dir"
+  git clone --quiet --no-checkout "$base/crumbkit/standards" "$dir/standards" >&2 ||
+    refuse "cannot clone crumbkit/standards from $base"
+  git clone --quiet --no-checkout "$base/$source" "$dir/$standard" >&2 ||
+    refuse "cannot clone $source from $base"
+fi
 
 # extract <repository> <commit> copies the repository's tree at the commit
 # into $work/<repository>. It writes the archive to a file before tar reads
@@ -91,17 +119,43 @@ extract standards "$standards_commit"
 extract "$standard" "$commit"
 sh "$work/standards/bin/rule-groups" "$work/$standard" "$work/standards/groups.toml" >"$work/groups" ||
   refuse "rule-groups refused $standard at $commit"
+
+# The title of each group, as "<id> <title>", from groups.toml's
+# single-line id = "..." and title = "..." keys, the subset of TOML that
+# bin/rule-groups also reads.
+awk '
+  /^[ \t]*\[\[group\]\]/ { id = "" }
+  /^[ \t]*id[ \t]*=/ { line = $0; sub(/^[^"]*"/, "", line); sub(/".*$/, "", line); id = line }
+  /^[ \t]*title[ \t]*=/ { line = $0; sub(/^[^"]*"/, "", line); sub(/"[^"]*$/, "", line); if (id != "") print id " " line }
+' "$work/standards/groups.toml" >"$work/titles"
+
 {
-  echo "# Written by scripts/$by from $source at"
-  echo "# \`commit\`, with bin/rule-groups of crumbkit/standards at"
-  echo "# \`groups_commit\`. Each rule id of the standard's profiles names its"
-  echo "# concern group. Do not edit; run the script."
+  echo "# Written by crumbkit/trew's scripts/write-index from $source at"
+  echo "# \`commit\`, with crumbkit/standards at \`groups_commit\`. Each rule id"
+  echo "# of the standard's profiles names its concern group, [groups] gives"
+  echo "# each group's title, and each [[pin]] is copied from the standard's"
+  echo "# profiles/pins.toml. Do not edit; run the script."
+  echo "schema = \"trew/index/v2\""
   echo "standard = \"$standard\""
   echo "source = \"$source\""
   echo "commit = \"$commit\""
   echo "groups_commit = \"$standards_commit\""
   echo
+  echo "[groups]"
+} >"$work/index.toml"
+awk '{ print $2 }' "$work/groups" | sort -u >"$work/named"
+while IFS= read -r group; do
+  title=$(awk -v id="$group" '$1 == id { sub(/^[^ ]* /, ""); print; exit }' "$work/titles")
+  [ -n "$title" ] || refuse "groups.toml at $standards_commit gives the group $group no title"
+  printf '"%s" = "%s"\n' "$group" "$title" >>"$work/index.toml"
+done <"$work/named"
+{
+  echo
   echo "[rules]"
   awk '{ printf "\"%s\" = \"%s\"\n", $1, $2 }' "$work/groups"
-} >"$work/index.toml"
+} >>"$work/index.toml"
+if [ -f "$work/$standard/profiles/pins.toml" ]; then
+  echo >>"$work/index.toml"
+  awk 'found || /^\[\[pin\]\]/ { found = 1; print }' "$work/$standard/profiles/pins.toml" >>"$work/index.toml"
+fi
 cat "$work/index.toml"

@@ -10,13 +10,13 @@
 - [docs/adr/README.md](docs/adr/README.md): the architecture decision
   records.
 - [docs/standards-toml.md](docs/standards-toml.md): every key of
-  standards.toml v1, the adoption maps trew reads, the committed index of
-  a standard trew does not ship, the concern groups an adopted rule joins,
-  and the results file.
+  standards.toml v1, the adoption maps trew reads, the index each
+  repository commits for a standard, the concern groups an adopted rule
+  joins, the version pins trew judges, and the results file.
 - [docs/architecture.md](docs/architecture.md): the library's modules, the
   command line, and the data that crosses each boundary.
 - [schemas/README.md](schemas/README.md): the JSON Schemas of
-  standards.toml, the results file and the report.
+  standards.toml, the index, the results file and the report.
 - [crates/trew-cli/docs/commands.md](crates/trew-cli/docs/commands.md): every
   command and flag, generated from the binary by the convention tests.
 - [.github/workflows/compliance.yml](.github/workflows/compliance.yml):

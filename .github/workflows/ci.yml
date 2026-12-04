@@ -118,13 +118,13 @@ jobs:
   # trew's own report, which compliance-site's `github-artifact` source
   # reads from the newest run on main. Each lane of this workflow on main is
   # a rule of standards.toml, and scripts/compliance-results.sh turns each
-  # lane job's result into that rule's result (ADR 4).
-  # scripts/language-version.sh judges the language-version rule that
-  # rust-standards.toml binds, from this checkout, as the reusable
-  # compliance.yml does for other repositories from a release. It runs
-  # whatever the lanes' results, so a failing lane shows as a failing rule
-  # on the page, but not in a run that a newer push cancelled, whose report
-  # the newer run replaces.
+  # lane job's result into that rule's result (ADR 4). The trew built from
+  # this checkout judges the language-version pin that trew's own index,
+  # standards/, declares for the rule its adoption map binds, as a release
+  # does for other repositories through the reusable compliance.yml. It
+  # runs whatever the lanes' results, so a failing lane shows as a failing
+  # rule on the page, but not in a run that a newer push cancelled, whose
+  # report the newer run replaces.
   compliance:
     needs: [lane, contract]
     if: >-
@@ -151,14 +151,12 @@ jobs:
         run: |
           sh scripts/compliance-results.sh \
             "lane=$LANE" "contract=$CONTRACT" > "$RUNNER_TEMP/results.json"
-      - name: language version
-        run: sh scripts/language-version.sh rust-standards/BASE-58 > "$RUNNER_TEMP/language-version.json"
       - name: validate
         run: target/debug/trew validate
       - name: report
         run: |
-          target/debug/trew report --results "$RUNNER_TEMP/results.json" \
-            --results "$RUNNER_TEMP/language-version.json" --out compliance.json
+          target/debug/trew report \
+            --results "$RUNNER_TEMP/results.json" --out compliance.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: compliance

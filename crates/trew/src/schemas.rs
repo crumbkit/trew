@@ -62,9 +62,8 @@ pub fn standards_schema() -> Value {
         .to_value()
 }
 
-/// Returns the JSON Schema of a standard's rule-to-group index, which a
-/// repository commits and names in `[[adopt]] index`, and which trew
-/// embeds for each built-in standard.
+/// Returns the JSON Schema of a standard's index, `trew/index/v2`, which
+/// a repository commits and names in `[[adopt]] index`.
 #[must_use]
 pub fn index_schema() -> Value {
     settings()

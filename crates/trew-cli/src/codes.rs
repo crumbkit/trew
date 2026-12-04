@@ -19,23 +19,19 @@ pub const STANDARDS_ADOPTED_OUTSIDE: Code<'static> =
 /// An adopted file does not exist.
 pub const STANDARDS_ADOPTED_MISSING: Code<'static> =
     Code::from_spelling("trew::standards::adopted_missing");
-/// trew reads no adoption map with an adopted file's schema, and the
-/// `[[adopt]]` entry names no index.
+/// An adopted file's schema is not `<standard>/adoption/v1`.
 pub const STANDARDS_UNKNOWN_FORMAT: Code<'static> =
     Code::from_spelling("trew::standards::unknown_format");
 /// An adopted map's index does not exist.
 pub const STANDARDS_INDEX_MISSING: Code<'static> =
     Code::from_spelling("trew::standards::index_missing");
-/// An adopted map's index is not TOML or breaks its schema.
+/// An adopted map's index is not TOML, is of version 1 or breaks its
+/// schema.
 pub const STANDARDS_INDEX_INVALID: Code<'static> =
     Code::from_spelling("trew::standards::index_invalid");
 /// An index is of another standard than its adopted map.
 pub const STANDARDS_INDEX_MISMATCH: Code<'static> =
     Code::from_spelling("trew::standards::index_mismatch");
-/// An index names a built-in standard, or a built-in standard's map names
-/// an index.
-pub const STANDARDS_INDEX_BUILT_IN: Code<'static> =
-    Code::from_spelling("trew::standards::index_built_in");
 /// An adopted file breaks its schema.
 pub const STANDARDS_ADOPTED_INVALID: Code<'static> =
     Code::from_spelling("trew::standards::adopted_invalid");
@@ -70,7 +66,6 @@ pub const CODES: &[Code<'static>] = &[
     STANDARDS_INDEX_MISSING,
     STANDARDS_INDEX_INVALID,
     STANDARDS_INDEX_MISMATCH,
-    STANDARDS_INDEX_BUILT_IN,
     STANDARDS_ADOPTED_INVALID,
     STANDARDS_UNKNOWN_RULE,
     STANDARDS_LAYOUT_MISSING,

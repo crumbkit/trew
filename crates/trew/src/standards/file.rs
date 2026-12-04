@@ -77,14 +77,14 @@ pub(super) struct LayoutEntry {
 #[serde(deny_unknown_fields)]
 pub(super) struct Adopt {
     /// The adopted file, from the repository's root, such as
-    /// `rust-standards.toml`. It must stay inside the repository.
+    /// `acme-standards.toml`. It must stay inside the repository.
     pub(super) file: String,
     /// The index of the file's standard, from the repository's root, such
-    /// as `standards/ruby-standards.toml`: each rule id with its concern
-    /// group, as `scripts/write-index` writes it. It must stay inside the
-    /// repository. A map of a standard trew does not ship needs one; a map
-    /// of rust-standards, typescript-standards or swift-standards takes
-    /// none, because trew embeds their indexes.
+    /// as `standards/acme-standards.toml`: each rule id with its concern
+    /// group, each group's title and each version pin, as
+    /// `scripts/write-index` writes it. It must stay inside the
+    /// repository. A map without one is read under its standard only, with
+    /// no concern group and no pin, and trew warns.
     #[serde(default)]
     pub(super) index: Option<String>,
 }
@@ -127,7 +127,7 @@ pub(super) struct ReviewedEntry {
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct ReviewEntry {
-    /// The full name of a declared rule, such as `rust-standards/BASE-50`
+    /// The full name of a declared rule, such as `acme-standards/BASE-50`
     /// or `local/readme`.
     pub(super) rule: String,
     /// Who reviewed the rule.
@@ -152,11 +152,17 @@ pub(super) struct GroupEntry {
     #[schemars(with = "String")]
     pub(super) name: Spanned<String>,
     /// The group's title on the compliance page, its name unless set. A
-    /// group named with a shared concern group's id, such as
-    /// `language-version`, takes that group's title, and trew warns when
-    /// this differs.
+    /// group named with a concern group that an adopted standard's index
+    /// titles, such as `language-version`, takes the index's title, and
+    /// trew warns when this differs.
     #[serde(default)]
     pub(super) title: Option<String>,
+    /// Each version pin of a rule of the group, which `trew report`
+    /// judges, such as the rule `rust-version` of `language-version`. A
+    /// pin's file is relative to the repository's root. A rule with
+    /// several pins passes only when all of them hold.
+    #[serde(default)]
+    pub(super) pin: Vec<crate::pin::PinEntry>,
 }
 
 /// Parses `text`, the standards.toml at `name`.

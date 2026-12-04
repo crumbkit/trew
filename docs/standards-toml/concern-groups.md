@@ -1,75 +1,84 @@
-# Concern groups
+# Concern groups, indexes and version pins
 
-crumbkit's language standards share one list of concern groups, such as
+crumbkit's standards share one list of concern groups, such as
 `language-version` (Language version) and `testing` (Tests), in
-crumbkit/standards' `groups.toml`. Every rule of rust-standards,
-typescript-standards and swift-standards names one group in its profile
-table. A report can then show one concern, such as the pinned language
-version, across repositories that adopt different standards.
+crumbkit/standards' `groups.toml`. Every rule of a standard names one
+group in its profile table. A report can then show one concern, such as
+the pinned language version, across repositories that adopt different
+standards. trew names no standard and no group itself: it learns both
+from the index each repository commits (ADR 7).
 
 ## What the report says
 
 - An adopted rule's `groups` names its standard, then its concern group:
-  `rust-standards/BASE-58` is in `/rules/groups/rust-standards` and
+  `acme-standards/BASE-58` is in `/rules/groups/acme-standards` and
   `/rules/groups/language-version`.
 - The report lists each concern group that holds at least one rule, after
-  the adopted standards and before the `[[group]]` entries, titled from the
-  shared list. Its counts and state include every member.
-- A `[[group]]` whose `name` is a shared id, such as `language-version`, is
-  that concern group. The rules a results file supplies for it, such as
-  `language-version/go-version`, share the row with the adopted rules in
-  it. Its title is the shared title.
+  the adopted standards and before the `[[group]]` entries, in the order
+  of the first rule that names it, titled from the index. Its counts and
+  state include every member.
+- A `[[group]]` whose `name` is a concern group an index titles, such as
+  `language-version`, is that concern group. The rules a results file
+  supplies for it, and the rules its own pins declare, share the row with
+  the adopted rules in it. Its title is the index's title.
 - A compliance page draws a concern group as one row with
   `[matrix] one_row = ["/rules/groups/language-version"]`.
 
-## Where trew learns a rule's group
+## The committed index
 
-trew does not read the standards at run time. It embeds, under
-`crates/trew/standards/`, a copy of `groups.toml` and one index per
-built-in standard, which maps each rule id to its group. Each file names
-the commit it was written from. `scripts/refresh-standards` writes them
-with crumbkit/standards' `bin/rule-groups`:
-
-```sh
-scripts/refresh-standards ~/src standards=<commit> \
-  rust-standards=<commit> typescript-standards=<commit> \
-  swift-standards=<commit>
-```
-
-`~/src` holds a clone of each repository under its own name, already
-fetched. The script reads each commit with `git archive` and changes no
-clone.
-
-## A committed index
-
-A repository that adopts any other standard commits that standard's
-index and names it in `[[adopt]] index` (ADR 6). `scripts/write-index`
-prints it, in the format of the embedded indexes, from clones of the
-standard and of crumbkit/standards. Run it from a checkout of trew,
-because the adopting repository does not have the script, and move its
-output into place only when it succeeds:
+A repository commits the index of each standard it adopts and names it in
+`[[adopt]] index` (ADR 6). trew never reads a standard at run time.
+`scripts/write-index` prints an index from crumbkit/standards and the
+standard at named commits. Run it from a checkout of trew, because the
+adopting repository does not have the script, and move its output into
+place only when it succeeds:
 
 ```sh
-scripts/write-index ~/src standards=<commit> ruby-standards=<commit> \
-  source=acme/ruby-standards >/tmp/index.toml &&
-  mv /tmp/index.toml ~/acme/widgets/standards/ruby-standards.toml
+scripts/write-index standards=<commit> acme-standards=<commit> \
+  source=acme/acme-standards >/tmp/index.toml &&
+  mv /tmp/index.toml ~/acme/widgets/standards/acme-standards.toml
 ```
 
-The index holds `standard`, `source` (crumbkit/<standard> unless given),
-`commit` and `groups_commit`, each commit 40 lowercase hex digits, and a
-`[rules]` table of rule ids and concern group ids.
-`schemas/trew-index-v1.schema.json` is its JSON Schema. The script stops
-with 2 and prints nothing when it cannot read a commit or rule-groups
-fails, so a redirect straight into the committed index would empty it.
+With no folder before the commits, the script clones both repositories
+into a temporary folder from https://github.com, or from the base URL in
+`WRITE_INDEX_GIT_BASE`. Given a folder, such as `~/src`, it reads clones
+already fetched there under their own names. It reads each commit with
+`git archive` and changes no clone. It stops with 2 and prints nothing
+when it cannot clone or read a commit, rule-groups fails, or a group has
+no title, so a redirect straight into the committed index would empty
+it.
+
+An index (`trew/index/v2`, described by
+`schemas/trew-index-v2.schema.json`) holds:
+
+| Key | Holds |
+| --- | --- |
+| `schema` | `trew/index/v2`. An index without it is a v1 index, which trew refuses with `trew::standards::index_invalid`; write it again. |
+| `standard`, `source` | The standard's name and repository. |
+| `commit`, `groups_commit` | The standard's commit and crumbkit/standards' commit, each 40 lowercase hex digits. |
+| `[groups]` | The title of each concern group a rule names, from groups.toml. |
+| `[rules]` | Each rule id with its concern group id, from bin/rule-groups. |
+| `[[pin]]` | Each version pin, copied from the standard's `profiles/pins.toml`. |
+
+trew trusts a committed index: it never checks `commit`, so an edited
+index can put a rule the standard lacks into a concern group. CI can run
+`scripts/write-index` at the named commits and compare.
+
+## Version pins
+
+A pin says where a repository pins the release of its language or tool.
+An index's `[[pin]]` entries and a `[[group]]`'s `[[group.pin]]` entries
+declare them, and `trew report` judges them.
+[pins.md](pins.md) gives their format and how each one reads a file.
 
 ## Warnings
 
-Neither warning fails a run. `trew validate` prints each one with its line
-and lists it in `group_warnings` of `--json`, and `trew report` prints it
-in its note.
+No warning fails a run. `trew validate` prints each one with its line and
+lists it in `group_warnings` of `--json`, and `trew report` prints it in
+its note.
 
 | Code | When | Next step |
 | --- | --- | --- |
-| `trew::standards::not_indexed` | An adoption map binds a rule that its standard's index lacks, because the rule is newer than the commit the index names. The warning names a committed index's path and commit. The rule is reported under its standard only. | For a built-in standard, use a trew release whose index is newer. For a committed index, run `scripts/write-index` at a newer commit. |
-| `trew::standards::unknown_concern` | A committed index puts a rule in a concern group that trew's copy of `groups.toml` lacks. The rule is reported under its standard only. | Fix the index if it was edited by hand, or write it again with `scripts/write-index`. If the group is new, use a trew release with a newer `groups.toml`. |
-| `trew::standards::group_title` | A `[[group]]` named with a shared id sets another `title`. trew uses the shared title. | Remove `title`, or give the group a name of its own. |
+| `trew::standards::index_absent` | An `[[adopt]]` entry names no `index`. Its rules are reported under their standard only, with no concern group and no pin. | Write the index with `scripts/write-index` at the commit the map names, commit it and name it in `index`. |
+| `trew::standards::not_indexed` | An adoption map binds a rule that its index lacks, because the rule is newer than the commit the index names. The warning names the index and its commit. | Run `scripts/write-index` at a newer commit. |
+| `trew::standards::group_title` | Two indexes, or an index and a `[[group]]`, give one concern group different titles. The first index in `[[adopt]]` order wins. | Write the indexes from one crumbkit/standards commit, or remove the `[[group]]`'s `title`. |

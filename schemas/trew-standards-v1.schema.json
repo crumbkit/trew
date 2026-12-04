@@ -5,11 +5,11 @@
       "description": "One `[[adopt]]` entry.",
       "properties": {
         "file": {
-          "description": "The adopted file, from the repository's root, such as\n`rust-standards.toml`. It must stay inside the repository.",
+          "description": "The adopted file, from the repository's root, such as\n`acme-standards.toml`. It must stay inside the repository.",
           "type": "string"
         },
         "index": {
-          "description": "The index of the file's standard, from the repository's root, such\nas `standards/ruby-standards.toml`: each rule id with its concern\ngroup, as `scripts/write-index` writes it. It must stay inside the\nrepository. A map of a standard trew does not ship needs one; a map\nof rust-standards, typescript-standards or swift-standards takes\nnone, because trew embeds their indexes.",
+          "description": "The index of the file's standard, from the repository's root, such\nas `standards/acme-standards.toml`: each rule id with its concern\ngroup, each group's title and each version pin, as\n`scripts/write-index` writes it. It must stay inside the\nrepository. A map without one is read under its standard only, with\nno concern group and no pin, and trew warns.",
           "type": "string"
         }
       },
@@ -26,8 +26,15 @@
           "description": "The group's name, which each of its rules' names starts with, such\nas `scan` for `scan/secrets`. It cannot be `local`, `groups` or the\ngroup of an adopted file.",
           "type": "string"
         },
+        "pin": {
+          "description": "Each version pin of a rule of the group, which `trew report`\njudges, such as the rule `rust-version` of `language-version`. A\npin's file is relative to the repository's root. A rule with\nseveral pins passes only when all of them hold.",
+          "items": {
+            "$ref": "#/$defs/PinEntry"
+          },
+          "type": "array"
+        },
         "title": {
-          "description": "The group's title on the compliance page, its name unless set. A\ngroup named with a shared concern group's id, such as\n`language-version`, takes that group's title, and trew warns when\nthis differs.",
+          "description": "The group's title on the compliance page, its name unless set. A\ngroup named with a concern group that an adopted standard's index\ntitles, such as `language-version`, takes the index's title, and\ntrew warns when this differs.",
           "type": "string"
         }
       },
@@ -61,6 +68,44 @@
       },
       "type": "object"
     },
+    "PinEntry": {
+      "additionalProperties": false,
+      "description": "One `[[pin]]` entry, as an index or a `[[group]]` writes it.",
+      "properties": {
+        "file": {
+          "description": "The file, relative to the folder of the adoption map, or to the\nrepository's root for a `[[group]]`, as `/`-separated names. No\nname is empty, `.` or `..`, and the path holds no backslash and\nstarts with no drive letter.",
+          "type": "string"
+        },
+        "key": {
+          "description": "A dotted path of bare TOML keys, such as `toolchain.channel`, whose\nstring is the release. It takes neither `line` nor `prefix`.",
+          "type": "string"
+        },
+        "line": {
+          "const": "first",
+          "description": "`first`: the release sits on the file's first line.",
+          "type": "string"
+        },
+        "prefix": {
+          "description": "Text that starts the line before the release, such as\n`// swift-tools-version:`.",
+          "type": "string"
+        },
+        "release": {
+          "description": "The release's shape: `x.y.z`, `x.y` or `x.y[.z]`, each letter a run\nof ASCII digits, optionally led by letters in brackets that may or\nmay not be present, such as `[v]x.y.z`.",
+          "pattern": "^(\\[[A-Za-z]+\\])?(x\\.y\\.z|x\\.y|x\\.y\\[\\.z\\])$",
+          "type": "string"
+        },
+        "rule": {
+          "description": "The rule the pin judges: an id of the index's `[rules]`, or of the\ngroup's rules, such as `BASE-58`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "rule",
+        "file",
+        "release"
+      ],
+      "type": "object"
+    },
     "ReviewEntry": {
       "additionalProperties": false,
       "description": "One `[[review]]` entry.",
@@ -82,7 +127,7 @@
           "type": "string"
         },
         "rule": {
-          "description": "The full name of a declared rule, such as `rust-standards/BASE-50`\nor `local/readme`.",
+          "description": "The full name of a declared rule, such as `acme-standards/BASE-50`\nor `local/readme`.",
           "type": "string"
         }
       },

@@ -1,5 +1,5 @@
-//! A standard trew does not ship, read from the rule-to-group index the
-//! repository commits and names in `[[adopt]] index`. The made-up
+//! A standard, read from the index the repository commits and names in
+//! `[[adopt]] index`. The made-up
 //! `example-standards` binds EX-1 and EX-2, which its two-rule index puts
 //! in `language-version` and `testing`. Each refusal has a twin whose
 //! corrected input validates, and each warning a twin that does not warn.
@@ -11,7 +11,8 @@ use crate::support::{HEAD, assert_exit, json_file, json_of, repository, results,
 /// The commit the example index was written from.
 const COMMIT: &str = "1111111111111111111111111111111111111111";
 
-/// The commit of crumbkit/standards whose bin/rule-groups wrote it.
+/// The commit of crumbkit/standards whose bin/rule-groups and groups.toml
+/// wrote its groups.
 const GROUPS_COMMIT: &str = "2222222222222222222222222222222222222222";
 
 /// Where the example repository commits the index.
@@ -21,8 +22,21 @@ const INDEX_PATH: &str = "standards/example-standards.toml";
 /// id and its concern group.
 fn index_of(standard: &str, rules: &[(&str, &str)]) -> String {
     let mut text = format!(
-        "standard = \"{standard}\"\nsource = \"acme/{standard}\"\ncommit = \"{COMMIT}\"\ngroups_commit = \"{GROUPS_COMMIT}\"\n\n[rules]\n"
+        "schema = \"trew/index/v2\"\nstandard = \"{standard}\"\nsource = \"acme/{standard}\"\ncommit = \"{COMMIT}\"\ngroups_commit = \"{GROUPS_COMMIT}\"\n\n[groups]\n"
     );
+    let mut titled: Vec<&str> = Vec::new();
+    for (_, group) in rules {
+        if !titled.contains(group) {
+            titled.push(group);
+            let title = match *group {
+                "language-version" => "Language version".to_owned(),
+                "testing" => "Tests".to_owned(),
+                other => format!("The {other} group"),
+            };
+            text.push_str(&format!("\"{group}\" = \"{title}\"\n"));
+        }
+    }
+    text.push_str("\n[rules]\n");
     for (id, group) in rules {
         text.push_str(&format!("\"{id}\" = \"{group}\"\n"));
     }
@@ -117,9 +131,9 @@ fn warning_codes(dir: &std::path::Path) -> Vec<String> {
 }
 
 #[test]
-fn a_standard_trew_does_not_ship_is_read_from_its_committed_index_end_to_end() {
+fn a_standard_is_read_from_its_committed_index_end_to_end() {
     let results = results(
-        "{\"id\": \"example-standards/EX-1\", \"result\": \"pass\"}, {\"id\": \"example-standards/EX-2\", \"result\": \"pass\"}, {\"id\": \"language-version/go-version\", \"text\": \"go.mod pins an exact Go release.\", \"result\": \"pass\"}",
+        "{\"id\": \"example-standards/EX-1\", \"result\": \"pass\"}, {\"id\": \"example-standards/EX-2\", \"result\": \"pass\"}, {\"id\": \"language-version/go-version\", \"text\": \"The Go release is pinned.\", \"result\": \"pass\"}",
     );
     let dir = example(&[("results.json", &results)]);
     let data = validated(dir.path());
@@ -222,11 +236,11 @@ fn a_malformed_index_is_refused_as_index_invalid_and_its_twin_validates() {
     let valid = index();
     let cases = [
         "standard = \"example-standards\n".to_owned(),
-        valid.replace("[rules]\n", "colour = \"red\"\n\n[rules]\n"),
+        valid.replace("[groups]\n", "colour = \"red\"\n\n[groups]\n"),
         valid.replace(COMMIT, "1111"),
         valid.replace(GROUPS_COMMIT, &"G".repeat(40)),
         valid.replace("\"EX-2\"", "\"EX 2\""),
-        valid.replace("= \"testing\"", "= \"not a group\""),
+        valid.replace("\"EX-2\" = \"testing\"", "\"EX-2\" = \"not a group\""),
         valid.replace("source = \"acme/example-standards\"\n", ""),
     ];
     for case in &cases {
@@ -237,15 +251,13 @@ fn a_malformed_index_is_refused_as_index_invalid_and_its_twin_validates() {
 }
 
 #[test]
-fn a_standard_neither_built_in_nor_given_an_index_is_refused_as_unknown_format_naming_index() {
-    let dir = example(&[("standards.toml", &standards_with(""))]);
-    let stderr = refused(dir.path(), "trew::standards::unknown_format");
-    assert!(stderr.contains("`index`"), "{stderr}");
+fn a_map_whose_schema_is_not_a_version_1_adoption_map_is_refused_as_unknown_format() {
     let malformed = example(&[(
         "example-standards.toml",
         &map_of("example-standards/adoption/v2", &["EX-1"]),
     )]);
-    refused(malformed.path(), "trew::standards::unknown_format");
+    let stderr = refused(malformed.path(), "trew::standards::unknown_format");
+    assert!(stderr.contains("<standard>/adoption/v1"), "{stderr}");
     validated(example(&[]).path());
 }
 
@@ -258,29 +270,8 @@ fn an_index_of_another_standard_is_refused_as_index_mismatch_and_its_matching_tw
 }
 
 #[test]
-fn an_index_on_a_built_in_standard_is_refused_as_index_built_in_and_its_twin_without_it_validates()
-{
-    let rust_map = map_of("rust-standards/adoption/v1", &["BASE-58"]);
-    let dir = example(&[("example-standards.toml", &rust_map)]);
-    refused(dir.path(), "trew::standards::index_built_in");
-    let twin = example(&[
-        ("example-standards.toml", &rust_map),
-        ("standards.toml", &standards_with("")),
-    ]);
-    validated(twin.path());
-}
-
-#[test]
-fn an_index_whose_standard_is_built_in_is_refused_as_index_built_in_and_its_twin_validates() {
-    let built_in = index_of("rust-standards", &[("EX-1", "language-version")]);
-    let dir = example(&[(INDEX_PATH, &built_in)]);
-    refused(dir.path(), "trew::standards::index_built_in");
-    validated(example(&[]).path());
-}
-
-#[test]
-fn a_standard_named_local_groups_or_a_concern_group_is_refused_and_its_twin_validates() {
-    for name in ["local", "groups", "testing"] {
+fn a_standard_named_local_or_groups_is_refused_and_its_twin_validates() {
+    for name in ["local", "groups"] {
         let map = map_of(&format!("{name}/adoption/v1"), &["EX-1"]);
         let index = index_of(name, &[("EX-1", "language-version")]);
         let dir = example(&[("example-standards.toml", &map), (INDEX_PATH, &index)]);
@@ -306,32 +297,6 @@ fn a_bound_rule_the_index_lacks_warns_naming_the_index_and_commit_and_its_twin_d
     assert!(
         String::from_utf8_lossy(&output.stderr).contains("example-standards/EX-3"),
         "{output:?}"
-    );
-    assert_eq!(warning_codes(example(&[]).path()), Vec::<String>::new());
-}
-
-#[test]
-fn an_index_naming_an_unknown_concern_group_warns_and_reports_the_rule_under_its_standard_only() {
-    let unknown = index_of(
-        "example-standards",
-        &[("EX-1", "language-version"), ("EX-2", "flying")],
-    );
-    let dir = example(&[(INDEX_PATH, &unknown)]);
-    let data = validated(dir.path());
-    assert_eq!(
-        data["group_warnings"][0]["code"],
-        "trew::standards::unknown_concern"
-    );
-    assert!(
-        data["group_warnings"][0]["message"]
-            .as_str()
-            .unwrap()
-            .contains("flying"),
-        "{data}"
-    );
-    assert_eq!(
-        data["groups"],
-        serde_json::json!(["example-standards", "language-version", "local"])
     );
     assert_eq!(warning_codes(example(&[]).path()), Vec::<String>::new());
 }
@@ -373,19 +338,4 @@ fn two_maps_of_one_standard_naming_different_indexes_are_refused_and_their_twin_
         (INDEX_PATH, &shared),
     ]);
     assert_eq!(warning_codes(twin.path()), Vec::<String>::new());
-}
-
-#[test]
-fn the_unknown_concern_warning_says_to_fix_the_index_as_well_as_to_update_trew() {
-    let unknown = index_of(
-        "example-standards",
-        &[("EX-1", "language-version"), ("EX-2", "flying")],
-    );
-    let dir = example(&[(INDEX_PATH, &unknown)]);
-    let message = validated(dir.path())["group_warnings"][0]["message"]
-        .as_str()
-        .unwrap()
-        .to_owned();
-    assert!(message.contains("fix the index"), "{message}");
-    assert!(message.contains("scripts/write-index"), "{message}");
 }

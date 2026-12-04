@@ -1,47 +1,74 @@
-//! A standard's rule-to-group index (`trew/index/v1` in its JSON Schema,
-//! `schemas/trew-index-v1.schema.json`): each rule id with the concern
-//! group crumbkit/standards' bin/rule-groups gives it, and the commits it
-//! was written from. trew embeds one per built-in standard (concern.rs);
-//! a repository that adopts any other standard commits one and names it in
-//! `[[adopt]] index` (ADR 6). scripts/write-index writes both.
+//! A standard's index (`trew/index/v2` in its JSON Schema,
+//! `schemas/trew-index-v2.schema.json`): each rule id with the concern
+//! group crumbkit/standards' bin/rule-groups gives it, the title of each
+//! of those groups, each version pin the standard's `profiles/pins.toml`
+//! declares, and the commits it was written from. A repository that adopts
+//! a standard commits one and names it in `[[adopt]] index` (ADR 6,
+//! ADR 7). scripts/write-index writes it.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io;
 use std::path::Path;
 
 use schemars::JsonSchema;
 use serde::Deserialize;
 
-use super::concern::Lookup;
-use super::{Inside, StandardsError, inside};
+use super::{Inside, LOCAL_GROUP, RESERVED_GROUP, StandardsError, inside};
+use crate::pin::{Pin, PinEntry};
 use crate::rule::is_word;
 
 #[cfg(test)]
 mod tests;
 
-/// A standard's index: each rule id with its concern group, and the
-/// commits it was written from.
+/// The `schema` an index holds.
+pub(crate) const INDEX_SCHEMA: &str = "trew/index/v2";
+
+/// A standard's index: each rule id with its concern group, each group's
+/// title, each pin, and the commits it was written from.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
-#[schemars(title = "trew/index/v1")]
+#[schemars(title = "trew/index/v2")]
 pub(crate) struct Index {
-    /// The standard, such as `rust-standards`, which its rules' group is
+    /// `trew/index/v2`.
+    #[schemars(extend("const" = "trew/index/v2"))]
+    pub(crate) schema: String,
+    /// The standard, such as `acme-standards`, which its rules' group is
     /// and its adoption map's `schema` starts with.
     pub(crate) standard: String,
     /// The repository the standard was read from, such as
-    /// `crumbkit/rust-standards`.
+    /// `acme/acme-standards`.
     pub(crate) source: String,
     /// The standard's commit that the index was written from, as 40
     /// lowercase hex digits.
     #[schemars(regex(pattern = r"^[0-9a-f]{40}$"))]
     pub(crate) commit: String,
-    /// The commit of crumbkit/standards whose bin/rule-groups wrote it, as
-    /// 40 lowercase hex digits.
+    /// The commit of crumbkit/standards whose bin/rule-groups and
+    /// groups.toml wrote the concern groups and their titles, as 40
+    /// lowercase hex digits.
     #[schemars(regex(pattern = r"^[0-9a-f]{40}$"))]
     pub(crate) groups_commit: String,
+    /// The title of each concern group that a rule of `rules` names, such
+    /// as `"language-version" = "Language version"`.
+    #[serde(default)]
+    pub(crate) groups: BTreeMap<String, String>,
     /// Each rule id with its concern group's id.
     #[serde(default)]
     pub(crate) rules: BTreeMap<String, String>,
+    /// Each version pin, as the standard's profiles/pins.toml declares it.
+    #[serde(default)]
+    pub(crate) pin: Vec<PinEntry>,
+}
+
+/// What an index says about one rule of its standard.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Lookup {
+    /// The index names the rule's concern group.
+    Group(String),
+    /// The index, written from `commit`, lacks the rule.
+    Missing {
+        /// The standard's commit that the index was written from.
+        commit: String,
+    },
 }
 
 impl Index {
@@ -54,13 +81,41 @@ impl Index {
             |group| Lookup::Group(group.clone()),
         )
     }
+
+    /// Returns the pins of the rule `id`, each reading its file relative
+    /// to `folder`. [`parse`] has already refused a pin that does not read.
+    pub(super) fn pins_of(&self, id: &str, folder: &Path) -> Vec<Pin> {
+        self.pin
+            .iter()
+            .filter(|entry| entry.rule == id)
+            .filter_map(|entry| Pin::from_entry(entry, folder).ok())
+            .collect()
+    }
 }
 
 /// Parses `text`, an index a repository commits, refusing what its schema
-/// refuses: text that is not TOML, an unknown or missing key, a commit
-/// that is not 40 lowercase hex digits, and a standard, rule id or group
-/// id that is not a word.
+/// refuses: text that is not TOML, an index of version 1, an unknown or
+/// missing key, a commit that is not 40 lowercase hex digits, a standard,
+/// rule id or group id that is not a word, a group named `local` or
+/// `groups`, a rule whose group has no title, a malformed pin, a pin of a
+/// rule the index lacks, and two pins of one rule and file.
 pub(super) fn parse(text: &str) -> Result<Index, String> {
+    let table: toml::Table = text
+        .parse()
+        .map_err(|error: toml::de::Error| format!("it is not an index: {}", error.message()))?;
+    match table.get("schema").and_then(toml::Value::as_str) {
+        Some(INDEX_SCHEMA) => {}
+        Some(other) => {
+            return Err(format!(
+                "`schema` is {other:?}, and trew reads {INDEX_SCHEMA}"
+            ));
+        }
+        None => {
+            return Err(format!(
+                "it has no `schema`, so it is a trew/index/v1 index, and trew reads {INDEX_SCHEMA}"
+            ));
+        }
+    }
     let index: Index =
         toml::from_str(text).map_err(|error| format!("it is not an index: {}", error.message()))?;
     for (key, commit) in [
@@ -79,10 +134,41 @@ pub(super) fn parse(text: &str) -> Result<Index, String> {
             index.standard
         ));
     }
+    for (group, title) in &index.groups {
+        if !is_word(group) || group == LOCAL_GROUP || group == RESERVED_GROUP {
+            return Err(format!(
+                "`[groups]` names {group:?}, and a group id is letters, digits, `.`, `_` and `-`, and neither {LOCAL_GROUP} nor {RESERVED_GROUP}"
+            ));
+        }
+        if title.trim().is_empty() {
+            return Err(format!("`[groups]` gives {group} an empty title"));
+        }
+    }
     for (id, group) in &index.rules {
         if !is_word(id) || !is_word(group) {
             return Err(format!(
                 "it maps {id:?} to {group:?}, and a rule id and a group id are each letters, digits, `.`, `_` and `-`"
+            ));
+        }
+        if !index.groups.contains_key(group) {
+            return Err(format!(
+                "it puts {id} in the group {group}, to which `[groups]` gives no title"
+            ));
+        }
+    }
+    let mut pinned = BTreeSet::new();
+    for entry in &index.pin {
+        Pin::from_entry(entry, Path::new(""))?;
+        if !index.rules.contains_key(&entry.rule) {
+            return Err(format!(
+                "a pin names the rule {}, which `[rules]` lacks",
+                entry.rule
+            ));
+        }
+        if !pinned.insert((entry.rule.as_str(), entry.file.as_str())) {
+            return Err(format!(
+                "two pins name the rule {} and the file {}",
+                entry.rule, entry.file
             ));
         }
     }
@@ -133,7 +219,7 @@ pub(super) fn read(
         at(
             "index_invalid",
             format!(
-                "the index {}: {message}; write it again with scripts/write-index",
+                "the index {}: {message}; write it again with crumbkit/trew's scripts/write-index",
                 path.display()
             ),
         )

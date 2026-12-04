@@ -20,7 +20,7 @@ repository = "acme/widgets"
 set = "acme/standards"
 
 [[adopt]]
-file = "rust-standards.toml"
+file = "example-standards.toml"
 
 [[rule]]
 id = "readme"
@@ -44,13 +44,13 @@ max_age_days = 30
 "#;
 
 /// The adoption file that standards.toml adopts.
-const ADOPTION: &str = "schema = \"rust-standards/adoption/v1\"\n[[binding]]\nrule = \"BASE-3\"\nchecks = [\"$ true\"]\n";
+const ADOPTION: &str = "schema = \"example-standards/adoption/v1\"\n[[binding]]\nrule = \"BASE-3\"\nchecks = [\"$ true\"]\n";
 
 /// Returns a directory that holds only the adopted file, so the
 /// standards.toml text comes from the caller.
 fn repository() -> tempfile::TempDir {
     let dir = tempfile::tempdir().unwrap();
-    std::fs::write(dir.path().join("rust-standards.toml"), ADOPTION).unwrap();
+    std::fs::write(dir.path().join("example-standards.toml"), ADOPTION).unwrap();
     dir
 }
 
@@ -58,7 +58,7 @@ fn repository() -> tempfile::TempDir {
 fn parse_reads_standards_from_text_with_its_adopted_files_and_every_review() {
     let dir = repository();
     let standards = trew::parse(dir.path(), STANDARDS).unwrap();
-    assert_eq!(standards.adopted, [Path::new("rust-standards.toml")]);
+    assert_eq!(standards.adopted, [Path::new("example-standards.toml")]);
     let readme = standards.rule("local/readme").unwrap();
     let by: Vec<&str> = readme
         .reviews
@@ -110,7 +110,7 @@ fn results_built_in_memory_are_judged_without_a_file() {
     assert_eq!(verdict("local/licence"), Verdict::Over);
     assert_eq!(verdict("scan/secrets"), Verdict::Within);
     assert_eq!(verdict("local/readme"), Verdict::Within);
-    assert_eq!(verdict("rust-standards/BASE-3"), Verdict::NoRun);
+    assert_eq!(verdict("example-standards/BASE-3"), Verdict::NoRun);
 }
 
 #[test]

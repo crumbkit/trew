@@ -1,4 +1,4 @@
-schema = "rust-standards/adoption/v1"
+schema = "example-standards/adoption/v1"
 standards = { version = "0.1.0", commit = "375a165a6da33aef97c8ead85f52dfe2756947bf" }
 profiles = ["base", "cli"]
 
