@@ -55,8 +55,12 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
 # extract <repository> <commit> copies the repository's tree at the commit
-# into $work/<repository>.
+# into $work/<repository>. It checks the commit first, because the
+# pipeline's status is tar's, and tar exits 0 on the empty input that a
+# failed `git archive` leaves it.
 extract() {
+  git -C "$dir/$1" cat-file -e "$2^{commit}" 2>/dev/null ||
+    refuse "cannot read $1 at $2 in $dir/$1; fetch it first"
   mkdir "$work/$1"
   git -C "$dir/$1" archive --format=tar "$2" | tar -x -C "$work/$1" ||
     refuse "cannot read $1 at $2 in $dir/$1; fetch it first"

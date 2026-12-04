@@ -19,6 +19,8 @@ mod layout;
 mod out;
 #[path = "cli/outcomes.rs"]
 mod outcomes;
+#[path = "cli/refresh_standards.rs"]
+mod refresh_standards;
 #[path = "cli/results.rs"]
 mod results;
 #[path = "cli/support.rs"]
