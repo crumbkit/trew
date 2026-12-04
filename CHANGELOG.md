@@ -28,4 +28,6 @@
 - trew's standards.toml declares one rule for each CI lane on main, and
   CI's `compliance` job uploads trew's own report as the artifact
   `compliance` on each push to main, written from the lanes' results by
-  scripts/compliance-results.sh (ADR 4).
+  scripts/compliance-results.sh (ADR 4). The daily advisory check runs in
+  its own workflow, advisories.yml, so that no scheduled run of ci.yml
+  hides the report.

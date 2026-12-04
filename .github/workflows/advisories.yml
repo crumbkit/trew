@@ -1,0 +1,45 @@
+# The advisory check of the Rust standards (BASE-29), from templates/ci.yml
+# of crumbkit/rust-standards. It runs in a workflow of its own because it
+# runs daily: compliance-site reads trew's report from the newest run of
+# ci.yml on main, and a scheduled run of ci.yml would upload no report and
+# hide the last one (ADR 4). rust-standards.toml records the lane in its
+# `lanes` decision (BASE-25).
+name: Advisories
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "43 6 * * *"
+  workflow_dispatch:
+
+# The job grants only the permissions it needs.
+permissions: {}
+
+# A new push or schedule cancels the run still checking the same branch,
+# because the newer run checks the same dependencies and the newest
+# advisories.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  advisories:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read # actions/checkout reads the repository.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install
+      - uses: taiki-e/install-action@cfdb7ed4ccc7c7dce37759eae89dc5674b469b39 # v2.90.3
+        with:
+          tool: cargo-deny@0.20.2
+          fallback: none
+      - name: advisories
+        run: cargo deny --locked check advisories

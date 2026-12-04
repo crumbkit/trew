@@ -1,15 +1,15 @@
-# The pull-request lane and the scheduled advisory check of the Rust
-# standards, from templates/ci.yml of crumbkit/rust-standards, and trew's own
-# jobs after them. rust-standards.toml records the lanes in its `lanes`
-# decision (BASE-25).
+# The pull-request lane of the Rust standards, from templates/ci.yml of
+# crumbkit/rust-standards, and trew's own jobs after it. The standards'
+# scheduled advisory check runs in advisories.yml, so that every run of this
+# workflow on main is a push or a manual run, which runs the `compliance`
+# job (ADR 4). rust-standards.toml records the lanes in its `lanes` decision
+# (BASE-25).
 name: CI
 
 on:
   pull_request:
   push:
     branches: [main]
-  schedule:
-    - cron: "43 6 * * *"
   workflow_dispatch:
 
 # Each job grants only the permissions it needs.
@@ -33,7 +33,6 @@ env:
 
 jobs:
   lane:
-    if: github.event_name != 'schedule'
     permissions:
       contents: read # actions/checkout reads the repository.
     uses: crumbkit/rust-standards/.github/workflows/rust-lane.yml@375a165a6da33aef97c8ead85f52dfe2756947bf
@@ -47,7 +46,6 @@ jobs:
   # compliance-site's `build` reads the report trew writes for the fixture
   # repository and its results file, at the commit COMPLIANCE_SITE_REV names.
   contract:
-    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -117,33 +115,17 @@ jobs:
           BASE: ${{ steps.baseline.outputs.tag }}
         run: cargo semver-checks --package trew --baseline-rev "$BASE"
 
-  advisories:
-    if: github.event_name != 'pull_request'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: read # actions/checkout reads the repository.
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - run: rustup toolchain install
-      - uses: taiki-e/install-action@cfdb7ed4ccc7c7dce37759eae89dc5674b469b39 # v2.90.3
-        with:
-          tool: cargo-deny@0.20.2
-          fallback: none
-      - name: advisories
-        run: cargo deny --locked check advisories
-
   # trew's own report, which compliance-site's `github-artifact` source
-  # reads from the newest run on main. Each CI lane on main is a rule of
-  # standards.toml, and scripts/compliance-results.sh turns each lane job's
-  # result into that rule's result (ADR 4). It runs whatever the lanes'
-  # results, so a failing lane shows as a failing rule on the page.
+  # reads from the newest run on main. Each lane of this workflow on main is
+  # a rule of standards.toml, and scripts/compliance-results.sh turns each
+  # lane job's result into that rule's result (ADR 4). It runs whatever the
+  # lanes' results, so a failing lane shows as a failing rule on the page,
+  # but not in a run that a newer push cancelled, whose report the newer
+  # run replaces.
   compliance:
-    needs: [lane, contract, advisories]
+    needs: [lane, contract]
     if: >-
-      always()
+      !cancelled()
       && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
       && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
@@ -163,10 +145,9 @@ jobs:
         env:
           LANE: ${{ needs.lane.result }}
           CONTRACT: ${{ needs.contract.result }}
-          ADVISORIES: ${{ needs.advisories.result }}
         run: |
           sh scripts/compliance-results.sh \
-            "lane=$LANE" "contract=$CONTRACT" "advisories=$ADVISORIES" > "$RUNNER_TEMP/results.json"
+            "lane=$LANE" "contract=$CONTRACT" > "$RUNNER_TEMP/results.json"
       - name: validate
         run: target/debug/trew validate
       - name: report

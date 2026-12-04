@@ -3,7 +3,7 @@
 # trew/results/v1 document on standard output. CI's `compliance` job runs it
 # with each job's result, as GitHub Actions reports it in `needs`:
 #
-#   sh scripts/compliance-results.sh lane=success contract=failure advisories=success
+#   sh scripts/compliance-results.sh lane=success contract=failure
 #
 # Each lane is the rule `local/<lane>` of standards.toml. `success` is
 # `pass`, `failure` is `fail`, and `cancelled` and `skipped` are `not_run`
@@ -14,7 +14,14 @@
 set -eu
 
 # The lanes that standards.toml declares a rule for, in the order printed.
-lanes="lane contract advisories"
+lanes="lane contract"
+
+# A result_<lane> inherited from the environment would count as a repeat of
+# that lane or stand in for a lane the arguments leave out, so only the
+# arguments set them.
+for lane in $lanes; do
+  unset "result_$lane"
+done
 
 refuse() {
   echo "compliance-results: $1" >&2
