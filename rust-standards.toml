@@ -18,18 +18,22 @@ profiles = ["base", "library", "cli", "child-process"]
 # on the terms the first pull request's review recommended. `owner` names
 # the role that decided, because this public repository names no person.
 
-# Accepted by the owner with the corrected wording.
+# Accepted by the owner with the corrected wording. The change that made
+# CI publish trew's own report later added the `compliance` line and moved
+# the `advisories` line to advisories.yml; the owner's acceptance above
+# predates both edits.
 [[decision]]
 id = "lanes"
 requirement = """
 - Lane: `lane` in .github/workflows/ci.yml, the shared lane at the commit this map names, with `library: true`, on each pull request and each push to main. Its budget is fifteen minutes, the job's timeout.
 - Lane: `contract` in .github/workflows/ci.yml, on each pull request and each push to main. It installs compliance-site at a pinned commit and runs tests/compliance_site.rs, which builds a compliance page from trew's report. Its budget is twenty minutes, most of it the install.
 - Lane: `semver` in .github/workflows/ci.yml, on each pull request once trew has a published release (LIB-7). It runs cargo-semver-checks against the newest `v<major>.<minor>.<patch>` release tag, never a prerelease. Its budget is fifteen minutes.
-- Lane: `advisories` in .github/workflows/ci.yml, on each push to main, daily at 06:43 UTC and on demand (BASE-29). It does not run on pull requests, and nothing waits for it.
+- Lane: `advisories` in .github/workflows/advisories.yml, on each push to main, daily at 06:43 UTC and on demand (BASE-29). It does not run on pull requests, and nothing waits for it. It has a workflow of its own so that ci.yml has no scheduled run on main, which would upload no report (ADR 4).
+- Lane: `compliance` in .github/workflows/ci.yml, on each push to main and each run started by hand on main, after `lane` and `contract` whatever their results, unless a newer push cancelled the run. It writes trew's own report from their results with scripts/compliance-results.sh and uploads it as the artifact `compliance`, which compliance-site reads. Nothing waits for it. Its budget is ten minutes.
 - Branch protection requires no check yet. The owner sets the required checks to `lane / lane`, `contract` and `semver` once the first pull request has run them.
 """
 purpose = "The shared lane checks what every crumbkit Rust project checks. The contract lane proves that the one consumer of trew's report still reads it, and the semver lane guards the library's API."
-realizations = [".github/workflows/ci.yml"]
+realizations = [".github/workflows/ci.yml", ".github/workflows/advisories.yml"]
 
 # Accepted by the owner with the corrected wording.
 [[decision]]
