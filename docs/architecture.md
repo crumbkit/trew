@@ -37,12 +37,15 @@ test keeps equal.
 
 - **Declarations.** `standards/file.rs` parses standards.toml with serde,
   refusing unknown keys, and keeps each value's position so a refusal
-  names its line. A path that standards.toml names, an adopted file or a
-  layout folder, must resolve under the repository's root, links
+  names its line. A path that standards.toml names, an adopted file, an
+  index or a layout folder, must resolve under the repository's root, links
   included. `standards/adoption.rs` reads the adoption maps, and
   `standards/concern.rs` gives each adopted rule its concern group from
   the copies under `crates/trew/standards/`, which are compiled into the
-  library and read once.
+  library and read once. `standards/index.rs` reads the index a
+  repository commits for a standard trew does not ship (ADR 6), and
+  `standards/adopt.rs` picks the embedded or committed index for each
+  map.
 - **Processes.** `git.rs` is the one module that starts a process: git,
   with fixed arguments, through crumbkit-process, in a process group of
   its own with a 30-second deadline and a 64 KiB limit on each stream.

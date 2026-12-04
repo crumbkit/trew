@@ -13,6 +13,8 @@ mod ci_results;
 mod commands;
 #[path = "cli/guide.rs"]
 mod guide;
+#[path = "cli/indexed_standard.rs"]
+mod indexed_standard;
 #[path = "cli/language_version.rs"]
 mod language_version;
 #[path = "cli/layout.rs"]
@@ -27,3 +29,5 @@ mod refresh_standards;
 mod results;
 #[path = "cli/support.rs"]
 mod support;
+#[path = "cli/write_index.rs"]
+mod write_index;

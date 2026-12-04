@@ -1,7 +1,8 @@
 //! The adoption maps of crumbkit's Rust, TypeScript and Swift standards
 //! (`rust-standards/adoption/v1`, `typescript-standards/adoption/v1` and
-//! `swift-standards/adoption/v1`), read into one rule per binding. The three
-//! share the shape of a `[[binding]]`.
+//! `swift-standards/adoption/v1`), and of any other standard whose index
+//! the repository commits (`<standard>/adoption/v1`), read into one rule
+//! per binding. They all share the shape of a `[[binding]]`.
 
 use serde::Deserialize;
 
@@ -53,6 +54,31 @@ pub(super) enum Unread {
     Invalid(String),
 }
 
+/// The end of every adoption map's `schema`, after its standard.
+const ADOPTION_V1: &str = "/adoption/v1";
+
+/// Returns the built-in standard whose adoption schema is `schema`, such
+/// as `rust-standards` for `rust-standards/adoption/v1`.
+pub(super) fn built_in(schema: &str) -> Option<&'static str> {
+    SCHEMAS
+        .iter()
+        .find(|(known, _)| *known == schema)
+        .map(|(_, standard)| *standard)
+}
+
+/// Returns true when `standard` is one of trew's built-in standards.
+pub(super) fn is_built_in(standard: &str) -> bool {
+    SCHEMAS.iter().any(|(_, known)| *known == standard)
+}
+
+/// Returns the standard that `schema` names when it is
+/// `<standard>/adoption/v1` and `<standard>` is a word.
+pub(super) fn standard_of(schema: &str) -> Option<&str> {
+    schema
+        .strip_suffix(ADOPTION_V1)
+        .filter(|standard| is_word(standard))
+}
+
 /// Returns the names of the schemas trew reads, for a refusal.
 pub(super) fn known() -> String {
     SCHEMAS
@@ -69,15 +95,21 @@ pub(super) fn known() -> String {
 /// map's other tables, such as decisions and exceptions, are not read, and
 /// a profile rule with no binding is not reported.
 pub(super) fn read(schema: &str, text: &str) -> Result<Vec<Rule>, Unread> {
-    let Some((_, group)) = SCHEMAS.iter().find(|(known, _)| *known == schema) else {
+    let Some(group) = built_in(schema) else {
         return Err(Unread::UnknownSchema(schema.to_owned()));
     };
+    read_as(group, text)
+}
+
+/// Reads `text`, an adoption map of `standard`, as [`read`] does, into
+/// rules of the group `standard`.
+pub(super) fn read_as(standard: &str, text: &str) -> Result<Vec<Rule>, Unread> {
     let map: Map = toml::from_str(text).map_err(|error| {
         Unread::Invalid(format!("it is not an adoption map: {}", error.message()))
     })?;
     map.binding
         .into_iter()
-        .map(|binding| rule(group, binding))
+        .map(|binding| rule(standard, binding))
         .collect()
 }
 

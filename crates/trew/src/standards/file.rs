@@ -79,6 +79,14 @@ pub(super) struct Adopt {
     /// The adopted file, from the repository's root, such as
     /// `rust-standards.toml`. It must stay inside the repository.
     pub(super) file: String,
+    /// The index of the file's standard, from the repository's root, such
+    /// as `standards/ruby-standards.toml`: each rule id with its concern
+    /// group, as `scripts/write-index` writes it. It must stay inside the
+    /// repository. A map of a standard trew does not ship needs one; a map
+    /// of rust-standards, typescript-standards or swift-standards takes
+    /// none, because trew embeds their indexes.
+    #[serde(default)]
+    pub(super) index: Option<String>,
 }
 
 /// One `[[rule]]` entry.

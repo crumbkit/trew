@@ -11,7 +11,7 @@ use std::process::{Command, Output};
 use crate::support::assert_exit;
 
 /// A commit no fixture clone holds.
-const UNKNOWN: &str = "0123456789abcdef0123456789abcdef01234567";
+pub(crate) const UNKNOWN: &str = "0123456789abcdef0123456789abcdef01234567";
 
 /// The language standards the script indexes, in the order it reads them.
 const STANDARDS: [&str; 3] = ["rust-standards", "typescript-standards", "swift-standards"];
@@ -20,13 +20,13 @@ const STANDARDS: [&str; 3] = ["rust-standards", "typescript-standards", "swift-s
 const BEFORE: &str = "# before the run\n";
 
 /// The repository's root.
-fn root() -> PathBuf {
+pub(crate) fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
 /// Runs git with `args` in `dir`, apart from the developer's git
 /// configuration, and checks that it succeeded.
-fn git(dir: &Path, args: &[&str]) -> String {
+pub(crate) fn git(dir: &Path, args: &[&str]) -> String {
     let output = Command::new("git")
         .args(args)
         .current_dir(dir)
@@ -67,7 +67,7 @@ fn commit(dir: &Path, files: &[(&str, &str)], removed: &[&str]) {
 /// Makes a new git repository at `dir` from `files` and returns its
 /// commit. Each repository first commits an old.txt that its last commit
 /// removes, so a test can drop an object the last commit does not use.
-fn clone_with(dir: &Path, files: &[(&str, &str)]) -> String {
+pub(crate) fn clone_with(dir: &Path, files: &[(&str, &str)]) -> String {
     std::fs::create_dir_all(dir).unwrap();
     git(dir, &["init", "--quiet", "--initial-branch=main"]);
     commit(dir, &[("old.txt", "removed later\n")], &[]);
@@ -96,11 +96,13 @@ impl Fixture {
     fn new() -> Self {
         let root = tempfile::tempdir().unwrap();
         std::fs::create_dir(root.path().join("scripts")).unwrap();
-        std::fs::copy(
-            self::root().join("scripts/refresh-standards"),
-            root.path().join("scripts/refresh-standards"),
-        )
-        .unwrap();
+        for script in ["refresh-standards", "write-index"] {
+            std::fs::copy(
+                self::root().join("scripts").join(script),
+                root.path().join("scripts").join(script),
+            )
+            .unwrap();
+        }
         let clones = tempfile::tempdir().unwrap();
         let standards = clone_with(
             &clones.path().join("standards"),
@@ -274,4 +276,43 @@ fn readable_commits_replace_the_groups_and_each_standards_index_naming_its_commi
     let fixture = Fixture::new();
     let output = fixture.run_readable();
     fixture.assert_written(&output);
+}
+
+#[test]
+fn each_index_refresh_standards_writes_keeps_the_format_of_the_committed_indexes() {
+    let fixture = Fixture::new();
+    let output = fixture.run_readable();
+    fixture.assert_written(&output);
+    for (name, commit) in STANDARDS.iter().zip(&fixture.languages) {
+        let written = std::fs::read_to_string(fixture.out().join(format!("{name}.toml"))).unwrap();
+        assert_eq!(
+            written,
+            format!(
+                "{}standard = \"{name}\"\nsource = \"crumbkit/{name}\"\ncommit = \"{commit}\"\ngroups_commit = \"{}\"\n\n[rules]\n\"BASE-1\" = \"language-version\"\n",
+                header(name),
+                fixture.standards
+            )
+        );
+    }
+}
+
+#[test]
+fn every_committed_built_in_index_has_the_header_and_keys_refresh_standards_writes() {
+    for name in STANDARDS {
+        let committed =
+            std::fs::read_to_string(root().join(format!("crates/trew/standards/{name}.toml")))
+                .unwrap();
+        let head = format!(
+            "{}standard = \"{name}\"\nsource = \"crumbkit/{name}\"\ncommit = \"",
+            header(name)
+        );
+        assert!(committed.starts_with(&head), "{name}: {committed}");
+    }
+}
+
+/// The comment refresh-standards writes at the top of the index of `name`.
+fn header(name: &str) -> String {
+    format!(
+        "# Written by scripts/refresh-standards from crumbkit/{name} at\n# `commit`, with bin/rule-groups of crumbkit/standards at\n# `groups_commit`. Each rule id of the standard's profiles names its\n# concern group. Do not edit; run the script.\n"
+    )
 }

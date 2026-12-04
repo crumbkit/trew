@@ -18,8 +18,8 @@
 //! - [`rules_report_v3`] writes the `rules/report/v3` document that
 //!   compliance-site builds its page from, and [`write_report`] replaces a
 //!   file with it in one rename.
-//! - [`standards_schema`] and [`results_schema`] describe the two files
-//!   trew reads.
+//! - [`standards_schema`], [`index_schema`] and [`results_schema`]
+//!   describe the files trew reads.
 //!
 //! The library reads no clock and no environment variable; the `trew`
 //! command in the `trew-cli` crate passes them in.
@@ -52,7 +52,7 @@ pub use self::results::{
     Supplied, read_results,
 };
 pub use self::rule::{DEFAULT_MAX_AGE_DAYS, Group, MAX_AGE_DAYS_CAP, Reviewed, Rule};
-pub use self::schemas::{results_schema, standards_schema};
+pub use self::schemas::{index_schema, results_schema, standards_schema};
 pub use self::standards::{
     LAYOUT_WARN_PERCENT, LOCAL_GROUP, Layout, STANDARDS_FILE, STANDARDS_SCHEMA, STARTER,
     SizeWarning, Standards, StandardsError, StandardsWarning, parse, read, size_warnings,

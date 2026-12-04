@@ -67,8 +67,10 @@ schema = "rust-standards/adoption/v1"
 trew reads `schema` to choose the reader, and each `[[binding]]` in the
 map becomes one rule, such as `rust-standards/BASE-50`. The standard's
 [adoption.md](https://github.com/crumbkit/rust-standards/blob/main/adoption.md)
-says how to write bindings. A team that adopts no standard drops
-`[[adopt]]`.
+says how to write bindings. A standard trew does not ship also needs its
+index, committed and named in `index`, as
+[concern-groups.md](standards-toml/concern-groups.md#a-committed-index)
+says. A team that adopts no standard drops `[[adopt]]`.
 
 ## 3. Write a rule and its check
 

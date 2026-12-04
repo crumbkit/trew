@@ -6,18 +6,20 @@
 //! crumbkit/standards' groups.toml, and one index per standard,
 //! `crates/trew/standards/<standard>.toml`, which maps each rule id to its
 //! group. scripts/refresh-standards writes all of them from named commits,
-//! and each file names its commit. A rule added to a standard after that
-//! commit reaches reports only after the script runs again and trew is
-//! released.
+//! with scripts/write-index for each index, and each file names its commit.
+//! A rule added to a standard after that commit reaches reports only after
+//! the script runs again and trew is released. A standard trew does not
+//! embed is looked up in the index its repository commits (index.rs).
 //!
 //! The files are read once, on first use. A copy that does not parse reads
 //! as empty, so no rule gets a concern group; the tests read every copy and
 //! fail first, and the next step is to run the script again.
 
-use std::collections::BTreeMap;
 use std::sync::LazyLock;
 
 use serde::Deserialize;
+
+use super::index::Index;
 
 #[cfg(test)]
 mod tests;
@@ -59,23 +61,9 @@ struct GroupsFile {
     group: Vec<SharedGroup>,
 }
 
-/// trew's index of one standard.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-pub(super) struct Index {
-    /// The standard, such as `rust-standards`, which its rules' group is.
-    pub(super) standard: String,
-    /// The standard's commit that the index was written from.
-    pub(super) commit: String,
-    /// The commit of crumbkit/standards whose bin/rule-groups wrote it.
-    pub(super) groups_commit: String,
-    /// Each rule id with its concern group's id.
-    #[serde(default)]
-    pub(super) rules: BTreeMap<String, String>,
-}
-
 /// What trew's index says about one rule of a standard.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) enum Lookup {
+pub(crate) enum Lookup {
     /// The index names the rule's concern group.
     Group(String),
     /// The index of the standard, written from `commit`, lacks the rule.
@@ -134,10 +122,5 @@ pub(super) fn lookup(standard: &str, id: &str) -> Lookup {
     let Some(index) = indexes().iter().find(|index| index.standard == standard) else {
         return Lookup::NoIndex;
     };
-    index.rules.get(id).map_or_else(
-        || Lookup::Missing {
-            commit: index.commit.clone(),
-        },
-        |group| Lookup::Group(group.clone()),
-    )
+    index.lookup(id)
 }
