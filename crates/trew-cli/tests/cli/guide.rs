@@ -8,7 +8,7 @@ use std::process::Command;
 
 use serde_json::Value;
 
-use crate::support::{assert_exit, json_of, repository, trew};
+use crate::support::{assert_exit, clone_of, json_of, repository, trew};
 
 /// Returns the path of `relative` from the repository's root.
 fn root_file(relative: &str) -> PathBuf {
@@ -191,6 +191,31 @@ fn the_guides_standards_toml_example_validates() {
 fn the_guides_example_without_its_layout_folders_is_refused() {
     let dir = guide_repository(false);
     let output = trew(dir.path(), &["validate"]);
+    assert_exit(&output, 1);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        stderr.contains("trew::standards::layout_missing"),
+        "{stderr}"
+    );
+}
+
+#[test]
+fn a_fresh_clone_keeps_layout_folders_that_hold_a_file_and_validates() {
+    let dir = guide_repository(true);
+    let clone = clone_of(dir.path());
+    let output = trew(clone.path(), &["validate"]);
+    assert_exit(&output, 0);
+}
+
+#[test]
+fn a_fresh_clone_loses_empty_layout_folders_and_is_refused() {
+    let dir = guide_repository(false);
+    std::fs::create_dir_all(dir.path().join("docs/plans")).unwrap();
+    std::fs::create_dir_all(dir.path().join("docs/adr")).unwrap();
+    let output = trew(dir.path(), &["validate"]);
+    assert_exit(&output, 0);
+    let clone = clone_of(dir.path());
+    let output = trew(clone.path(), &["validate"]);
     assert_exit(&output, 1);
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(

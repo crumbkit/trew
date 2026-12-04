@@ -98,9 +98,10 @@ ones, because trew uses the newest.
 `[layout]` names the folders of plans, architecture decision records and
 docs, and `max_words`, the size at which a Markdown file there becomes a
 folder of the same name with an `index.md`. Each folder must exist, or
-`trew validate` refuses the file. `trew validate` warns about a file past
-80% of `max_words`; size never fails a run. trew's own layout is in
-[layout.md](layout.md).
+`trew validate` refuses the file. Git keeps no empty folder, so put a
+file, such as a `README.md`, in each one, or a fresh checkout in CI
+fails. `trew validate` warns about a file past 80% of `max_words`; size
+never fails a run. trew's own layout is in [layout.md](layout.md).
 
 Check the whole file with:
 

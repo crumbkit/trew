@@ -35,6 +35,17 @@ pub(crate) fn repository(files: &[(&str, &str)]) -> tempfile::TempDir {
     dir
 }
 
+/// Clones the repository at `dir` into a new folder, as a fresh CI
+/// checkout does, so only what git kept is there.
+pub(crate) fn clone_of(dir: &Path) -> tempfile::TempDir {
+    let clone = tempfile::tempdir().unwrap();
+    git(
+        clone.path(),
+        &["clone", "--quiet", &dir.display().to_string(), "."],
+    );
+    clone
+}
+
 /// The date of the fixture's in-date review, which [`fixture_repository`]
 /// replaces with today's date so that review never goes stale.
 const FIXTURE_REVIEWED_ON: &str = "on = 2026-06-01\n";
