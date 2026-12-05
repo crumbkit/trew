@@ -61,6 +61,66 @@ fn trews_own_rules_include_the_crumbkit_rules_of_each_crumbkit_crate_it_uses() {
     }
 }
 
+/// Returns the `profiles` that crumbkit-standards.toml adopts, sorted.
+fn adopted_profiles() -> Vec<String> {
+    let text = std::fs::read_to_string(root().join("crumbkit-standards.toml")).unwrap();
+    let line = text
+        .lines()
+        .find(|line| line.starts_with("profiles = ["))
+        .expect("crumbkit-standards.toml gives `profiles` on one line");
+    let mut profiles: Vec<String> = line
+        .split('"')
+        .skip(1)
+        .step_by(2)
+        .map(str::to_owned)
+        .collect();
+    profiles.sort();
+    profiles
+}
+
+/// Returns each crumbkit crate that a package of the workspace names as a
+/// normal or build dependency, sorted: the crates whose profiles KIT-7
+/// asks trew to adopt. A dev-dependency such as crumbkit-test needs none.
+fn crumbkit_dependencies() -> Vec<String> {
+    let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".to_owned());
+    let output = std::process::Command::new(cargo)
+        .args([
+            "metadata",
+            "--format-version",
+            "1",
+            "--no-deps",
+            "--offline",
+        ])
+        .current_dir(root())
+        .output()
+        .unwrap();
+    assert_exit(&output, 0);
+    let metadata: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    let mut crates: Vec<String> = metadata["packages"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .flat_map(|package| package["dependencies"].as_array().unwrap())
+        .filter(|dependency| dependency["kind"].is_null() || dependency["kind"] == "build")
+        .filter_map(|dependency| dependency["name"].as_str())
+        .filter(|name| *name == "crumbkit" || name.starts_with("crumbkit-"))
+        .map(str::to_owned)
+        .collect();
+    crates.sort();
+    crates.dedup();
+    crates
+}
+
+#[test]
+fn crumbkit_standards_toml_adopts_the_profile_of_each_crumbkit_crate_trews_packages_use() {
+    assert_eq!(
+        adopted_profiles(),
+        crumbkit_dependencies(),
+        "KIT-7: crumbkit-standards.toml's `profiles` names each crumbkit crate \
+         that crates/*/Cargo.toml names as a normal or build dependency"
+    );
+}
+
 #[test]
 fn a_doc_near_trews_max_words_warns() {
     let standards = std::fs::read_to_string(root().join("standards.toml")).unwrap();
