@@ -245,13 +245,11 @@ fn an_unknown_commit_of_the_standard_stops_with_2_naming_it_and_prints_nothing()
     ]);
     let stderr = assert_refused(&output);
     let folder = clones.dir.path().join("example-standards");
-    assert!(
-        stderr.contains(&format!(
-            "write-index: cannot read example-standards at {UNKNOWN} in {}; fetch it first\n",
-            folder.display()
-        )),
-        "{stderr}"
+    let line = format!(
+        "write-index: cannot read example-standards at {UNKNOWN} in {}; fetch it first",
+        folder.display()
     );
+    assert!(stderr.lines().any(|said| said == line), "{stderr}");
 }
 
 #[test]
@@ -263,13 +261,11 @@ fn an_unknown_standards_commit_stops_with_2_naming_it_and_prints_nothing() {
     ]);
     let stderr = assert_refused(&output);
     let folder = clones.dir.path().join("standards");
-    assert!(
-        stderr.contains(&format!(
-            "write-index: cannot read standards at {UNKNOWN} in {}; fetch it first\n",
-            folder.display()
-        )),
-        "{stderr}"
+    let line = format!(
+        "write-index: cannot read standards at {UNKNOWN} in {}; fetch it first",
+        folder.display()
     );
+    assert!(stderr.lines().any(|said| said == line), "{stderr}");
 }
 
 /// Commits the standards clone without `file`, and returns the commit.
