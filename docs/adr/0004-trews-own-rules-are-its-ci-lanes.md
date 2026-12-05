@@ -2,7 +2,8 @@
 
 Status: accepted; [ADR 5](0005-trews-own-report-carries-its-language-version-rule.md)
 supersedes the part that says the report comes from the lanes' results
-alone.
+alone, and [ADR 8](0008-crumbkit-rules-a-lane-checks-take-its-result.md)
+the part that gives a lane's result only to its own rule.
 
 ## Decision
 

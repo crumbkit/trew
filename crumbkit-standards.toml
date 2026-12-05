@@ -1,0 +1,80 @@
+# trew's adoption map of crumbkit's standard (docs/standards/adoption.md of
+# https://github.com/crumbkit/crumbkit). `standards` names the crumbkit
+# version that trew's packages name and that version's release tag commit,
+# which is also the commit of the committed index, standards/crumbkit.toml.
+# Taking a new crumbkit release moves Cargo.lock, this table and the index
+# together.
+
+schema = "crumbkit/adoption/v1"
+standards = { version = "0.6.5", commit = "345875840f1149c9655afd554b6c69e1a499e551" }
+
+# trew-cli names crumbkit, and crumbkit-test as a dev-dependency, which the
+# crumbkit profile covers. trew names crumbkit-durable and crumbkit-process.
+# No package names crumbkit-skills (KIT-7).
+profiles = ["crumbkit", "crumbkit-durable", "crumbkit-process"]
+
+# One binding for each rule of the adopted profiles, so `trew report` lists
+# each rule with where trew meets it.
+
+[[binding]]
+rule = "KIT-1"
+owners = ["crates/trew-cli/src/lib.rs"]
+checks = [
+  "check_mounts, through crumbkit_test::conventions! in crates/trew-cli/tests/conventions.rs",
+  "`trew commands list --json --full --all --no-input`, `trew schemas list --json --full --all --no-input` and `trew schemas show --json --no-input -- <id>...` exit with 0, and `flightdeck open trew` loads trew",
+]
+note = "trew mounts crumbkit's commands list, schemas list and schemas show."
+
+[[binding]]
+rule = "KIT-2"
+owners = ["crates/trew-cli/src/lib.rs"]
+checks = ["check_help, check_document_ids and check_listings, through crumbkit_test::conventions! in crates/trew-cli/tests/conventions.rs"]
+note = "trew's run parses with crumbkit::parse_from, the form of parse that takes the arguments main.rs reads, and prints every result through crumbkit::finish."
+
+[[binding]]
+rule = "KIT-3"
+owners = ["crates/trew-cli/src/failure.rs"]
+checks = ["check_recoveries and check_twins, through crumbkit_test::conventions! in crates/trew-cli/tests/conventions.rs, and review of each new code's area"]
+note = "CliError implements crumbkit's Failure by hand, and each code's area is a noun such as standards or results."
+
+[[binding]]
+rule = "KIT-4"
+owners = ["crates/trew-cli/tests/golden/conventions/schemas"]
+checks = ["check_schema_goldens, through crumbkit_test::conventions! in crates/trew-cli/tests/conventions.rs"]
+note = "Each document's schema is pinned in a golden file under crates/trew-cli/tests/golden/conventions/schemas."
+
+[[binding]]
+rule = "KIT-5"
+owners = ["crates/trew-cli/src/lib.rs"]
+checks = ["check_help, check_effects and check_examples, through crumbkit_test::conventions! in crates/trew-cli/tests/conventions.rs"]
+note = "trew's Help gives every visible leaf an example, its effects and its document. `report --out` is trew's one writing command; it is additive and idempotent, so it needs no --yes."
+
+[[binding]]
+rule = "KIT-6"
+owners = ["crates/trew-cli/tests/conventions.rs"]
+checks = ["crumbkit_test::conventions! runs every crumbkit-test check, and check_opt_outs pins the opt-outs in crates/trew-cli/tests/golden/conventions/opt-outs.txt"]
+note = "One Suite holds every check's inputs, and each opt-out is an Allow or an Unprovoked entry with a reason."
+
+[[binding]]
+rule = "KIT-7"
+owners = ["crumbkit-standards.toml", "crates/trew/Cargo.toml", "crates/trew-cli/Cargo.toml"]
+checks = ["crates/trew-cli/tests/cli/layout.rs compares `profiles` with the crumbkit crates with a profile that `cargo metadata --format-version 1 --no-deps` lists as normal or build dependencies, in the `lane` job, and requires the rules of the adopted profiles"]
+note = "profiles names crumbkit, crumbkit-durable and crumbkit-process, the crumbkit crates with a profile that trew's packages name."
+
+[[binding]]
+rule = "KIT-DUR-1"
+owners = ["crates/trew/src/files.rs"]
+checks = ["the KIT-DUR-1 entries of clippy.toml"]
+note = "files.rs writes the report of --out through crumbkit_durable::write_atomically, and no other code renames, copies or links a file."
+
+[[binding]]
+rule = "KIT-DUR-2"
+owners = ["clippy.toml"]
+checks = ["the KIT-DUR-2 entries of clippy.toml"]
+note = "trew takes no file lock, and clippy.toml refuses one outside crumbkit_durable::PathLock."
+
+[[binding]]
+rule = "KIT-PROC-1"
+owners = ["crates/trew/src/git.rs"]
+checks = ["the PROC-1 entries of clippy.toml, which also refuse Command::new outside git.rs"]
+note = "git.rs runs git, the one child trew starts, through crumbkit_process::run."

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- trew takes crumbkit 0.6.5, and trew's own report holds the rules of
+  crumbkit's standard that trew adopts in crumbkit-standards.toml. CI's
+  `lane` job judges KIT-2, KIT-4, KIT-5, KIT-6, KIT-7, KIT-DUR-1,
+  KIT-DUR-2 and KIT-PROC-1, and a dated review in standards.toml judges
+  KIT-1 and KIT-3 (ADR 8).
 - `scripts/write-index` stops with 2 and names the crumbkit/standards
   commit when that commit lacks `groups.toml` or `bin/rule-groups`. Before,
   a missing `groups.toml` stopped with awk's error, and a missing

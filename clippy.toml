@@ -1,6 +1,10 @@
 # The union of the clippy.toml fragments of the base and child-process
-# profiles of the Rust standards. Each effect belongs to one owning module,
-# which suppresses the lint with #[expect] and a reason (BASE-5):
+# profiles of the Rust standards and the crumbkit-durable profile of
+# crumbkit's standard. std::fs::rename sits under BASE-5 and also serves
+# KIT-DUR-1. PROC-1's entries cover the std entries of the crumbkit-process
+# profile, and trew has no tokio, so the profile's tokio entries are left
+# out. Each effect belongs to one owning module, which suppresses the lint
+# with #[expect] and a reason (BASE-5):
 #
 # - the environment, the working directory and the clock: the entry point,
 #   crates/trew-cli/src/main.rs, which reads them once and passes values down;
@@ -49,6 +53,14 @@ disallowed-methods = [
     { path = "std::process::exit", reason = "return the exit code from main so destructors run" },
     # BASE-11
     { path = "std::thread::sleep", reason = "wait for an observable signal" },
+    # KIT-DUR-1
+    { path = "std::fs::copy", reason = "write files through files.rs, which calls crumbkit_durable::write_atomically" },
+    { path = "std::fs::hard_link", reason = "write files through files.rs, which calls crumbkit_durable::write_atomically" },
+    # KIT-DUR-2
+    { path = "std::fs::File::lock", reason = "lock through crumbkit_durable::PathLock" },
+    { path = "std::fs::File::try_lock", reason = "lock through crumbkit_durable::PathLock" },
+    { path = "std::fs::File::lock_shared", reason = "lock through crumbkit_durable::PathLock" },
+    { path = "std::fs::File::try_lock_shared", reason = "lock through crumbkit_durable::PathLock" },
     # PROC-1
     { path = "std::process::Command::new", reason = "start processes through git.rs" },
     { path = "std::process::Command::spawn", reason = "start processes through git.rs" },

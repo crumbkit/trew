@@ -10,3 +10,5 @@
   generated schemas in schemas/. Read the diff before you commit it.
 - rust-standards.toml records where trew departs from the Rust standards.
   A change that adds a departure records it there.
+- crumbkit-standards.toml binds the rules of crumbkit's standard to
+  trew's files. A change to a crumbkit dependency updates it.

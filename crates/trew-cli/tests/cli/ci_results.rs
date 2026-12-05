@@ -14,6 +14,19 @@ use crate::support::{assert_exit, json_of, trew};
 /// `compliance` job all name.
 const LANES: [&str; 2] = ["lane", "contract"];
 
+/// The rules of crumbkit's standard that the `lane` job's Clippy and tests
+/// check, which the script judges with that job's result, after the lanes.
+const LANE_CRUMBKIT_RULES: [&str; 8] = [
+    "crumbkit/KIT-2",
+    "crumbkit/KIT-4",
+    "crumbkit/KIT-5",
+    "crumbkit/KIT-6",
+    "crumbkit/KIT-7",
+    "crumbkit/KIT-DUR-1",
+    "crumbkit/KIT-DUR-2",
+    "crumbkit/KIT-PROC-1",
+];
+
 /// Returns the full name of each rule of trew's own standards.toml that a
 /// version pin judges, which `trew report` judges itself.
 fn pinned_rules() -> Vec<String> {
@@ -22,6 +35,18 @@ fn pinned_rules() -> Vec<String> {
         .rules
         .iter()
         .filter(|rule| !rule.pins.is_empty())
+        .map(trew::Rule::name)
+        .collect()
+}
+
+/// The full names of trew's rules that a `[[review]]` judges, such as the
+/// rules of crumbkit's standard that no lane checks.
+fn reviewed_rules() -> Vec<String> {
+    trew::read(&root())
+        .unwrap()
+        .rules
+        .iter()
+        .filter(|rule| !rule.reviews.is_empty())
         .map(trew::Rule::name)
         .collect()
 }
@@ -105,6 +130,38 @@ fn lane_states(report: &Value) -> Vec<(String, String)> {
         .collect()
 }
 
+/// Returns the states of the rows of `report` for the crumbkit rules that
+/// the `lane` job checks, by rule.
+fn lane_crumbkit_states(report: &Value) -> Vec<(String, String)> {
+    states(report)
+        .into_iter()
+        .filter(|(rule, _)| LANE_CRUMBKIT_RULES.contains(&rule.as_str()))
+        .collect()
+}
+
+/// Returns `(rule, state)` for each crumbkit rule the `lane` job checks,
+/// in the order [`states`] sorts them.
+fn each_lane_crumbkit_rule(state: &str) -> Vec<(String, String)> {
+    let mut rows: Vec<(String, String)> = LANE_CRUMBKIT_RULES
+        .iter()
+        .map(|rule| ((*rule).to_owned(), state.to_owned()))
+        .collect();
+    rows.sort();
+    rows
+}
+
+/// Returns the entries of the script's `document` for the crumbkit rules,
+/// which come after the lanes.
+fn crumbkit_entries(document: &Value) -> Vec<Value> {
+    document["rules"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|entry| entry["id"].as_str().unwrap().starts_with("crumbkit/"))
+        .cloned()
+        .collect()
+}
+
 #[test]
 fn the_script_writes_results_that_the_schema_and_trew_report_accept_for_every_result() {
     let document = document_of(&["lane=success", "contract=failure"]);
@@ -115,6 +172,10 @@ fn the_script_writes_results_that_the_schema_and_trew_report_accept_for_every_re
     assert!(problems.is_empty(), "{problems:#?}");
     assert_eq!(skipped["rules"][0]["code"], "trew::lanes::skipped");
     assert_eq!(skipped["rules"][1]["code"], "trew::lanes::cancelled");
+    for entry in crumbkit_entries(&skipped) {
+        assert_eq!(entry["result"], "not_run", "{entry}");
+        assert_eq!(entry["code"], "trew::lanes::skipped", "{entry}");
+    }
 
     let dir = tempfile::tempdir().unwrap();
     let results = dir.path().join("results.json");
@@ -131,6 +192,10 @@ fn the_script_writes_results_that_the_schema_and_trew_report_accept_for_every_re
             ("local/lane".to_owned(), "current".to_owned()),
         ]
     );
+    assert_eq!(
+        lane_crumbkit_states(&json_of(&output)),
+        each_lane_crumbkit_rule("current")
+    );
 
     std::fs::write(&results, skipped.to_string()).unwrap();
     let output = trew(
@@ -145,6 +210,40 @@ fn the_script_writes_results_that_the_schema_and_trew_report_accept_for_every_re
             ("local/lane".to_owned(), "not_readable".to_owned()),
         ]
     );
+    assert_eq!(
+        lane_crumbkit_states(&json_of(&output)),
+        each_lane_crumbkit_rule("not_readable")
+    );
+}
+
+#[test]
+fn a_failing_lane_job_fails_the_crumbkit_rules_it_checks_and_a_passing_one_passes_them() {
+    let failed = document_of(&["lane=failure", "contract=success"]);
+    let problems = schema_problems(&failed);
+    assert!(problems.is_empty(), "{problems:#?}");
+    let entries = crumbkit_entries(&failed);
+    assert_eq!(entries.len(), LANE_CRUMBKIT_RULES.len(), "{failed}");
+    for entry in &entries {
+        assert_eq!(entry["result"], "fail", "{entry}");
+    }
+
+    let dir = tempfile::tempdir().unwrap();
+    let results = dir.path().join("results.json");
+    std::fs::write(&results, failed.to_string()).unwrap();
+    let output = trew(
+        &root(),
+        &["report", "--results", results.to_str().unwrap(), "--json"],
+    );
+    assert_exit(&output, 0);
+    assert_eq!(
+        lane_crumbkit_states(&json_of(&output)),
+        each_lane_crumbkit_rule("failing")
+    );
+
+    let passed = document_of(&["lane=success", "contract=failure"]);
+    for entry in crumbkit_entries(&passed) {
+        assert_eq!(entry["result"], "pass", "{entry}");
+    }
 }
 
 #[test]
@@ -181,7 +280,8 @@ fn the_script_refuses_a_repeated_lane_and_admits_each_lane_once() {
 }
 
 #[test]
-fn trews_standards_toml_declares_exactly_the_lanes_the_script_judges() {
+fn trews_standards_toml_declares_the_rules_the_script_judges_and_otherwise_only_pinned_or_reviewed_rules()
+ {
     let output = trew(&root(), &["list", "--json"]);
     assert_exit(&output, 0);
     let mut declared: Vec<String> = json_of(&output)["data"]
@@ -191,12 +291,29 @@ fn trews_standards_toml_declares_exactly_the_lanes_the_script_judges() {
         .map(|row| row["rule"].as_str().unwrap().to_owned())
         .collect();
     declared.sort();
-    let mut lanes: Vec<String> = LANES.iter().map(|lane| format!("local/{lane}")).collect();
-    lanes.sort();
-    let mut expected: Vec<String> = lanes.iter().cloned().chain(pinned_rules()).collect();
+    let mut judged_rules: Vec<String> = LANES
+        .iter()
+        .map(|lane| format!("local/{lane}"))
+        .chain(LANE_CRUMBKIT_RULES.iter().map(|rule| (*rule).to_owned()))
+        .collect();
+    judged_rules.sort();
+    let reviewed = reviewed_rules();
+    let local: Vec<&String> = reviewed
+        .iter()
+        .filter(|rule| rule.starts_with("local/"))
+        .collect();
+    assert!(
+        local.is_empty(),
+        "a lane's rule takes its job's result, not a review: {local:?}"
+    );
+    let mut expected: Vec<String> = judged_rules
+        .iter()
+        .cloned()
+        .chain(pinned_rules())
+        .chain(reviewed)
+        .collect();
     expected.sort();
     assert_eq!(declared, expected);
-    let expected = lanes;
     let document = document_of(&["lane=success", "contract=success"]);
     let mut judged: Vec<String> = document["rules"]
         .as_array()
@@ -205,7 +322,7 @@ fn trews_standards_toml_declares_exactly_the_lanes_the_script_judges() {
         .map(|rule| rule["id"].as_str().unwrap().to_owned())
         .collect();
     judged.sort();
-    assert_eq!(judged, expected);
+    assert_eq!(judged, judged_rules);
 }
 
 #[test]
