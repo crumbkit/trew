@@ -244,10 +244,12 @@ fn an_unknown_commit_of_the_standard_stops_with_2_naming_it_and_prints_nothing()
         &format!("example-standards={UNKNOWN}"),
     ]);
     let stderr = assert_refused(&output);
-    assert!(
-        stderr.contains(&format!("cannot read example-standards at {UNKNOWN}")),
-        "{stderr}"
+    let folder = clones.dir.path().join("example-standards");
+    let line = format!(
+        "write-index: cannot read example-standards at {UNKNOWN} in {}; fetch it first",
+        folder.display()
     );
+    assert!(stderr.lines().any(|said| said == line), "{stderr}");
 }
 
 #[test]
@@ -258,9 +260,55 @@ fn an_unknown_standards_commit_stops_with_2_naming_it_and_prints_nothing() {
         &format!("example-standards={}", clones.example),
     ]);
     let stderr = assert_refused(&output);
-    assert!(
-        stderr.contains(&format!("cannot read standards at {UNKNOWN}")),
-        "{stderr}"
+    let folder = clones.dir.path().join("standards");
+    let line = format!(
+        "write-index: cannot read standards at {UNKNOWN} in {}; fetch it first",
+        folder.display()
+    );
+    assert!(stderr.lines().any(|said| said == line), "{stderr}");
+}
+
+/// Commits the standards clone without `file`, and returns the commit.
+fn standards_without(clones: &Clones, file: &str) -> String {
+    let standards = clones.dir.path().join("standards");
+    std::fs::remove_file(standards.join(file)).unwrap();
+    clone_with(&standards, &[])
+}
+
+// The twin of the next two tests is
+// readable_commits_print_a_version_2_index_that_trew_reads_with_each_rules_group_title_and_pin,
+// whose standards commit holds both files.
+#[test]
+fn a_standards_commit_without_groups_toml_stops_with_2_naming_the_commit() {
+    let clones = Clones::new();
+    let commit = standards_without(&clones, "groups.toml");
+    let output = clones.run(&[
+        &format!("standards={commit}"),
+        &format!("example-standards={}", clones.example),
+    ]);
+    let stderr = assert_refused(&output);
+    assert_eq!(
+        stderr,
+        format!(
+            "write-index: standards at {commit} has no groups.toml; name a crumbkit/standards commit that has one\n"
+        )
+    );
+}
+
+#[test]
+fn a_standards_commit_without_rule_groups_stops_with_2_naming_the_commit() {
+    let clones = Clones::new();
+    let commit = standards_without(&clones, "bin/rule-groups");
+    let output = clones.run(&[
+        &format!("standards={commit}"),
+        &format!("example-standards={}", clones.example),
+    ]);
+    let stderr = assert_refused(&output);
+    assert_eq!(
+        stderr,
+        format!(
+            "write-index: standards at {commit} has no bin/rule-groups; name a crumbkit/standards commit that has one\n"
+        )
     );
 }
 

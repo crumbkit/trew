@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- `scripts/write-index` stops with 2 and names the crumbkit/standards
+  commit when that commit lacks `groups.toml` or `bin/rule-groups`. Before,
+  a missing `groups.toml` stopped with awk's error, and a missing
+  `bin/rule-groups` was reported as a refusal of the standard's commit.
+
 ## 0.2.0
 
 - trew names no language and no standard. Every standard reaches it
