@@ -29,7 +29,8 @@
 # trew reads the pins and judges them; this script does not check them.
 # It stops with 2 and prints nothing on standard output when an argument
 # is missing, repeated or unknown, a clone fails, a commit or any object
-# of its tree cannot be read, rule-groups fails, a group has no title,
+# of its tree cannot be read, the standards commit lacks groups.toml or
+# bin/rule-groups, rule-groups fails, a group has no title,
 # or pins.toml is not TOML, holds no pin, or holds a key other than `pin`.
 set -eu
 
@@ -118,6 +119,10 @@ extract() {
 }
 
 extract standards "$standards_commit"
+for file in groups.toml bin/rule-groups; do
+  [ -f "$work/standards/$file" ] ||
+    refuse "standards at $standards_commit has no $file; name a crumbkit/standards commit that has one"
+done
 extract "$standard" "$commit"
 sh "$work/standards/bin/rule-groups" "$work/$standard" "$work/standards/groups.toml" >"$work/groups" ||
   refuse "rule-groups refused $standard at $commit"
