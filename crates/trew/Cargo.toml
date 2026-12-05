@@ -23,10 +23,10 @@ toml = { version = "1.2.1", default-features = false, features = ["std", "parse"
 jiff = { version = "1.0.0", default-features = false, features = ["std", "serde"] }
 # crumbkit-process runs git, the one child trew starts, in a process group
 # of its own, within output limits and a deadline.
-crumbkit-process = { version = "0.6.4", default-features = false }
+crumbkit-process = { version = "0.6.5", default-features = false }
 # crumbkit-durable writes the report through a temporary file, a sync and a
 # rename, so a failed or killed write leaves the previous file.
-crumbkit-durable = { version = "0.6.3", default-features = false }
+crumbkit-durable = { version = "0.6.5", default-features = false }
 # schemars generates the JSON Schemas of standards.toml and the results
 # file from the types that read them.
 schemars = { version = "1.2.3", default-features = false, features = ["derive", "std"] }

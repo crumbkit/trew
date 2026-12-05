@@ -26,6 +26,18 @@ fn pinned_rules() -> Vec<String> {
         .collect()
 }
 
+/// The full names of trew's rules that a `[[review]]` judges, such as the
+/// rules of crumbkit's standard, which no lane reports on its own.
+fn reviewed_rules() -> Vec<String> {
+    trew::read(&root())
+        .unwrap()
+        .rules
+        .iter()
+        .filter(|rule| !rule.reviews.is_empty())
+        .map(trew::Rule::name)
+        .collect()
+}
+
 /// The repository's root.
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -181,7 +193,8 @@ fn the_script_refuses_a_repeated_lane_and_admits_each_lane_once() {
 }
 
 #[test]
-fn trews_standards_toml_declares_exactly_the_lanes_the_script_judges() {
+fn trews_standards_toml_declares_the_lanes_the_script_judges_and_otherwise_only_pinned_or_reviewed_rules()
+ {
     let output = trew(&root(), &["list", "--json"]);
     assert_exit(&output, 0);
     let mut declared: Vec<String> = json_of(&output)["data"]
@@ -193,7 +206,12 @@ fn trews_standards_toml_declares_exactly_the_lanes_the_script_judges() {
     declared.sort();
     let mut lanes: Vec<String> = LANES.iter().map(|lane| format!("local/{lane}")).collect();
     lanes.sort();
-    let mut expected: Vec<String> = lanes.iter().cloned().chain(pinned_rules()).collect();
+    let mut expected: Vec<String> = lanes
+        .iter()
+        .cloned()
+        .chain(pinned_rules())
+        .chain(reviewed_rules())
+        .collect();
     expected.sort();
     assert_eq!(declared, expected);
     let expected = lanes;

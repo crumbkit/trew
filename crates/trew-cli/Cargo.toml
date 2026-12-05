@@ -28,7 +28,7 @@ doc = false
 # report.
 trew = { workspace = true }
 # crumbkit parses the command line and prints every result.
-crumbkit = { version = "0.6.4", default-features = false, features = ["derive"] }
+crumbkit = { version = "0.6.5", default-features = false, features = ["derive"] }
 # clap's derive API declares the command tree. The binary chooses clap's
 # user-facing features: help, usage lines, error context and suggestions
 # for mistyped commands.
@@ -51,7 +51,7 @@ jiff = { version = "1.0.0", default-features = false, features = ["std"] }
 [dev-dependencies]
 # crumbkit-test holds the command tree, help, failure codes, recoveries,
 # twins and command reference to crumbkit's conventions.
-crumbkit-test = { version = "0.6.4", default-features = false }
+crumbkit-test = { version = "0.6.5", default-features = false }
 # The tests read the JSON trew prints and writes.
 serde_json = { version = "1.0.151", default-features = false, features = ["std"] }
 # The report test checks the report against Board's rules/report/v3 schema,
