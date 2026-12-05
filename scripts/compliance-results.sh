@@ -9,9 +9,10 @@
 # `pass`, `failure` is `fail`, and `cancelled` and `skipped` are `not_run`
 # with the code `trew::lanes::<result>`. The `lane` job's Clippy and tests
 # also check the crumbkit rules in `lane_rules`, so each of those, after the
-# lanes, takes the `lane` job's result the same way. The script refuses an unknown lane,
-# an unknown result, and a lane that is missing or given twice: it exits
-# with 2, says why on standard error and prints nothing on standard output.
+# lanes, takes the `lane` job's result the same way (ADR 8). The script
+# refuses an unknown lane, an unknown result, and a lane that is missing or
+# given twice: it exits with 2, says why on standard error and prints
+# nothing on standard output.
 # Every string it prints is fixed, so it needs no JSON escaping.
 set -eu
 
@@ -19,8 +20,8 @@ set -eu
 lanes="lane contract"
 
 # The crumbkit rules that the `lane` job's Clippy and tests check, in the
-# order printed. KIT-1, KIT-3 and KIT-7 are judged by review instead.
-lane_rules="KIT-2 KIT-4 KIT-5 KIT-6 KIT-DUR-1 KIT-DUR-2 KIT-PROC-1"
+# order printed. KIT-1 and KIT-3 are judged by review instead.
+lane_rules="KIT-2 KIT-4 KIT-5 KIT-6 KIT-7 KIT-DUR-1 KIT-DUR-2 KIT-PROC-1"
 
 # A result_<lane> inherited from the environment would count as a repeat of
 # that lane or stand in for a lane the arguments leave out, so only the

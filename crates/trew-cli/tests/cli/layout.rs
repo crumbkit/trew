@@ -78,10 +78,8 @@ fn adopted_profiles() -> Vec<String> {
     profiles
 }
 
-/// Returns each crumbkit crate that a package of the workspace names as a
-/// normal or build dependency, sorted: the crates whose profiles KIT-7
-/// asks trew to adopt. A dev-dependency such as crumbkit-test needs none.
-fn crumbkit_dependencies() -> Vec<String> {
+/// Returns `cargo metadata --format-version 1 --no-deps` for the workspace.
+fn workspace_metadata() -> serde_json::Value {
     let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".to_owned());
     let output = std::process::Command::new(cargo)
         .args([
@@ -95,7 +93,23 @@ fn crumbkit_dependencies() -> Vec<String> {
         .output()
         .unwrap();
     assert_exit(&output, 0);
-    let metadata: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    serde_json::from_slice(&output.stdout).unwrap()
+}
+
+/// The crumbkit crates that have a profile at crumbkit 0.6.5. A crumbkit
+/// crate outside this list has no rules for trew to adopt.
+const PROFILED_CRATES: [&str; 4] = [
+    "crumbkit",
+    "crumbkit-durable",
+    "crumbkit-process",
+    "crumbkit-skills",
+];
+
+/// Returns each crumbkit crate with a profile that a package of `metadata`
+/// names as a normal or build dependency, sorted: the crates whose profiles
+/// KIT-7 asks trew to adopt. A dev-dependency such as crumbkit-test needs
+/// none.
+fn crumbkit_dependencies(metadata: &serde_json::Value) -> Vec<String> {
     let mut crates: Vec<String> = metadata["packages"]
         .as_array()
         .unwrap()
@@ -103,7 +117,7 @@ fn crumbkit_dependencies() -> Vec<String> {
         .flat_map(|package| package["dependencies"].as_array().unwrap())
         .filter(|dependency| dependency["kind"].is_null() || dependency["kind"] == "build")
         .filter_map(|dependency| dependency["name"].as_str())
-        .filter(|name| *name == "crumbkit" || name.starts_with("crumbkit-"))
+        .filter(|name| PROFILED_CRATES.contains(name))
         .map(str::to_owned)
         .collect();
     crates.sort();
@@ -115,9 +129,29 @@ fn crumbkit_dependencies() -> Vec<String> {
 fn crumbkit_standards_toml_adopts_the_profile_of_each_crumbkit_crate_trews_packages_use() {
     assert_eq!(
         adopted_profiles(),
-        crumbkit_dependencies(),
+        crumbkit_dependencies(&workspace_metadata()),
         "KIT-7: crumbkit-standards.toml's `profiles` names each crumbkit crate \
          that crates/*/Cargo.toml names as a normal or build dependency"
+    );
+}
+
+#[test]
+fn the_kit_7_check_counts_only_crumbkit_crates_with_a_profile_and_admits_each_kind_it_needs() {
+    let metadata = json!({"packages": [
+        {"dependencies": [
+            {"name": "crumbkit", "kind": null},
+            {"name": "crumbkit-child", "kind": null},
+            {"name": "crumbkit-test", "kind": "dev"},
+        ]},
+        {"dependencies": [
+            {"name": "crumbkit-durable", "kind": "build"},
+            {"name": "crumbkit-skills", "kind": null},
+            {"name": "serde", "kind": null},
+        ]},
+    ]});
+    assert_eq!(
+        crumbkit_dependencies(&metadata),
+        ["crumbkit", "crumbkit-durable", "crumbkit-skills"]
     );
 }
 

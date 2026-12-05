@@ -34,10 +34,9 @@ index = "standards/crumbkit.toml"
 # scripts/compliance-results.sh, which writes the results file, and uploads
 # the report as the artifact `compliance` (ADR 4). A new lane gets a rule
 # here, a name in the script's list and a place in the job's `needs`. The
-# script also judges seven crumbkit rules with the `lane` job's result, as
-# the comment above the reviews says. The
-# advisories check runs in its own workflow, advisories.yml, so it has no
-# rule here.
+# script also judges eight crumbkit rules with the `lane` job's result, as
+# the comment above the reviews says (ADR 8). The advisories check runs in
+# its own workflow, advisories.yml, so it has no rule here.
 [[rule]]
 id = "lane"
 text = "The shared Rust lane passes on main: format, Clippy, tests, docs, features and dependency checks."
@@ -49,13 +48,13 @@ text = "compliance-site, at the commit ci.yml pins, builds a page from a trew re
 check = "the `contract` job of .github/workflows/ci.yml, through scripts/compliance-results.sh"
 
 # The `lane` job's Clippy and tests check KIT-2, KIT-4, KIT-5, KIT-6,
-# KIT-DUR-1, KIT-DUR-2 and KIT-PROC-1, so scripts/compliance-results.sh
-# gives each of them the `lane` job's result, as it gives `local/lane`. No
-# lane checks KIT-1, KIT-3 and KIT-7 in full, so each has a review here: the
-# review of crumbkit/trew#16, which adopted crumbkit 0.6.5's standard,
-# checked each against trew's code. A row turns stale after 90 days; nothing
-# in trew asks for a new review sooner, so a change to one of these rules
-# or to the code it binds needs one by hand.
+# KIT-7, KIT-DUR-1, KIT-DUR-2 and KIT-PROC-1, so
+# scripts/compliance-results.sh gives each of them the `lane` job's result,
+# as it gives `local/lane` (ADR 8). No lane checks KIT-1 and KIT-3 in full,
+# so each has a review here: the review of crumbkit/trew#16, which adopted
+# crumbkit 0.6.5's standard, checked each against trew's code. A row turns
+# stale after 90 days; nothing in trew asks for a new review sooner, so a
+# change to one of these rules or to the code it binds needs one by hand.
 
 [[review]]
 rule = "crumbkit/KIT-1"
@@ -64,10 +63,5 @@ on = 2026-12-05
 
 [[review]]
 rule = "crumbkit/KIT-3"
-by = "the review report of crumbkit/trew#16"
-on = 2026-12-05
-
-[[review]]
-rule = "crumbkit/KIT-7"
 by = "the review report of crumbkit/trew#16"
 on = 2026-12-05
