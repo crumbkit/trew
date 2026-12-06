@@ -56,7 +56,7 @@ crumbkit-test = { version = "0.6.5", default-features = false }
 serde_json = { version = "1.0.151", default-features = false, features = ["std"] }
 # The report test checks the report against Board's rules/report/v3 schema,
 # which uses draft 2020-12.
-jsonschema = { version = "0.61.2", default-features = false }
+jsonschema = { version = "0.63.2", default-features = false }
 # The layout tests read crumbkit-standards.toml.
 toml = { version = "1.2.1", default-features = false, features = ["std", "parse", "serde"] }
 # The tests build fixture repositories in temporary directories.
