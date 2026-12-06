@@ -61,34 +61,67 @@ fn trews_own_rules_include_the_crumbkit_rules_of_each_crumbkit_crate_it_uses() {
     }
 }
 
+/// The parts of crumbkit-standards.toml these tests read.
+#[derive(serde::Deserialize)]
+struct AdoptionMap {
+    standards: Standards,
+    profiles: Vec<String>,
+}
+
+/// The crumbkit release that crumbkit-standards.toml's `standards` names.
+#[derive(serde::Deserialize)]
+struct Standards {
+    version: String,
+    commit: String,
+}
+
+/// Returns trew's crumbkit-standards.toml.
+fn adoption_map() -> AdoptionMap {
+    let text = std::fs::read_to_string(root().join("crumbkit-standards.toml")).unwrap();
+    toml::from_str(&text).unwrap()
+}
+
 /// Returns the `profiles` that crumbkit-standards.toml adopts, sorted.
 fn adopted_profiles() -> Vec<String> {
-    let text = std::fs::read_to_string(root().join("crumbkit-standards.toml")).unwrap();
-    let line = text
-        .lines()
-        .find(|line| line.starts_with("profiles = ["))
-        .expect("crumbkit-standards.toml gives `profiles` on one line");
-    let mut profiles: Vec<String> = line
-        .split('"')
-        .skip(1)
-        .step_by(2)
-        .map(str::to_owned)
-        .collect();
+    let mut profiles = adoption_map().profiles;
     profiles.sort();
     profiles
 }
 
 /// Returns `cargo metadata --format-version 1 --no-deps` for the workspace.
 fn workspace_metadata() -> serde_json::Value {
-    let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".to_owned());
-    let output = std::process::Command::new(cargo)
-        .args([
-            "metadata",
-            "--format-version",
-            "1",
-            "--no-deps",
-            "--offline",
-        ])
+    cargo_metadata(&["--no-deps"])
+}
+
+/// Returns `cargo metadata` for the workspace with its dependencies, limited
+/// to the host's platform. A build fetches only the packages of the
+/// platform it builds for, so an offline read of every platform's packages
+/// fails where another platform's package was never fetched.
+fn resolved_metadata() -> serde_json::Value {
+    let output = std::process::Command::new(cargo())
+        .arg("-vV")
+        .output()
+        .unwrap();
+    assert_exit(&output, 0);
+    let version = String::from_utf8(output.stdout).unwrap();
+    let host = version
+        .lines()
+        .find_map(|line| line.strip_prefix("host: "))
+        .expect("`cargo -vV` names the host");
+    cargo_metadata(&["--filter-platform", host])
+}
+
+/// Returns the cargo that runs the tests.
+fn cargo() -> String {
+    std::env::var("CARGO").unwrap_or_else(|_| "cargo".to_owned())
+}
+
+/// Returns `cargo metadata --format-version 1 --offline` for the workspace,
+/// with the `extra` arguments.
+fn cargo_metadata(extra: &[&str]) -> serde_json::Value {
+    let output = std::process::Command::new(cargo())
+        .args(["metadata", "--format-version", "1", "--offline"])
+        .args(extra)
         .current_dir(root())
         .output()
         .unwrap();
@@ -131,7 +164,210 @@ fn crumbkit_standards_toml_adopts_the_profile_of_each_crumbkit_crate_trews_packa
         adopted_profiles(),
         crumbkit_dependencies(&workspace_metadata()),
         "KIT-7: crumbkit-standards.toml's `profiles` names each crumbkit crate \
-         that crates/*/Cargo.toml names as a normal or build dependency"
+         with a profile that crates/*/Cargo.toml names as a normal or build dependency"
+    );
+}
+
+/// A crumbkit package that Cargo.lock resolves: its name, its version and
+/// the commit its packaged `.cargo_vcs_info.json` names.
+struct Resolved {
+    name: String,
+    version: String,
+    commit: String,
+}
+
+/// Returns the name, the version and the source directory of each package
+/// with a profile that a workspace package of `metadata` resolves as a
+/// normal or build dependency. `metadata` is `cargo metadata` with
+/// dependencies, so it carries the `resolve` graph.
+fn resolved_crumbkit_packages(metadata: &serde_json::Value) -> Vec<(String, String, PathBuf)> {
+    let members = metadata["workspace_members"].as_array().unwrap();
+    let mut ids: Vec<&str> = metadata["resolve"]["nodes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|node| members.contains(&node["id"]))
+        .flat_map(|node| node["deps"].as_array().unwrap())
+        .filter(|dep| {
+            dep["dep_kinds"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|kind| kind["kind"].is_null() || kind["kind"] == "build")
+        })
+        .filter_map(|dep| dep["pkg"].as_str())
+        .collect();
+    ids.sort_unstable();
+    ids.dedup();
+    metadata["packages"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|package| ids.contains(&package["id"].as_str().unwrap()))
+        .filter(|package| PROFILED_CRATES.contains(&package["name"].as_str().unwrap()))
+        .map(|package| {
+            let manifest = Path::new(package["manifest_path"].as_str().unwrap());
+            (
+                package["name"].as_str().unwrap().to_owned(),
+                package["version"].as_str().unwrap().to_owned(),
+                manifest.parent().unwrap().to_owned(),
+            )
+        })
+        .collect()
+}
+
+/// Returns the `git.sha1` of the `.cargo_vcs_info.json` in the package
+/// source `dir`, which crates.io packages carry.
+fn packaged_commit(dir: &Path) -> String {
+    let path = dir.join(".cargo_vcs_info.json");
+    let text = std::fs::read_to_string(&path).unwrap_or_else(|error| {
+        panic!(
+            "cannot read {}: {error}; run `cargo fetch` so the package source is unpacked",
+            path.display()
+        )
+    });
+    let info: serde_json::Value = serde_json::from_str(&text).unwrap();
+    info["git"]["sha1"]
+        .as_str()
+        .unwrap_or_else(|| panic!("{} names no git.sha1", path.display()))
+        .to_owned()
+}
+
+/// Returns one message for each way a `resolved` package differs from the
+/// release that `standards` names: its version, or the commit it was
+/// packaged from.
+fn standards_drift(standards: &Standards, resolved: &[Resolved]) -> Vec<String> {
+    let mut drift = Vec::new();
+    for package in resolved {
+        let Resolved {
+            name,
+            version,
+            commit,
+        } = package;
+        if *version != standards.version {
+            drift.push(format!(
+                "crumbkit-standards.toml names version {} but Cargo.lock resolves {name} {version}",
+                standards.version
+            ));
+        }
+        if *commit != standards.commit {
+            drift.push(format!(
+                "crumbkit-standards.toml names commit {} but {name} {version} was packaged from commit {commit}",
+                standards.commit
+            ));
+        }
+    }
+    drift
+}
+
+#[test]
+fn crumbkit_standards_toml_names_the_version_and_commit_of_the_crumbkit_packages_cargo_lock_resolves()
+ {
+    let resolved: Vec<Resolved> = resolved_crumbkit_packages(&resolved_metadata())
+        .into_iter()
+        .map(|(name, version, dir)| Resolved {
+            name,
+            version,
+            commit: packaged_commit(&dir),
+        })
+        .collect();
+    let names: Vec<&str> = resolved
+        .iter()
+        .map(|package| package.name.as_str())
+        .collect();
+    assert_eq!(names.len(), adopted_profiles().len(), "{names:?}");
+    let drift = standards_drift(&adoption_map().standards, &resolved);
+    assert!(
+        drift.is_empty(),
+        "a crumbkit bump moves crumbkit-standards.toml's `standards` and the \
+         committed index with it: {drift:?}"
+    );
+}
+
+/// The release that the drift twins' maps name.
+fn standards(version: &str, commit: &str) -> Standards {
+    Standards {
+        version: version.to_owned(),
+        commit: commit.to_owned(),
+    }
+}
+
+/// A crumbkit 0.6.5 package that the drift twins resolve.
+fn crumbkit_0_6_5(commit: &str) -> Resolved {
+    Resolved {
+        name: "crumbkit".to_owned(),
+        version: "0.6.5".to_owned(),
+        commit: commit.to_owned(),
+    }
+}
+
+#[test]
+fn a_map_naming_an_older_crumbkit_version_than_cargo_lock_resolves_is_refused() {
+    let drift = standards_drift(&standards("0.6.4", "aaaa"), &[crumbkit_0_6_5("aaaa")]);
+    assert_eq!(
+        drift,
+        ["crumbkit-standards.toml names version 0.6.4 but Cargo.lock resolves crumbkit 0.6.5"]
+    );
+}
+
+#[test]
+fn a_map_naming_the_crumbkit_version_cargo_lock_resolves_is_admitted() {
+    let drift = standards_drift(&standards("0.6.5", "aaaa"), &[crumbkit_0_6_5("aaaa")]);
+    assert_eq!(drift, Vec::<String>::new());
+}
+
+#[test]
+fn a_map_naming_another_commit_than_the_crumbkit_package_was_packaged_from_is_refused() {
+    let drift = standards_drift(&standards("0.6.5", "aaaa"), &[crumbkit_0_6_5("bbbb")]);
+    assert_eq!(
+        drift,
+        [
+            "crumbkit-standards.toml names commit aaaa but crumbkit 0.6.5 was packaged from commit bbbb"
+        ]
+    );
+}
+
+#[test]
+fn a_map_naming_the_commit_the_crumbkit_package_was_packaged_from_is_admitted() {
+    let drift = standards_drift(&standards("0.6.5", "bbbb"), &[crumbkit_0_6_5("bbbb")]);
+    assert_eq!(drift, Vec::<String>::new());
+}
+
+#[test]
+fn the_drift_check_reads_the_crumbkit_packages_with_a_profile_that_workspace_packages_resolve() {
+    let metadata = json!({
+        "workspace_members": ["trew"],
+        "packages": [
+            {"id": "trew", "name": "trew", "version": "0.1.0", "manifest_path": "/w/Cargo.toml"},
+            {"id": "ck", "name": "crumbkit", "version": "0.6.5", "manifest_path": "/r/crumbkit-0.6.5/Cargo.toml"},
+            {"id": "ckd", "name": "crumbkit-durable", "version": "0.6.5", "manifest_path": "/r/crumbkit-durable-0.6.5/Cargo.toml"},
+            {"id": "ckt", "name": "crumbkit-test", "version": "0.6.5", "manifest_path": "/r/crumbkit-test-0.6.5/Cargo.toml"},
+            {"id": "ckm", "name": "crumbkit-markdown", "version": "0.6.5", "manifest_path": "/r/crumbkit-markdown-0.6.5/Cargo.toml"},
+        ],
+        "resolve": {"nodes": [
+            {"id": "trew", "deps": [
+                {"pkg": "ck", "dep_kinds": [{"kind": null}]},
+                {"pkg": "ckd", "dep_kinds": [{"kind": "build"}]},
+                {"pkg": "ckt", "dep_kinds": [{"kind": "dev"}]},
+                {"pkg": "ckm", "dep_kinds": [{"kind": null}]},
+            ]},
+            {"id": "ck", "deps": [{"pkg": "ckt", "dep_kinds": [{"kind": null}]}]},
+        ]},
+    });
+    assert_eq!(
+        resolved_crumbkit_packages(&metadata),
+        [
+            (
+                "crumbkit".to_owned(),
+                "0.6.5".to_owned(),
+                PathBuf::from("/r/crumbkit-0.6.5")
+            ),
+            (
+                "crumbkit-durable".to_owned(),
+                "0.6.5".to_owned(),
+                PathBuf::from("/r/crumbkit-durable-0.6.5")
+            ),
+        ]
     );
 }
 
