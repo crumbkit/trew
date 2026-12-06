@@ -60,7 +60,7 @@
           ]
         },
         "id": {
-          "description": "The rule's full name, `<group>/<id>`: a rule that standards.toml or\nan adopted file declares, such as `local/readme`, or a rule of a\n`[[group]]`, such as `scan/secrets`.",
+          "description": "The rule's full name, `<group>/<id>`: a rule that standards.toml or\nan adopted file declares, such as `local/readme`, or a rule of a\n`[[group]]`, such as `scan/secrets`. For a case of a `[[suite]]`, it\nis `<suite>/<case>`, such as `gates/lane`.",
           "type": "string"
         },
         "message": {
@@ -85,7 +85,7 @@
         },
         "text": {
           "default": null,
-          "description": "What the rule requires, for a rule of a `[[group]]`, which only the\nresults file describes. A declared rule takes its text from\nstandards.toml, so it gives none or a blank one. Blank means only\nspaces, tabs and line breaks.",
+          "description": "What the rule requires, for a rule of a `[[group]]`, which only the\nresults file describes. A declared rule takes its text from\nstandards.toml, and a suite's case has none, so each gives none or a\nblank one. Blank means only spaces, tabs and line breaks.",
           "type": [
             "string",
             "null"

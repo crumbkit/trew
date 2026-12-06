@@ -22,7 +22,7 @@ fn found(group: &str, id: &str, text: Option<&str>, outcome: Outcome) -> Found {
 
 /// Returns standards with one rule for each verdict, in the groups
 /// `example-standards`, `scan` and `local`.
-pub(super) fn standards() -> Standards {
+pub(crate) fn standards() -> Standards {
     let mut stale = Rule::new("example-standards", "BASE-50", "BASE-50 holds.", "review");
     stale.reviews = vec![Reviewed::new("a.person", date(2026, 6, 1))];
     let mut reviewed = local("reviewed");
@@ -44,13 +44,15 @@ pub(super) fn standards() -> Standards {
             crate::Group::new("scan", "Secret scan", true),
             crate::Group::new("local", "Local rules", false),
         ],
+        suites: Vec::new(),
+        set_commit: None,
         layout: None,
         warnings: Vec::new(),
     }
 }
 
 /// Returns the results files' findings for [`standards`].
-pub(super) fn supplied() -> Supplied {
+pub(crate) fn supplied() -> Supplied {
     Supplied {
         found: vec![
             found("local", "builds", None, Outcome::Pass),
@@ -83,7 +85,7 @@ pub(super) fn supplied() -> Supplied {
 }
 
 /// Returns facts about a run on 3 December 2026 at a commit.
-pub(super) fn about() -> About {
+pub(crate) fn about() -> About {
     let mut about = About::new(
         "acme/widgets",
         "acme/standards",

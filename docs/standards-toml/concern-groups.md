@@ -13,10 +13,11 @@ from the index each repository commits (ADR 7).
 - An adopted rule's `groups` names its standard, then its concern group:
   `acme-standards/BASE-58` is in `/rules/groups/acme-standards` and
   `/rules/groups/language-version`.
-- The report lists each concern group that holds at least one rule, after
-  the adopted standards and before the `[[group]]` entries, in the order
-  of the first rule that names it, titled from the index. Its counts and
-  state include every member.
+- The report lists each concern group that holds at least one rule or
+  [suite](suites.md), after the adopted standards and before the
+  `[[group]]` entries, in the order of the first rule, then the first
+  suite, that names it, titled from the index. Its counts and state
+  include every member.
 - A `[[group]]` whose `name` is a concern group an index titles, such as
   `language-version`, is that concern group. The rules a results file
   supplies for it, and the rules its own pins declare, share the row with
@@ -62,6 +63,11 @@ An index (`trew/index/v2`, described by
 | `[rules]` | Each rule id with its concern group id, from bin/rule-groups. |
 | `[[pin]]` | Each version pin, copied from the standard's `profiles/pins.toml`. |
 
+When standards.toml's `set` is `crumbkit/standards` and every index names
+the same `groups_commit`, the report writes it as `board.rules_commit`,
+the commit of the standards set (ADR 9). With another `set`, or no index,
+it writes null.
+
 trew trusts a committed index: it never checks `commit`, so an edited
 index can put a rule the standard lacks into a concern group. CI can run
 `scripts/write-index` at the named commits and compare.
@@ -84,3 +90,4 @@ its note.
 | `trew::standards::index_absent` | An `[[adopt]]` entry names no `index`. Its rules are reported under their standard only, with no concern group and no pin. | Write the index with `scripts/write-index` at a commit of the standard that has concern groups and `profiles/pins.toml`, such as its newest, because the commit the map names may predate both. Moving the map's commit to that commit takes a new version of the standard: take that version's baseline changes and move the lane commit in the same change, as the standard's adoption.md says. Then commit the index and name it in `index`. |
 | `trew::standards::not_indexed` | An adoption map binds a rule that its index lacks, because the rule is newer than the commit the index names. The warning names the index and its commit. | Run `scripts/write-index` at a newer commit. |
 | `trew::standards::group_title` | Two indexes, or an index and a `[[group]]`, give one concern group different titles. The first index in `[[adopt]]` order wins. | Write the indexes from one crumbkit/standards commit, or remove the `[[group]]`'s `title`. |
+| `trew::standards::mixed_commits` | `set` is `crumbkit/standards` and the indexes name different `groups_commit`s. The report's `board.rules_commit` is null. | Write the older indexes again at the newest of the commits the warning names, keeping each standard's own commit. |

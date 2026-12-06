@@ -213,7 +213,23 @@ fn the_report_bytes_are_rules_report_v3_json() {
         "2026-11-10T00:00:00Z".parse().unwrap(),
         "trew test",
     );
-    let bytes = trew::rules_report_v3(&about, &standards, &judged);
+    let suites = trew::judge_suites(&standards, &Supplied::default());
+    let bytes = trew::rules_report_v3(&about, &standards, &judged, &suites);
     let report: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
     assert_eq!(report["$type"], "rules/report/v3");
+    assert_eq!(report["suites"], serde_json::json!([]));
+}
+
+#[test]
+fn a_suite_is_judged_from_results_built_in_memory() {
+    let dir = repository();
+    let text = format!(
+        "{STANDARDS}[[suite]]\nname = \"gates\"\ngroups = [\"scan\"]\ncases = [\"lane\"]\n"
+    );
+    let standards = trew::parse(dir.path(), &text).unwrap();
+    assert_eq!(standards.suite("gates").unwrap().cases, ["lane"]);
+    let supplied = Supplied::new(vec![Found::new("gates", "lane", None, Outcome::Pass)]);
+    let suites = trew::judge_suites(&standards, &supplied);
+    let outcomes: Vec<&trew::SuiteOutcome> = suites.iter().map(|suite| &suite.outcome).collect();
+    assert_eq!(outcomes, [&trew::SuiteOutcome::Pass]);
 }

@@ -66,13 +66,14 @@ pub struct SizeLine {
 
 /// A warning about a group, as `trew validate` prints it: an adopted map
 /// that names no index, an adopted rule missing from its standard's index,
-/// or a concern group that two indexes, or an index and a `[[group]]`,
-/// title differently.
+/// a concern group that two indexes, or an index and a `[[group]]`, title
+/// differently, or indexes written from different commits of the standards
+/// set.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 #[non_exhaustive]
 pub struct GroupWarning {
-    /// Why: `trew::standards::index_absent`, `trew::standards::not_indexed`
-    /// or `trew::standards::group_title`.
+    /// Why: `trew::standards::index_absent`, `trew::standards::not_indexed`,
+    /// `trew::standards::group_title` or `trew::standards::mixed_commits`.
     pub code: String,
     /// The file, from the repository's root.
     pub file: String,
@@ -271,7 +272,8 @@ pub(super) fn report(
             environment.var("GITHUB_RUN_NUMBER"),
             environment.var("GITHUB_SHA"),
         );
-        let bytes = trew::rules_report_v3(&about, &standards, &judged);
+        let suites = trew::judge_suites(&standards, &supplied);
+        let bytes = trew::rules_report_v3(&about, &standards, &judged, &suites);
         trew::write_report(&environment.dir.join(out), &bytes).map_err(|error| CliError::Out {
             path: out.clone(),
             error,

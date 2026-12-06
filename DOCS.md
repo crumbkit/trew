@@ -12,7 +12,7 @@
 - [docs/standards-toml.md](docs/standards-toml.md): every key of
   standards.toml v1, the adoption maps trew reads, the index each
   repository commits for a standard, the concern groups an adopted rule
-  joins, the version pins trew judges, and the results file.
+  joins, the version pins trew judges, the suites, and the results file.
 - [docs/architecture.md](docs/architecture.md): the library's modules, the
   command line, and the data that crosses each boundary.
 - [schemas/README.md](schemas/README.md): the JSON Schemas of

@@ -4,7 +4,7 @@
 mod v3;
 
 #[cfg(test)]
-mod fixtures;
+pub(crate) mod fixtures;
 
 use jiff::Timestamp;
 

@@ -4,6 +4,11 @@
     {"id": "local/readme", "result": "pass"},
     {"id": "local/lints", "result": "fail", "output": "error: unused import"},
     {"id": "local/slow", "result": "not_run", "code": "team::benches::timeout", "message": "the benchmarks ran for longer than ten minutes"},
-    {"id": "scan/secrets", "text": "No secret is committed.", "result": "pass"}
+    {"id": "scan/secrets", "text": "No secret is committed.", "result": "pass"},
+    {"id": "gates/lane", "result": "pass"},
+    {"id": "gates/contract", "result": "pass"},
+    {"id": "browsers/desktop", "result": "pass"},
+    {"id": "browsers/phone", "result": "fail", "output": "the menu covers the heading"},
+    {"id": "soak/overnight", "result": "not_run", "code": "team::soaks::skipped", "message": "the soak runs only at night"}
   ]
 }

@@ -27,6 +27,8 @@ mod outcomes;
 mod pins;
 #[path = "cli/results.rs"]
 mod results;
+#[path = "cli/suites.rs"]
+mod suites;
 #[path = "cli/support.rs"]
 mod support;
 #[path = "cli/write_index.rs"]

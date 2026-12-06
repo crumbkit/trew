@@ -1,7 +1,33 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
 
+- standards.toml may declare a `[[suite]]`: a name, the groups that count
+  it and its cases, which a results file gives as `<suite>/<case>`. `trew
+  report --out` writes each suite as `/suites/<repository>-<name>` with one
+  outcome: failed when a case failed, naming each failed case and no script
+  output; passed when every case passed; and otherwise no run, with the
+  code of the case that did not run. Each group counts its suites, and a
+  failed suite, or one with no run, changes the group's state (ADR 9).
+  trew v0.2.0 refuses `[[suite]]` as an unknown key, so a repository moves
+  the commit it calls compliance.yml at in the pull request that adds its
+  first suite.
+- A malformed suite is refused with `trew::standards::invalid`, a name
+  already taken with `trew::standards::duplicate_id`, and a group that no
+  index titles and no `[[group]]` declares with the new
+  `trew::standards::unknown_group`.
+- The report's `board.rules_commit` is the crumbkit/standards commit that
+  every committed index names in `groups_commit`, when `set` is
+  `crumbkit/standards`. Indexes that name different commits leave it null
+  and warn `trew::standards::mixed_commits`, naming each index and its
+  commit.
+- In the library, `rules_report_v3` also takes the judged suites, which
+  `judge_suites` returns, and `Standards` holds `suites` and `set_commit`.
+- The reusable workflow `.github/workflows/compliance.yml` runs trew
+  v0.3.0.
+- trew's own report holds the suite `gates`, whose cases are CI's `lane`
+  and `contract` jobs, and names the commit of crumbkit/standards that both
+  its indexes were written from.
 - trew takes crumbkit 0.6.5, and trew's own report holds the rules of
   crumbkit's standard that trew adopts in crumbkit-standards.toml. CI's
   `lane` job judges KIT-2, KIT-4, KIT-5, KIT-6, KIT-7, KIT-DUR-1,

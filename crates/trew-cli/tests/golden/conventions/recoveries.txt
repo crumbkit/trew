@@ -36,6 +36,7 @@ codes that no start provokes:
   trew::standards::index_mismatch: It comes from the index that the standards.toml in the directory trew runs in names, which no word of the command line changes; tests/cli/indexed_standard.rs provokes it beside a twin whose index is admitted.
   trew::standards::adopted_invalid: It comes from the standards.toml in the directory trew runs in, which no word of the command line changes; tests/cli/commands.rs and the library's tests provoke it beside a twin whose standards.toml is admitted.
   trew::standards::unknown_rule: It comes from the standards.toml in the directory trew runs in, which no word of the command line changes; tests/cli/commands.rs and the library's tests provoke it beside a twin whose standards.toml is admitted.
+  trew::standards::unknown_group: It comes from a [[suite]] of the standards.toml in the directory trew runs in, which no word of the command line changes; tests/cli/suites.rs provokes it beside a twin whose suite is admitted.
   trew::standards::layout_missing: It comes from the standards.toml in the directory trew runs in, which no word of the command line changes; tests/cli/commands.rs and the library's tests provoke it beside a twin whose standards.toml is admitted.
   trew::results::too_large: It needs a results file over 16 MiB, which the fixture does not carry; tests/cli/results.rs writes one beside a twin past 8 MiB that is admitted.
 

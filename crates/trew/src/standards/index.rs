@@ -23,6 +23,11 @@ mod tests;
 /// The `schema` an index holds.
 pub(crate) const INDEX_SCHEMA: &str = "trew/index/v2";
 
+/// The repository whose commit each index's `groups_commit` is. The index
+/// format fixes it, because crumbkit/standards holds the concern groups, so
+/// a standards set of this name takes its commit from the indexes (ADR 9).
+pub(crate) const GROUPS_REPOSITORY: &str = "crumbkit/standards";
+
 /// A standard's index: each rule id with its concern group, each group's
 /// title, each pin, and the commits it was written from.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize, JsonSchema)]
@@ -44,7 +49,9 @@ pub(crate) struct Index {
     pub(crate) commit: String,
     /// The commit of crumbkit/standards whose bin/rule-groups and
     /// groups.toml wrote the concern groups and their titles, as 40
-    /// lowercase hex digits.
+    /// lowercase hex digits. When standards.toml's `set` is
+    /// `crumbkit/standards` and every index names the same commit, the
+    /// report writes it as `board.rules_commit`.
     #[schemars(regex(pattern = r"^[0-9a-f]{40}$"))]
     pub(crate) groups_commit: String,
     /// The title of each concern group that a rule of `rules` names, such

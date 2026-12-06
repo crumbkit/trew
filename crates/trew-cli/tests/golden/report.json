@@ -1,16 +1,16 @@
 {
   "$type": "rules/report/v3",
   "board": {
-    "rules_commit": null,
-    "rules_from": "acme/standards",
-    "version": "trew 0.2.0"
+    "rules_commit": "6d822f58355cab131b73bda9e203ab07e2214675",
+    "rules_from": "crumbkit/standards",
+    "version": "trew 0.3.0"
   },
   "drift": {
     "differs": [],
     "extra": [],
     "not_reached": []
   },
-  "generated": "<generated>",
+  "generated": "2026-12-06T12:00:00Z",
   "groups": [
     {
       "counts": {
@@ -56,13 +56,39 @@
         "zero": 0
       },
       "id": "/rules/groups/concurrency",
-      "state": "passing",
+      "state": "stale",
       "suites": {
         "fail": 0,
-        "no_run": 0,
-        "pass": 0
+        "no_run": 1,
+        "pass": 1
       },
       "title": "Concurrency and deadlines"
+    },
+    {
+      "counts": {
+        "behind": 0,
+        "matched": 0,
+        "missing": 0,
+        "missing_measure": 0,
+        "no_run": 0,
+        "not_zero": 0,
+        "over": 0,
+        "stale": 0,
+        "unlinked": 0,
+        "unmeasured": 0,
+        "unreadable": 0,
+        "within": 0,
+        "written": 0,
+        "zero": 0
+      },
+      "id": "/rules/groups/testing",
+      "state": "failing",
+      "suites": {
+        "fail": 1,
+        "no_run": 0,
+        "pass": 1
+      },
+      "title": "Tests"
     },
     {
       "counts": {
@@ -122,8 +148,8 @@
   },
   "refused": [],
   "repository": {
-    "commit": "<commit>",
-    "committed": "<committed>",
+    "commit": "0123456789abcdef0123456789abcdef01234567",
+    "committed": "2026-12-06T11:00:00Z",
     "name": "acme/widgets",
     "uncommitted": false
   },
@@ -418,5 +444,55 @@
     }
   ],
   "source_run": null,
-  "suites": []
+  "suites": [
+    {
+      "cases": 2,
+      "code": null,
+      "groups": [
+        "/rules/groups/concurrency",
+        "/rules/groups/testing"
+      ],
+      "id": "/suites/widgets-gates",
+      "run": {
+        "commit": "0123456789abcdef0123456789abcdef01234567",
+        "commits_since": 0,
+        "commits_since_code": null,
+        "failed": [],
+        "finished": "2026-12-06T12:00:00Z",
+        "id": "/suites/widgets-gates/runs/20261206T120000Z",
+        "outcome": "pass"
+      }
+    },
+    {
+      "cases": 2,
+      "code": null,
+      "groups": [
+        "/rules/groups/testing"
+      ],
+      "id": "/suites/widgets-browsers",
+      "run": {
+        "commit": "0123456789abcdef0123456789abcdef01234567",
+        "commits_since": 0,
+        "commits_since_code": null,
+        "failed": [
+          {
+            "case": "phone",
+            "note": null
+          }
+        ],
+        "finished": "2026-12-06T12:00:00Z",
+        "id": "/suites/widgets-browsers/runs/20261206T120000Z",
+        "outcome": "fail"
+      }
+    },
+    {
+      "cases": 1,
+      "code": "team::soaks::skipped",
+      "groups": [
+        "/rules/groups/concurrency"
+      ],
+      "id": "/suites/widgets-soak",
+      "run": null
+    }
+  ]
 }

@@ -8,7 +8,7 @@ use std::process::{Command, Output};
 
 use serde_json::Value;
 
-use crate::support::{assert_exit, json_of, trew};
+use crate::support::{assert_exit, assert_valid_report, json_file, json_of, trew};
 
 /// The lanes the script, trew's standards.toml and the `needs` of ci.yml's
 /// `compliance` job all name.
@@ -26,6 +26,46 @@ const LANE_CRUMBKIT_RULES: [&str; 8] = [
     "crumbkit/KIT-DUR-2",
     "crumbkit/KIT-PROC-1",
 ];
+
+/// Returns the full name of each case of the suites that trew's own
+/// standards.toml declares.
+fn declared_cases() -> Vec<String> {
+    trew::read(&root())
+        .unwrap()
+        .suites
+        .iter()
+        .flat_map(|suite| {
+            suite
+                .cases
+                .iter()
+                .map(|case| format!("{}/{case}", suite.name))
+        })
+        .collect()
+}
+
+/// Returns the one suite of the report that trew writes for its own
+/// checkout from the script's results for `args`.
+fn own_suite(args: &[&str]) -> Value {
+    let dir = tempfile::tempdir().unwrap();
+    let results = dir.path().join("results.json");
+    let out = dir.path().join("report.json");
+    std::fs::write(&results, document_of(args).to_string()).unwrap();
+    let output = trew(
+        &root(),
+        &[
+            "report",
+            "--results",
+            results.to_str().unwrap(),
+            "--out",
+            out.to_str().unwrap(),
+        ],
+    );
+    assert_exit(&output, 0);
+    let report = json_file(&out);
+    assert_valid_report(&report);
+    assert_eq!(report["suites"].as_array().unwrap().len(), 1);
+    report["suites"][0].clone()
+}
 
 /// Returns the full name of each rule of trew's own standards.toml that a
 /// version pin judges, which `trew report` judges itself.
@@ -297,6 +337,7 @@ fn trews_standards_toml_declares_the_rules_the_script_judges_and_otherwise_only_
         .chain(LANE_CRUMBKIT_RULES.iter().map(|rule| (*rule).to_owned()))
         .collect();
     judged_rules.sort();
+    let cases = declared_cases();
     let reviewed = reviewed_rules();
     let local: Vec<&String> = reviewed
         .iter()
@@ -320,9 +361,55 @@ fn trews_standards_toml_declares_the_rules_the_script_judges_and_otherwise_only_
         .unwrap()
         .iter()
         .map(|rule| rule["id"].as_str().unwrap().to_owned())
+        .filter(|id| !cases.contains(id))
         .collect();
     judged.sort();
     assert_eq!(judged, judged_rules);
+}
+
+#[test]
+fn the_script_judges_each_case_of_the_gates_suite_which_are_the_jobs_the_compliance_job_needs() {
+    let cases = job_needs(&workflow("ci.yml"), "compliance")
+        .iter()
+        .map(|job| format!("gates/{job}"))
+        .collect::<Vec<_>>();
+    assert_eq!(declared_cases(), cases);
+    let judged: Vec<String> = document_of(&["lane=success", "contract=success"])["rules"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|entry| entry["id"].as_str().unwrap().to_owned())
+        .filter(|id| id.starts_with("gates/"))
+        .collect();
+    assert_eq!(judged, cases);
+}
+
+#[test]
+fn trews_own_report_holds_the_gates_suite_with_each_jobs_result() {
+    let passed = own_suite(&["lane=success", "contract=success"]);
+    assert_eq!(passed["id"], "/suites/trew-gates");
+    assert_eq!(
+        passed["groups"],
+        serde_json::json!(["/rules/groups/testing"])
+    );
+    assert_eq!(passed["run"]["outcome"], "pass");
+
+    let failed = own_suite(&["lane=success", "contract=failure"]);
+    assert_eq!(failed["run"]["outcome"], "fail");
+    assert_eq!(
+        failed["run"]["failed"],
+        serde_json::json!([{"case": "contract", "note": null}])
+    );
+
+    let skipped = own_suite(&["lane=success", "contract=skipped"]);
+    assert_eq!(skipped["run"], Value::Null);
+    assert_eq!(skipped["code"], "trew::lanes::skipped");
+}
+
+#[test]
+fn trews_own_indexes_name_one_standards_commit() {
+    let standards = trew::read(&root()).unwrap();
+    assert!(standards.set_commit.is_some(), "{:?}", standards.warnings);
 }
 
 #[test]

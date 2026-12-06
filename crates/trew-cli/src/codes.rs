@@ -10,7 +10,7 @@ pub const STANDARDS_MISSING: Code<'static> = Code::from_spelling("trew::standard
 pub const STANDARDS_UNREADABLE: Code<'static> = Code::from_spelling("trew::standards::unreadable");
 /// standards.toml is not TOML, holds an unknown key or breaks its schema.
 pub const STANDARDS_INVALID: Code<'static> = Code::from_spelling("trew::standards::invalid");
-/// A rule id or group name is given twice.
+/// A rule id, group name or suite name is given twice.
 pub const STANDARDS_DUPLICATE_ID: Code<'static> =
     Code::from_spelling("trew::standards::duplicate_id");
 /// An adopted file's or index's path leaves the repository.
@@ -38,6 +38,9 @@ pub const STANDARDS_ADOPTED_INVALID: Code<'static> =
 /// A review names a rule that nothing declares.
 pub const STANDARDS_UNKNOWN_RULE: Code<'static> =
     Code::from_spelling("trew::standards::unknown_rule");
+/// A suite names a group that no index titles and no `[[group]]` declares.
+pub const STANDARDS_UNKNOWN_GROUP: Code<'static> =
+    Code::from_spelling("trew::standards::unknown_group");
 /// A layout folder does not exist.
 pub const STANDARDS_LAYOUT_MISSING: Code<'static> =
     Code::from_spelling("trew::standards::layout_missing");
@@ -47,9 +50,9 @@ pub const RESULTS_UNREADABLE: Code<'static> = Code::from_spelling("trew::results
 pub const RESULTS_TOO_LARGE: Code<'static> = Code::from_spelling("trew::results::too_large");
 /// A results file is not JSON or breaks its schema.
 pub const RESULTS_INVALID: Code<'static> = Code::from_spelling("trew::results::invalid");
-/// A results file names a rule that standards.toml does not declare.
+/// A results file names a rule or case that standards.toml does not declare.
 pub const RESULTS_UNKNOWN_ID: Code<'static> = Code::from_spelling("trew::results::unknown_id");
-/// A results file gives one rule twice.
+/// A results file gives one rule or case twice.
 pub const RESULTS_DUPLICATE_ID: Code<'static> = Code::from_spelling("trew::results::duplicate_id");
 /// The report could not be written to `--out`.
 pub const OUT_FAILED: Code<'static> = Code::from_spelling("trew::reports::out_failed");
@@ -68,6 +71,7 @@ pub const CODES: &[Code<'static>] = &[
     STANDARDS_INDEX_MISMATCH,
     STANDARDS_ADOPTED_INVALID,
     STANDARDS_UNKNOWN_RULE,
+    STANDARDS_UNKNOWN_GROUP,
     STANDARDS_LAYOUT_MISSING,
     RESULTS_UNREADABLE,
     RESULTS_TOO_LARGE,

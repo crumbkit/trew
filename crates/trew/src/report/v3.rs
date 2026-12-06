@@ -5,8 +5,10 @@
 use jiff::Timestamp;
 use serde_json::{Map, Value, json};
 
-use crate::{About, Judged, Standards};
+use self::suites::Counts;
+use crate::{About, Judged, JudgedSuite, Standards};
 
+mod suites;
 #[cfg(test)]
 mod tests;
 
@@ -32,28 +34,48 @@ const RESULTS: [&str; 14] = [
 ];
 
 /// Returns the `rules/report/v3` subset that compliance-site reads, as
-/// JSON text ending in a newline, for the rules `judged` of `standards`
-/// and the facts `about` of the run.
+/// JSON text ending in a newline, for the rules `judged` and the `suites`
+/// of `standards` and the facts `about` of the run.
 ///
 /// Each rule is `/rules/<group>/<id>`, from the imposed set, with no
 /// checker, so the page shows it in its written section; its `result` is
 /// `within`, `over`, `unreadable`, `stale` or `no_run`. Each group is
 /// `/rules/groups/<name>`. An adopted rule's `groups` names its standard,
 /// then its concern group when trew's index names one, and a group counts
-/// every rule whose `groups` names it. `board.version` is `trew <version>`, which is
-/// not the number Board's own schema asks for, and `board.rules_from` is
-/// standards.toml's `set`. Every other field is empty, zero or null.
+/// every rule whose `groups` names it.
+///
+/// Each suite is `/suites/<repository>-<name>`, with the repository's name
+/// without its owner. Its run is this one: `finished` is `generated`, and
+/// `commit` is the report's. A suite with no run has a null `run`, and the
+/// code of its first case that did not run. A group counts every suite
+/// whose `groups` names it. A failed suite makes the group `failing`, and
+/// one with no run makes it `stale` unless something worse does.
+///
+/// `board.version` is `trew <version>`, which is not the number Board's own
+/// schema asks for, `board.rules_from` is standards.toml's `set`, and
+/// `board.rules_commit` is [`Standards::set_commit`]. Every other field is
+/// empty, zero or null.
 #[must_use]
-pub fn rules_report_v3(about: &About, standards: &Standards, judged: &[Judged]) -> Vec<u8> {
+pub fn rules_report_v3(
+    about: &About,
+    standards: &Standards,
+    judged: &[Judged],
+    suites: &[JudgedSuite],
+) -> Vec<u8> {
     // Serializing a `Value` cannot fail: every key is a string.
     let mut bytes =
-        serde_json::to_vec_pretty(&document(about, standards, judged)).unwrap_or_default();
+        serde_json::to_vec_pretty(&document(about, standards, judged, suites)).unwrap_or_default();
     bytes.push(b'\n');
     bytes
 }
 
 /// Returns the report's document.
-fn document(about: &About, standards: &Standards, judged: &[Judged]) -> Value {
+fn document(
+    about: &About,
+    standards: &Standards,
+    judged: &[Judged],
+    suites: &[JudgedSuite],
+) -> Value {
     json!({
         "$type": "rules/report/v3",
         "generated": time(about.generated),
@@ -66,7 +88,7 @@ fn document(about: &About, standards: &Standards, judged: &[Judged]) -> Value {
         "board": {
             "version": about.program,
             "rules_from": about.set,
-            "rules_commit": Value::Null,
+            "rules_commit": standards.set_commit,
         },
         "source_run": about.source_run.as_ref().map(|run| json!({
             "repository": run.repository,
@@ -76,8 +98,8 @@ fn document(about: &About, standards: &Standards, judged: &[Judged]) -> Value {
         })),
         "imposed": { "root": IMPOSED_ROOT },
         "rules": judged.iter().map(rule).collect::<Vec<_>>(),
-        "groups": groups(standards, judged),
-        "suites": [],
+        "groups": groups(standards, judged, suites),
+        "suites": suites.iter().map(|judged| suites::suite(about, judged)).collect::<Vec<_>>(),
         "drift": { "extra": [], "differs": [], "not_reached": [] },
         "refused": [],
     })
@@ -135,7 +157,7 @@ fn group_id(name: &str) -> String {
 
 /// Returns each group's row, with its counts and the state they roll up
 /// to.
-fn groups(standards: &Standards, judged: &[Judged]) -> Vec<Value> {
+fn groups(standards: &Standards, judged: &[Judged], suites: &[JudgedSuite]) -> Vec<Value> {
     standards
         .groups
         .iter()
@@ -153,14 +175,15 @@ fn groups(standards: &Standards, judged: &[Judged]) -> Vec<Value> {
                 counts.insert(word.to_owned(), json!(count));
             }
             let count = |word: &str| counts.get(word).and_then(Value::as_u64).unwrap_or(0);
+            let suites = Counts::of(&group.name, suites);
             let members: u64 = RESULTS.iter().map(|word| count(word)).sum();
-            let state = if count("over") > 0 {
+            let state = if count("over") > 0 || suites.fail > 0 {
                 "failing"
             } else if count("unreadable") > 0 {
                 "unreadable"
-            } else if count("stale") + count("no_run") > 0 {
+            } else if count("stale") + count("no_run") > 0 || suites.no_run > 0 {
                 "stale"
-            } else if members > 0 {
+            } else if members > 0 || suites.pass > 0 {
                 "passing"
             } else {
                 "not_reached"
@@ -170,7 +193,7 @@ fn groups(standards: &Standards, judged: &[Judged]) -> Vec<Value> {
                 "title": group.title,
                 "state": state,
                 "counts": counts,
-                "suites": { "pass": 0, "fail": 0, "no_run": 0 },
+                "suites": suites.value(),
             })
         })
         .collect()

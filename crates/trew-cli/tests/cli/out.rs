@@ -3,25 +3,12 @@
 //! standard output closes.
 
 use std::os::unix::fs::PermissionsExt as _;
-use std::path::Path;
 use std::process::Stdio;
 
-use serde_json::Value;
-
 use crate::support::{
-    HEAD, assert_exit, command, fixture_repository, golden, json_file, normalized, repository,
-    results, rule, standards, trew,
+    HEAD, assert_exit, assert_valid_report, command, fixture_repository, golden, json_file,
+    normalized, repository, results, rule, standards, trew,
 };
-
-/// Fails with every place where `document` breaks `schema`.
-fn assert_valid(schema: &Value, document: &Value) {
-    let validator = jsonschema::validator_for(schema).unwrap();
-    let problems: Vec<String> = validator
-        .iter_errors(document)
-        .map(|error| format!("{error} at {}", error.instance_path()))
-        .collect();
-    assert!(problems.is_empty(), "{problems:#?}");
-}
 
 #[test]
 fn the_report_matches_boards_rules_report_v3_schema_but_for_the_program_name() {
@@ -40,18 +27,10 @@ fn the_report_matches_boards_rules_report_v3_schema_but_for_the_program_name() {
         0,
     );
     let report = json_file(&dir.path().join("report.json"));
-    let mut schema = json_file(Path::new(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../schemas/rules-report-v3.schema.json"
-    )));
-    // Board's schema asks for a bare version number; trew writes
-    // `trew <version>`, which compliance-site shows as it is.
-    schema["$defs"]["BoardRead"]["properties"]["version"]["pattern"] =
-        Value::from("^trew [0-9]+(\\.[0-9]+)*$");
-    assert_valid(&schema, &report);
+    assert_valid_report(&report);
     assert_eq!(report["repository"]["name"], "acme/widgets");
     assert!(report["repository"]["commit"].is_string());
-    assert_eq!(report["board"]["rules_from"], "acme/standards");
+    assert_eq!(report["board"]["rules_from"], "crumbkit/standards");
 }
 
 #[test]
