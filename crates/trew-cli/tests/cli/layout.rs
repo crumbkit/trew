@@ -28,7 +28,8 @@ fn trews_own_standards_toml_validates_with_no_warning() {
 
 /// The crumbkit rules that trew binds in crumbkit-standards.toml: the rules
 /// of the crumbkit, crumbkit-durable and crumbkit-process profiles, one for
-/// each crumbkit crate that trew's packages name as a dependency.
+/// each crumbkit crate with a profile that trew's packages name as a
+/// dependency.
 const CRUMBKIT_RULES: [&str; 10] = [
     "crumbkit/KIT-1",
     "crumbkit/KIT-2",
@@ -260,6 +261,25 @@ fn standards_drift(standards: &Standards, resolved: &[Resolved]) -> Vec<String> 
     drift
 }
 
+/// Returns a message when the names of the `resolved` packages differ from
+/// the `adopted` profiles, so the drift check reads exactly the packages
+/// whose profiles crumbkit-standards.toml adopts.
+fn profile_mismatch(adopted: &[String], resolved: &[Resolved]) -> Option<String> {
+    let mut adopted = adopted.to_vec();
+    adopted.sort();
+    let mut names: Vec<String> = resolved
+        .iter()
+        .map(|package| package.name.clone())
+        .collect();
+    names.sort();
+    (adopted != names).then(|| {
+        format!(
+            "crumbkit-standards.toml adopts the profiles {adopted:?} but trew's packages \
+             resolve the profiled crumbkit packages {names:?}"
+        )
+    })
+}
+
 #[test]
 fn crumbkit_standards_toml_names_the_version_and_commit_of_the_crumbkit_packages_cargo_lock_resolves()
  {
@@ -271,11 +291,9 @@ fn crumbkit_standards_toml_names_the_version_and_commit_of_the_crumbkit_packages
             commit: packaged_commit(&dir),
         })
         .collect();
-    let names: Vec<&str> = resolved
-        .iter()
-        .map(|package| package.name.as_str())
-        .collect();
-    assert_eq!(names.len(), adopted_profiles().len(), "{names:?}");
+    if let Some(mismatch) = profile_mismatch(&adopted_profiles(), &resolved) {
+        panic!("{mismatch}");
+    }
     let drift = standards_drift(&adoption_map().standards, &resolved);
     assert!(
         drift.is_empty(),
@@ -299,6 +317,35 @@ fn crumbkit_0_6_5(commit: &str) -> Resolved {
         version: "0.6.5".to_owned(),
         commit: commit.to_owned(),
     }
+}
+
+/// A resolved 0.6.5 package named `name`, for the profile twins.
+fn package(name: &str) -> Resolved {
+    Resolved {
+        name: name.to_owned(),
+        ..crumbkit_0_6_5("aaaa")
+    }
+}
+
+#[test]
+fn resolved_packages_whose_names_differ_from_the_adopted_profiles_are_refused_even_when_the_counts_match()
+ {
+    let adopted = ["crumbkit".to_owned(), "crumbkit-durable".to_owned()];
+    let resolved = [package("crumbkit-process"), package("crumbkit")];
+    assert_eq!(
+        profile_mismatch(&adopted, &resolved).as_deref(),
+        Some(
+            "crumbkit-standards.toml adopts the profiles [\"crumbkit\", \"crumbkit-durable\"] \
+             but trew's packages resolve the profiled crumbkit packages [\"crumbkit\", \"crumbkit-process\"]"
+        )
+    );
+}
+
+#[test]
+fn resolved_packages_named_like_the_adopted_profiles_in_any_order_are_admitted() {
+    let adopted = ["crumbkit".to_owned(), "crumbkit-durable".to_owned()];
+    let resolved = [package("crumbkit-durable"), package("crumbkit")];
+    assert_eq!(profile_mismatch(&adopted, &resolved), None);
 }
 
 #[test]
