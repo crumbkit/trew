@@ -9,14 +9,16 @@
 # `pass`, `failure` is `fail`, and `cancelled` and `skipped` are `not_run`
 # with the code `trew::lanes::<result>`. The `lane` job's Clippy and tests
 # also check the crumbkit rules in `lane_rules`, so each of those, after the
-# lanes, takes the `lane` job's result the same way (ADR 8). The script
-# refuses an unknown lane, an unknown result, and a lane that is missing or
+# lanes, takes the `lane` job's result the same way (ADR 8). Each lane is
+# also the case `gates/<lane>` of standards.toml's suite `gates`, printed
+# last (ADR 9). The script refuses an unknown lane, an unknown result, and a lane that is missing or
 # given twice: it exits with 2, says why on standard error and prints
 # nothing on standard output.
 # Every string it prints is fixed, so it needs no JSON escaping.
 set -eu
 
-# The lanes that standards.toml declares a rule for, in the order printed.
+# The lanes that standards.toml declares a rule and a case of the suite
+# `gates` for, in the order printed.
 lanes="lane contract"
 
 # The crumbkit rules that the `lane` job's Clippy and tests check, in the
@@ -58,12 +60,12 @@ for argument in "$@"; do
   eval "result_$lane=\$result"
 done
 
-# Prints the entry of the rule `$1` that the job `$2` judged with `$3`.
+# Prints the entry of the rule or case `$1` that the job `$2` judged with `$3`.
 entry() {
   case "$3" in
     success) echo "{\"id\": \"$1\", \"result\": \"pass\"}" ;;
     failure) echo "{\"id\": \"$1\", \"result\": \"fail\", \"output\": \"the $2 job failed; its log in this workflow run says why\"}" ;;
-    *) echo "{\"id\": \"$1\", \"result\": \"not_run\", \"code\": \"trew::lanes::$3\", \"message\": \"The $2 job was $3, so this run did not judge the rule.\"}" ;;
+    *) echo "{\"id\": \"$1\", \"result\": \"not_run\", \"code\": \"trew::lanes::$3\", \"message\": \"The $2 job was $3, so this run did not judge it.\"}" ;;
   esac
 }
 
@@ -84,6 +86,10 @@ for lane in $lanes; do
 done
 for rule in $lane_rules; do
   add "$(entry "crumbkit/$rule" lane "$result_lane")"
+done
+for lane in $lanes; do
+  eval "result=\$result_$lane"
+  add "$(entry "gates/$lane" "$lane" "$result")"
 done
 
 printf '{\n  "schema": "trew/results/v1",\n  "rules": [\n%s\n  ]\n}\n' "$entries"

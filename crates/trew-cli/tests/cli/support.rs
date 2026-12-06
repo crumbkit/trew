@@ -80,13 +80,59 @@ pub(crate) fn fixture_repository() -> tempfile::TempDir {
     repository(&files)
 }
 
+/// The time, commit and commit time of the golden report. They are valid
+/// values, so compliance-site can build a page from the golden file.
+const GOLDEN_GENERATED: &str = "2026-12-06T12:00:00Z";
+const GOLDEN_COMMIT: &str = "0123456789abcdef0123456789abcdef01234567";
+const GOLDEN_COMMITTED: &str = "2026-12-06T11:00:00Z";
+
+/// Returns `time`, such as `2026-12-06T12:00:00Z`, as a suite run's id
+/// writes it, such as `20261206T120000Z`.
+pub(crate) fn stamp(time: &str) -> String {
+    time.replace(['-', ':'], "")
+}
+
 /// Returns `report` with the values that change from run to run, its time,
-/// commit and commit time, replaced by placeholders.
+/// commit and commit time, replaced by fixed ones, there and in each
+/// suite's run, which must repeat the report's own.
 pub(crate) fn normalized(mut report: Value) -> Value {
-    report["generated"] = Value::from("<generated>");
-    report["repository"]["commit"] = Value::from("<commit>");
-    report["repository"]["committed"] = Value::from("<committed>");
+    let generated = report["generated"].as_str().unwrap().to_owned();
+    let commit = report["repository"]["commit"].clone();
+    report["generated"] = Value::from(GOLDEN_GENERATED);
+    report["repository"]["commit"] = Value::from(GOLDEN_COMMIT);
+    report["repository"]["committed"] = Value::from(GOLDEN_COMMITTED);
+    for suite in report["suites"].as_array_mut().unwrap() {
+        if suite["run"].is_null() {
+            continue;
+        }
+        let path = format!("{}/runs/", suite["id"].as_str().unwrap());
+        let run = &mut suite["run"];
+        assert_eq!(run["id"], format!("{path}{}", stamp(&generated)));
+        assert_eq!(run["finished"], generated);
+        assert_eq!(run["commit"], commit);
+        run["id"] = Value::from(format!("{path}{}", stamp(GOLDEN_GENERATED)));
+        run["finished"] = Value::from(GOLDEN_GENERATED);
+        run["commit"] = Value::from(GOLDEN_COMMIT);
+    }
     report
+}
+
+/// Fails with every place where `report` breaks the rules/report/v3 schema.
+pub(crate) fn assert_valid_report(report: &Value) {
+    let mut schema = json_file(Path::new(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../schemas/rules-report-v3.schema.json"
+    )));
+    // Board's schema asks for a bare version number; trew writes
+    // `trew <version>`, which compliance-site shows as it is.
+    schema["$defs"]["BoardRead"]["properties"]["version"]["pattern"] =
+        Value::from("^trew [0-9]+(\\.[0-9]+)*$");
+    let validator = jsonschema::validator_for(&schema).unwrap();
+    let problems: Vec<String> = validator
+        .iter_errors(report)
+        .map(|error| format!("{error} at {}", error.instance_path()))
+        .collect();
+    assert!(problems.is_empty(), "{problems:#?}");
 }
 
 /// Compares `actual` with the file at `relative`, or rewrites it when

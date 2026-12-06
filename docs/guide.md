@@ -151,6 +151,8 @@ output into `output` must escape it as JSON, so write the document with
 must be declared in standards.toml, or come from a `[[group]]`; anything
 else is refused. A result for a `[[group]]` rule must carry `text`. One
 rule appears once across all the results files.
+[suites.md](standards-toml/suites.md) shows how to report several results
+as one suite.
 
 ## 7. Turn the results into the report
 

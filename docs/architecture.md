@@ -11,7 +11,8 @@ A report goes through four steps, each owned by one module:
 
 1. `standards.rs` reads and lints `standards.toml` and each file it
    adopts into `Standards`: the repository's name, the standards set, the
-   adopted files, the rules with every review, the groups and the layout.
+   adopted files, the rules with every review, the groups, the suites, the
+   commit of the standards set and the layout.
    `read` reads standards.toml from disk and `parse` takes its text. Any problem
    stops with a `StandardsError`, whose code is
    `trew::standards::<reason>`. `standards/layout.rs` also measures the
@@ -26,8 +27,11 @@ A report goes through four steps, each owned by one module:
 3. `judge.rs` gives each rule a `Verdict` on a day: from its result when a
    results file names it, and otherwise from its newest review, which
    `Rule::newest_review` picks whatever order the reviews come in.
-4. `report/v3.rs` writes the `Judged` rules, with the `About` of the run
-   (the repository, its git commit and the CI run), as `rules/report/v3`,
+   `suites.rs`'s `judge_suites` gives each suite a `SuiteOutcome` from its
+   cases' results.
+4. `report/v3.rs` writes the `Judged` rules and the `JudgedSuite`s, with
+   the `About` of the run (the repository, its git commit and the CI run),
+   as `rules/report/v3`,
    and `write_report` replaces the earlier file in one rename. The JSON
    bytes are the library's report API; it keeps no typed report.
 
@@ -45,7 +49,9 @@ test keeps equal.
   `standards/index.rs` reads the `trew/index/v2` index a repository
   commits for it (ADR 6, ADR 7), and `standards/adopt.rs` joins each
   adopted rule to its concern group and its version pins from that index.
-  trew names no standard, no concern group and no pin file of its own.
+  `standards/set_commit.rs` takes the commit of the set
+  `crumbkit/standards` from the indexes (ADR 9). trew names no standard,
+  no concern group and no pin file of its own.
 - **Pins.** `pin.rs` reads a `[[pin]]` entry, from an index or a
   `[[group]]`, into a `Pin`, and `judge_pins` judges each pinned rule
   against the repository's files into a result, which `trew report` adds
@@ -79,9 +85,11 @@ are its text; the library's `Verdict` already sorts worst first.
 `rules/report/v3` is the document Board's rules plugin writes, and
 compliance-site reads only part of it. `report/v3.rs` fills that part:
 the repository and its commit, `board.version` as `trew <version>`,
-`board.rules_from` as the standards set, each rule with its `result`,
-`code` and groups, and each group with its fourteen counts. It leaves
-suites, drift and `refused` empty. Every rule has `checker: null`, which
+`board.rules_from` and `board.rules_commit` as the standards set and its
+commit, each rule with its `result`, `code` and groups, each group with
+its fourteen counts and its suites' three, and each suite with its run,
+which `report/v3/suites.rs` writes. It leaves drift and `refused`
+empty. Every rule has `checker: null`, which
 puts it in the page's written section.
 `crates/trew-cli/tests/compliance_site.rs` builds a page from the report
 with the compliance-site release that CI pins.

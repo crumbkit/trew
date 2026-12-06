@@ -23,9 +23,25 @@ pub(super) struct Adopted {
     /// The title of each concern group the indexes name, the first index
     /// in `[[adopt]]` order winning.
     pub(super) titles: BTreeMap<String, String>,
+    /// Every adopted standard, with or without a rule.
+    pub(super) standards: BTreeSet<String>,
+    /// The index of each standard that has one, in `[[adopt]]` order.
+    pub(super) indexes: Vec<AdoptedIndex>,
     /// Each map with no index, each adopted rule that its standard's index
     /// lacks, and each concern group that two indexes title differently.
     pub(super) warnings: Vec<StandardsWarning>,
+}
+
+/// The index of one adopted standard.
+pub(super) struct AdoptedIndex {
+    /// The standard.
+    standard: String,
+    /// The index, from the repository's root.
+    pub(super) path: PathBuf,
+    /// The commit of crumbkit/standards it was written from.
+    pub(super) groups_commit: String,
+    /// The line of the first `[[adopt]]` entry that names it.
+    pub(super) line: usize,
 }
 
 /// One adopted map, read.
@@ -47,10 +63,11 @@ pub(super) fn read_all(root: &Path, file: &File, text: &str) -> Result<Adopted, 
         rules: Vec::new(),
         groups: Vec::new(),
         titles: BTreeMap::new(),
+        standards: BTreeSet::new(),
+        indexes: Vec::new(),
         warnings: Vec::new(),
     };
     let mut names = BTreeSet::new();
-    let mut index_paths: BTreeMap<String, PathBuf> = BTreeMap::new();
     let mut lines: BTreeMap<String, usize> = BTreeMap::new();
     for entry in &file.adopt {
         let line = line_of(text, entry.span().start);
@@ -67,7 +84,7 @@ pub(super) fn read_all(root: &Path, file: &File, text: &str) -> Result<Adopted, 
         let folder = path.parent().unwrap_or_else(|| Path::new(""));
         match &index {
             Some((index, index_path)) => {
-                check_one_index(&mut index_paths, index, index_path, &at)?;
+                add_index(&mut adopted.indexes, index, index_path, line, &at)?;
                 add_titles(&mut adopted, index, index_path, line);
             }
             None => adopted.warnings.push(StandardsWarning::new(
@@ -114,6 +131,7 @@ pub(super) fn read_all(root: &Path, file: &File, text: &str) -> Result<Adopted, 
             ));
         }
     }
+    adopted.standards = lines.into_keys().collect();
     Ok(adopted)
 }
 
@@ -243,26 +261,36 @@ fn check_index(
 
 /// Refuses `index`, read from `path`, when an earlier `[[adopt]]` entry
 /// named another index of the same standard, so that one standard's rules
-/// are never joined from two indexes or two commits; records it otherwise.
-fn check_one_index(
-    index_paths: &mut BTreeMap<String, PathBuf>,
+/// are never joined from two indexes or two commits; otherwise adds it to
+/// `indexes`, once, at standards.toml's `line`.
+fn add_index(
+    indexes: &mut Vec<AdoptedIndex>,
     index: &Index,
     path: &Path,
+    line: usize,
     at: &impl Fn(&str, String) -> StandardsError,
 ) -> Result<(), StandardsError> {
-    match index_paths.get(&index.standard) {
-        Some(first) if first != path => Err(at(
+    match indexes
+        .iter()
+        .find(|first| first.standard == index.standard)
+    {
+        Some(first) if first.path != path => Err(at(
             "index_mismatch",
             format!(
                 "the index {} is a second index of {}, which {} already indexes; name one index for every map of a standard",
                 path.display(),
                 index.standard,
-                first.display()
+                first.path.display()
             ),
         )),
         Some(_) => Ok(()),
         None => {
-            index_paths.insert(index.standard.clone(), path.to_path_buf());
+            indexes.push(AdoptedIndex {
+                standard: index.standard.clone(),
+                path: path.to_path_buf(),
+                groups_commit: index.groups_commit.clone(),
+                line,
+            });
             Ok(())
         }
     }

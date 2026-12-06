@@ -1,5 +1,6 @@
 # The index of the made-up example-standards, as scripts/write-index writes
-# one: BASE-50 is in the concern group `concurrency`.
+# one: BASE-50 is in the concern group `concurrency`, and BASE-20, which the
+# map does not bind, in `testing`, which only the suites name.
 schema = "trew/index/v2"
 standard = "example-standards"
 source = "acme/example-standards"
@@ -8,6 +9,8 @@ groups_commit = "6d822f58355cab131b73bda9e203ab07e2214675"
 
 [groups]
 "concurrency" = "Concurrency and deadlines"
+"testing" = "Tests"
 
 [rules]
+"BASE-20" = "testing"
 "BASE-50" = "concurrency"

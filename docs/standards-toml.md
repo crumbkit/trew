@@ -78,10 +78,9 @@ A rule keeps every review. The newest is the one with the latest `on`;
 of two on the same day, the one with the shorter maximum age; and of two
 with the same age, the one whose `by` sorts first. That
 review's `max_age_days` applies, or else the rule's own, whatever order the
-entries come in. trew judges every date against the current day in UTC,
-so a review dated today east of UTC can be a day after the day of the
-report. A review dated after the day of the report counts as the date
-says, and its row warns that the date is in the future.
+entries come in. trew judges every date against the current day in UTC. A
+review dated after that day, such as today's east of UTC, counts as the
+date says, and its row warns.
 
 ## `[[group]]`: rules a results file supplies or a pin judges
 
@@ -90,6 +89,11 @@ says, and its row warns that the date is in the future.
 | `name` | The group's name, which its rules' names start with, such as `scan` for `scan/secrets`. It cannot be `local`, `groups` or the group of an adopted file. |
 | `title` | The group's title on the compliance page, its name unless set. A group named with a concern group an adopted index titles, such as `language-version`, takes the index's title, and `trew validate` warns with `trew::standards::group_title` when `title` differs. |
 | `[[group.pin]]` | A version pin of a rule of the group, such as `rule = "rust-version"`, which `trew report` judges, in the format [pins.md](standards-toml/pins.md) gives. A malformed pin, or two pins of one rule and file, is refused with `trew::standards::invalid`. |
+
+## `[[suite]]`: cases reported as one result
+
+[standards-toml/suites.md](standards-toml/suites.md) describes its keys,
+its refusals and its result.
 
 ## Results files and the report
 

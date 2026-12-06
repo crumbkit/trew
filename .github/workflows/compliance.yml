@@ -40,7 +40,7 @@ permissions: {}
 
 env:
   # The trew release this workflow runs.
-  TREW_VERSION: v0.2.0
+  TREW_VERSION: v0.3.0
   TREW_REPOSITORY: crumbkit/trew
 
 jobs:

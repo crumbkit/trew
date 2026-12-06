@@ -7,7 +7,9 @@ mod entries;
 pub(crate) mod file;
 pub(crate) mod index;
 mod layout;
+mod set_commit;
 mod starter;
+mod suites;
 
 use std::fmt;
 use std::io;
@@ -15,7 +17,7 @@ use std::path::{Component, Path, PathBuf};
 
 pub use self::layout::{LAYOUT_WARN_PERCENT, Layout, SizeWarning, size_warnings};
 pub use self::starter::STARTER;
-use crate::{Code, Group, Rule};
+use crate::{Code, Group, Rule, Suite};
 
 #[cfg(test)]
 mod tests;
@@ -48,9 +50,15 @@ pub struct Standards {
     /// the `[[rule]]` entries, then the rule of each `[[group]]` pin.
     pub rules: Vec<Rule>,
     /// Every group: each adopted standard, each concern group that an
-    /// adopted rule names and no `[[group]]` declares, each `[[group]]`,
-    /// then `local`.
+    /// adopted rule or a suite names and no `[[group]]` declares, each
+    /// `[[group]]`, then `local`.
     pub groups: Vec<Group>,
+    /// Each `[[suite]]`, in the order of the entries.
+    pub suites: Vec<Suite>,
+    /// The commit of `set` that the adopted indexes were written from, when
+    /// `set` is `crumbkit/standards`, whose commit each index names, and
+    /// every index names the same one.
+    pub set_commit: Option<String>,
     /// The `[layout]` table, if any.
     pub layout: Option<Layout>,
     /// What standards.toml declares that trew reads but warns about, in
@@ -60,8 +68,9 @@ pub struct Standards {
 
 /// Something standards.toml declares that trew reads but warns about: an
 /// adopted map that names no index, an adopted rule missing from its
-/// standard's index, or a concern group that two indexes, or an index and
-/// a `[[group]]`, title differently.
+/// standard's index, a concern group that two indexes, or an index and
+/// a `[[group]]`, title differently, or indexes written from different
+/// commits of the standards set.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct StandardsWarning {
@@ -146,6 +155,12 @@ impl Standards {
     pub fn group(&self, name: &str) -> Option<&Group> {
         self.groups.iter().find(|group| group.name == name)
     }
+
+    /// Returns the suite `name`.
+    #[must_use]
+    pub fn suite(&self, name: &str) -> Option<&Suite> {
+        self.suites.iter().find(|suite| suite.name == name)
+    }
 }
 
 /// Reads and lints `standards.toml` at `root` and each file it adopts,
@@ -157,10 +172,12 @@ impl Standards {
 /// `missing` when there is no standards.toml; `unreadable` when it, an
 /// adopted file, an index or a layout folder cannot be read; `invalid` when it is
 /// not TOML, holds an unknown key or a wrong value, names a layout
-/// folder outside the repository, or declares a malformed `[[group]]` pin; `duplicate_id` for a rule id or group
-/// name given twice; `adopted_outside` for an adopted file whose path is
-/// absolute, has a `..` component or resolves outside `root`, and the
-/// same for an index;
+/// folder outside the repository, or declares a malformed `[[group]]` pin
+/// or `[[suite]]`; `duplicate_id` for a rule id, group name or suite name
+/// given twice; `unknown_group` for a suite in a group that no index titles
+/// and no `[[group]]` declares; `adopted_outside` for an adopted file whose
+/// path is absolute, has a `..` component or resolves outside `root`, and
+/// the same for an index;
 /// `adopted_missing` for an adopted file that does not exist;
 /// `unknown_format` for one whose `schema` is not
 /// `<standard>/adoption/v1`; `index_missing` for an index that does not
@@ -221,6 +238,8 @@ pub fn parse(root: &Path, text: &str) -> Result<Standards, StandardsError> {
     let mut warnings = adopted.warnings;
     let (supplied, pinned) =
         entries::groups(&file, text, &adopted.groups, &adopted.titles, &mut warnings)?;
+    let suites = suites::suites(&file, text, &adopted.standards, &adopted.titles, &supplied)?;
+    let set_commit = set_commit::set_commit(file.set.get_ref(), &adopted.indexes, &mut warnings);
     let mut rules = adopted.rules;
     rules.extend(local);
     rules.extend(pinned);
@@ -230,7 +249,7 @@ pub fn parse(root: &Path, text: &str) -> Result<Standards, StandardsError> {
         .iter()
         .map(|group| Group::new(group.clone(), group.clone(), false))
         .collect();
-    groups.extend(concern_groups(&rules, &supplied, &adopted.titles));
+    groups.extend(concern_groups(&rules, &suites, &supplied, &adopted.titles));
     groups.extend(supplied);
     groups.push(Group::new(LOCAL_GROUP, "Local rules", false));
     Ok(Standards {
@@ -243,22 +262,28 @@ pub fn parse(root: &Path, text: &str) -> Result<Standards, StandardsError> {
             .collect(),
         rules,
         groups,
+        suites,
+        set_commit,
         layout,
         warnings,
     })
 }
 
-/// Returns each concern group that a rule of `rules` names and no group
-/// of `declared` is, in the order of the first rule that names it, with
-/// its title from `titles`. A concern group that no rule names is left
-/// out, so the report lists no empty row.
+/// Returns each concern group that a rule of `rules` or a suite of `suites`
+/// names and no group of `declared` is, in the order of the first rule, and
+/// then the first suite, that names it, with its title from `titles`. A
+/// concern group that neither names is left out, so the report lists no
+/// empty row.
 fn concern_groups(
     rules: &[Rule],
+    suites: &[Suite],
     declared: &[Group],
     titles: &std::collections::BTreeMap<String, String>,
 ) -> Vec<Group> {
     let mut groups: Vec<Group> = Vec::new();
-    for concern in rules.iter().filter_map(|rule| rule.concern.as_deref()) {
+    let named = rules.iter().filter_map(|rule| rule.concern.as_deref());
+    let by_suites = suites.iter().flat_map(|suite| &suite.groups);
+    for concern in named.chain(by_suites.map(String::as_str)) {
         if groups.iter().any(|group| group.name == concern)
             || declared.iter().any(|group| group.name == concern)
         {

@@ -117,13 +117,14 @@ jobs:
 
   # trew's own report, which compliance-site's `github-artifact` source
   # reads from the newest run on main. Each lane of this workflow on main is
-  # a rule of standards.toml, and scripts/compliance-results.sh turns each
-  # lane job's result into that rule's result (ADR 4). The trew built from
+  # a rule of standards.toml and a case of its suite `gates`, and
+  # scripts/compliance-results.sh turns each lane job's result into that
+  # rule's and that case's result (ADR 4, ADR 9). The trew built from
   # this checkout judges the language-version pin that trew's own index,
   # standards/, declares for the rule its adoption map binds, as a release
   # does for other repositories through the reusable compliance.yml. It
   # runs whatever the lanes' results, so a failing lane shows as a failing
-  # rule on the page, but not in a run that a newer push cancelled, whose
+  # rule and suite on the page, but not in a run that a newer push cancelled, whose
   # report the newer run replaces.
   compliance:
     needs: [lane, contract]

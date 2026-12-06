@@ -632,11 +632,11 @@
   ],
   "$defs": {
     "GroupWarning": {
-      "description": "A warning about a group, as `trew validate` prints it: an adopted map\nthat names no index, an adopted rule missing from its standard's index,\nor a concern group that two indexes, or an index and a `[[group]]`,\ntitle differently.",
+      "description": "A warning about a group, as `trew validate` prints it: an adopted map\nthat names no index, an adopted rule missing from its standard's index,\na concern group that two indexes, or an index and a `[[group]]`, title\ndifferently, or indexes written from different commits of the standards\nset.",
       "type": "object",
       "properties": {
         "code": {
-          "description": "Why: `trew::standards::index_absent`, `trew::standards::not_indexed`\nor `trew::standards::group_title`.",
+          "description": "Why: `trew::standards::index_absent`, `trew::standards::not_indexed`,\n`trew::standards::group_title` or `trew::standards::mixed_commits`.",
           "type": "string"
         },
         "file": {

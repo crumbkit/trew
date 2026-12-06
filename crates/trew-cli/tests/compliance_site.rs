@@ -37,7 +37,7 @@ branch = "main"
 
 [imposed]
 name = "standards"
-from = "acme/standards"
+from = "crumbkit/standards"
 
 [[repositories]]
 name = "acme/widgets"
@@ -162,7 +162,7 @@ fn compliance_site_builds_the_page_from_the_report_with_the_expected_cell_states
         concat!("trew ", env!("CARGO_PKG_VERSION"))
     );
     assert_eq!(repository["drift"]["other_set"], false);
-    let cells: Vec<(String, String, String)> = data["rows"]
+    let rows: Vec<(String, String, String)> = data["rows"]
         .as_array()
         .unwrap()
         .iter()
@@ -174,7 +174,7 @@ fn compliance_site_builds_the_page_from_the_report_with_the_expected_cell_states
             )
         })
         .collect();
-    let expected = [
+    let rules = [
         ("/rules/local/lints", "failing"),
         ("/rules/local/readme", "current"),
         ("/rules/local/runbook", "stale"),
@@ -183,13 +183,32 @@ fn compliance_site_builds_the_page_from_the_report_with_the_expected_cell_states
         ("/rules/example-standards/BASE-50", "current"),
         ("/rules/scan/secrets", "current"),
     ];
-    for (id, state) in expected {
+    let suites = [
+        ("/suites/widgets-gates", "current"),
+        ("/suites/widgets-browsers", "failing"),
+        ("/suites/widgets-soak", "not_readable"),
+    ];
+    let expected: Vec<(&str, &str, &str)> = rules
+        .map(|(id, state)| (id, "written", state))
+        .into_iter()
+        .chain(suites.map(|(id, state)| (id, "suite", state)))
+        .collect();
+    for (id, section, state) in &expected {
         assert!(
-            cells
-                .iter()
-                .any(|(row, section, cell)| row == id && section == "written" && cell == state),
-            "{id} is not a written row in state {state}: {cells:#?}"
+            rows.iter()
+                .any(|(row, part, cell)| row == id && part == section && cell == state),
+            "{id} is not a {section} row in state {state}: {rows:#?}"
         );
     }
-    assert_eq!(cells.len(), expected.len(), "{cells:#?}");
+    assert_eq!(rows.len(), expected.len(), "{rows:#?}");
+    let browsers = data["rows"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["id"] == "/suites/widgets-browsers")
+        .unwrap();
+    assert_eq!(
+        browsers["cells"][0]["run"]["failed"],
+        serde_json::json!([{"case": "phone", "note": null}])
+    );
 }

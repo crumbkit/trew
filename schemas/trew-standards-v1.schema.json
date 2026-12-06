@@ -192,6 +192,39 @@
         "check"
       ],
       "type": "object"
+    },
+    "SuiteEntry": {
+      "additionalProperties": false,
+      "description": "One `[[suite]]` entry: cases that a results file judges, such as the\njobs of a workflow, which the report shows as one result.",
+      "properties": {
+        "cases": {
+          "description": "The id of each case, such as `lane`, a word like the name. The suite\npasses only when a results file passes every case.",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "type": "array",
+          "uniqueItems": true
+        },
+        "groups": {
+          "description": "The groups that count the suite, such as `testing`: each is a\nconcern group that an adopted standard's index titles, or a\n`[[group]]`.",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "name": {
+          "description": "The suite's name, which each of its cases' names starts with, such\nas `gates` for `gates/lane`: a letter or digit, then letters,\ndigits, `.`, `_` or `-`. It cannot be `local`, `groups`, or the name\nof another suite, a group or an adopted standard.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "groups",
+        "cases"
+      ],
+      "type": "object"
     }
   },
   "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -242,6 +275,13 @@
     "set": {
       "description": "The standards set the compliance page compares against, such as\n`acme/standards`. The report writes it as `board.rules_from`.",
       "type": "string"
+    },
+    "suite": {
+      "description": "Each suite, whose cases a results file judges.",
+      "items": {
+        "$ref": "#/$defs/SuiteEntry"
+      },
+      "type": "array"
     }
   },
   "required": [

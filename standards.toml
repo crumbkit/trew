@@ -33,7 +33,8 @@ index = "standards/crumbkit.toml"
 # main. CI's `compliance` job passes each lane job's result to
 # scripts/compliance-results.sh, which writes the results file, and uploads
 # the report as the artifact `compliance` (ADR 4). A new lane gets a rule
-# here, a name in the script's list and a place in the job's `needs`. The
+# and a case of the suite `gates` here, a name in the script's list and a
+# place in the job's `needs`. The
 # script also judges eight crumbkit rules with the `lane` job's result, as
 # the comment above the reviews says (ADR 8). The advisories check runs in
 # its own workflow, advisories.yml, so it has no rule here.
@@ -46,6 +47,13 @@ check = "the `lane` job of .github/workflows/ci.yml, through scripts/compliance-
 id = "contract"
 text = "compliance-site, at the commit ci.yml pins, builds a page from a trew report."
 check = "the `contract` job of .github/workflows/ci.yml, through scripts/compliance-results.sh"
+
+# The same lanes as one result, which the report counts in the concern
+# group Tests (ADR 9).
+[[suite]]
+name = "gates"
+groups = ["testing"]
+cases = ["lane", "contract"]
 
 # The `lane` job's Clippy and tests check KIT-2, KIT-4, KIT-5, KIT-6,
 # KIT-7, KIT-DUR-1, KIT-DUR-2 and KIT-PROC-1, so

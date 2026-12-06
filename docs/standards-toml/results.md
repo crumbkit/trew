@@ -13,7 +13,8 @@ Schema is `schemas/trew-results-v1.schema.json`:
 ```
 
 `id` is a declared rule's full name, or a rule of a `[[group]]`, which
-also gives its `text`. `result` is `pass`, `fail` or `not_run`. Only
+also gives its `text`, or `<suite>/<case>` for a case of a
+[`[[suite]]`](suites.md). `result` is `pass`, `fail` or `not_run`. Only
 `fail` takes `output`, and only `not_run` takes `code` and `message`. A
 `text`, `output`, `code` or `message` that is `null` or blank, holding
 only spaces, tabs and line breaks, counts as absent, so a script may
@@ -24,7 +25,8 @@ empty.
 it holds more than 16 MiB (`trew::results::too_large`), is not such a
 document or gives a field its result does not take
 (`trew::results::invalid`), names a rule that is neither declared nor
-in a group (`trew::results::unknown_id`), or gives one rule twice, in
+in a group or a case that its suite does not list
+(`trew::results::unknown_id`), or gives one rule or case twice, in
 one file or across files (`trew::results::duplicate_id`). It warns
 about a file past 8 MiB.
 

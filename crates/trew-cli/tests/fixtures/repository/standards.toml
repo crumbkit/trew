@@ -1,9 +1,10 @@
 # The fixture repository of the report tests: one rule for each state the
 # compliance page shows, an adopted map with its index, a review of an
-# adopted rule, and a group whose rules results.json supplies.
+# adopted rule, a group whose rules results.json supplies, and a suite that
+# passes, one that fails and one with no run.
 schema = "trew/standards/v1"
 repository = "acme/widgets"
-set = "acme/standards"
+set = "crumbkit/standards"
 
 [[adopt]]
 file = "example-standards.toml"
@@ -21,6 +22,21 @@ max_age_days = 3650
 [[group]]
 name = "scan"
 title = "Secret scan"
+
+[[suite]]
+name = "gates"
+groups = ["testing", "concurrency"]
+cases = ["lane", "contract"]
+
+[[suite]]
+name = "browsers"
+groups = ["testing"]
+cases = ["desktop", "phone"]
+
+[[suite]]
+name = "soak"
+groups = ["concurrency"]
+cases = ["overnight"]
 
 [[rule]]
 id = "readme"

@@ -28,6 +28,8 @@ fn standards(on: Option<Date>) -> Standards {
             Group::new("scan", "scan", true),
             Group::new("local", "Local rules", false),
         ],
+        suites: Vec::new(),
+        set_commit: None,
         layout: None,
         warnings: Vec::new(),
     }

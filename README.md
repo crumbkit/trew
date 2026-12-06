@@ -22,14 +22,14 @@ Write `standards.toml` at the repository's root:
 
 ```toml
 schema = "trew/standards/v1"
-repository = "acme/widgets"        # the repository's name on the compliance page
+repository = "acme/widgets"        # its name on the compliance page
 set = "acme/standards"             # the standards set the page compares against
 
 [layout]                           # where plans, ADRs and docs live
 plans = "docs/plans"
 adrs = "docs/adr"
 docs = "docs"
-max_words = 1600                   # a bigger file becomes a folder with an index.md
+max_words = 1600                   # words before a file is split
 
 [[adopt]]                          # rules from an adoption map
 file = "acme-standards.toml"
@@ -51,9 +51,14 @@ rule = "local/threat-model"
 by = "a.person"
 on = 2026-11-30
 
-[[group]]                          # rules that a results file describes itself
+[[group]]                          # rules a results file describes
 name = "scan"
 title = "Secret scan"
+
+[[suite]]                          # cases reported as one result
+name = "gates"
+groups = ["scan"]
+cases = ["lint", "test"]
 ```
 
 A script writes what it found as `trew/results/v1`:
@@ -100,12 +105,12 @@ Every command takes `--json`.
 
 ## In CI
 
-Run the team's scripts, then `trew validate`, which warns about layout
-files near `max_words`, then `trew report --results ... --out
-compliance.json`, and upload the file as a build artifact.
+Run the team's scripts, then `trew validate`, then
+`trew report --results ... --out compliance.json`, and upload the file as
+a build artifact.
 
-Exit 0 does not mean the rules pass. To fail the build on failing rules,
-read each row's `state`:
+Exit 0 does not mean the rules pass. To gate on them, read each
+row's `state`:
 
 ```sh
 trew report --results results.json --json \

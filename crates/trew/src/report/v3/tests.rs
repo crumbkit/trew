@@ -8,7 +8,7 @@ use crate::report::fixtures::{about, standards, supplied};
 fn document() -> Value {
     let standards = standards();
     let judged = judge(&standards, &supplied(), jiff::civil::date(2026, 12, 3));
-    let bytes = rules_report_v3(&about(), &standards, &judged);
+    let bytes = rules_report_v3(&about(), &standards, &judged, &[]);
     assert_eq!(bytes.last(), Some(&b'\n'));
     serde_json::from_slice(&bytes).unwrap()
 }
@@ -115,6 +115,69 @@ fn each_group_counts_its_members_and_rolls_up_their_state() {
     assert_eq!(local["suites"], json!({"pass": 0, "fail": 0, "no_run": 0}));
 }
 
+/// Returns the document of the fixture run when its standards hold the
+/// suite `gates` of the group `scan`, whose one case passed, and `about`
+/// the commit `commit`.
+fn document_with_a_suite(commit: Option<&str>) -> Value {
+    let mut standards = standards();
+    standards.suites = vec![crate::Suite::new(
+        "gates",
+        vec!["scan".to_owned()],
+        vec!["lane".to_owned()],
+    )];
+    standards.set_commit = Some("89abcdef0123456789abcdef0123456789abcdef".to_owned());
+    let mut supplied = supplied();
+    supplied.found.push(crate::Found::new(
+        "gates",
+        "lane",
+        None,
+        crate::Outcome::Pass,
+    ));
+    let judged = judge(&standards, &supplied, jiff::civil::date(2026, 12, 3));
+    let suites = crate::judge_suites(&standards, &supplied);
+    let mut about = about();
+    about.commit = commit.map(str::to_owned);
+    serde_json::from_slice(&rules_report_v3(&about, &standards, &judged, &suites)).unwrap()
+}
+
+#[test]
+fn a_suite_is_named_after_the_repository_and_its_run_is_this_run() {
+    let commit = "0123456789abcdef0123456789abcdef01234567";
+    let document = document_with_a_suite(Some(commit));
+    assert_eq!(
+        document["suites"],
+        json!([{
+            "id": "/suites/widgets-gates",
+            "cases": 1,
+            "code": null,
+            "groups": ["/rules/groups/scan"],
+            "run": {
+                "id": "/suites/widgets-gates/runs/20261203T100000Z",
+                "finished": "2026-12-03T10:00:00Z",
+                "commit": commit,
+                "outcome": "pass",
+                "failed": [],
+                "commits_since": 0,
+                "commits_since_code": null,
+            },
+        }])
+    );
+    assert_eq!(
+        document["board"]["rules_commit"],
+        "89abcdef0123456789abcdef0123456789abcdef"
+    );
+}
+
+#[test]
+fn a_suites_run_abbreviates_a_sha_256_commit_to_the_40_digits_its_field_holds() {
+    let commit = "0123456789abcdef".repeat(4);
+    let document = document_with_a_suite(Some(&commit));
+    assert_eq!(document["repository"]["commit"], commit);
+    let run = &document["suites"][0]["run"];
+    assert_eq!(run["commit"], commit[..40]);
+    assert_eq!(run["commits_since"], 0);
+}
+
 #[test]
 fn a_report_refuses_nothing_because_a_refused_input_writes_no_report() {
     assert_eq!(document()["refused"], json!([]));
@@ -142,7 +205,7 @@ fn document_with_a_concern_group() -> Value {
         outcome: crate::Outcome::Pass,
     });
     let judged = judge(&standards, &supplied, jiff::civil::date(2026, 12, 3));
-    serde_json::from_slice(&rules_report_v3(&about(), &standards, &judged)).unwrap()
+    serde_json::from_slice(&rules_report_v3(&about(), &standards, &judged, &[])).unwrap()
 }
 
 #[test]

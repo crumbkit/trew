@@ -47,6 +47,10 @@ pub(crate) struct File {
     #[serde(default)]
     #[schemars(with = "Vec<GroupEntry>")]
     pub(super) group: Vec<Spanned<GroupEntry>>,
+    /// Each suite, whose cases a results file judges.
+    #[serde(default)]
+    #[schemars(with = "Vec<SuiteEntry>")]
+    pub(super) suite: Vec<Spanned<SuiteEntry>>,
 }
 
 /// The `[layout]` table: where plans, ADRs and docs live, and the size at
@@ -163,6 +167,27 @@ pub(super) struct GroupEntry {
     /// several pins passes only when all of them hold.
     #[serde(default)]
     pub(super) pin: Vec<crate::pin::PinEntry>,
+}
+
+/// One `[[suite]]` entry: cases that a results file judges, such as the
+/// jobs of a workflow, which the report shows as one result.
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub(super) struct SuiteEntry {
+    /// The suite's name, which each of its cases' names starts with, such
+    /// as `gates` for `gates/lane`: a letter or digit, then letters,
+    /// digits, `.`, `_` or `-`. It cannot be `local`, `groups`, or the name
+    /// of another suite, a group or an adopted standard.
+    pub(super) name: String,
+    /// The groups that count the suite, such as `testing`: each is a
+    /// concern group that an adopted standard's index titles, or a
+    /// `[[group]]`.
+    #[schemars(length(min = 1))]
+    pub(super) groups: Vec<String>,
+    /// The id of each case, such as `lane`, a word like the name. The suite
+    /// passes only when a results file passes every case.
+    #[schemars(length(min = 1), extend("uniqueItems" = true))]
+    pub(super) cases: Vec<String>,
 }
 
 /// Parses `text`, the standards.toml at `name`.

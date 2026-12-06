@@ -84,6 +84,7 @@ fn the_standards_schema_names_every_section_and_the_results_schema_its_three_res
         "rule",
         "review",
         "group",
+        "suite",
     ] {
         assert!(
             keys.iter().any(|known| *known == key),

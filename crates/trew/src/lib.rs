@@ -6,7 +6,8 @@
 //! standards set, adopts files such as `acme-standards.toml` with the
 //! index of their standard, writes rules
 //! of its own, records reviews, declares the groups whose rules a results
-//! file supplies, and names where plans, ADRs and docs live. A rule's
+//! file supplies and the suites whose cases it judges, and names where
+//! plans, ADRs and docs live. A rule's
 //! `check` is text: trew never runs it.
 //!
 //! - [`read`] reads and lints standards.toml into [`Standards`], and
@@ -18,6 +19,8 @@
 //!   the repository's files, and gives its result.
 //! - [`judge`] gives each rule its [`Verdict`]: from a result when one
 //!   names it, and otherwise from its newest review.
+//! - [`judge_suites`] gives each suite its [`SuiteOutcome`] from its cases'
+//!   results.
 //! - [`rules_report_v3`] writes the `rules/report/v3` document that
 //!   compliance-site builds its page from, and [`write_report`] replaces a
 //!   file with it in one rename.
@@ -47,6 +50,7 @@ mod results;
 mod rule;
 mod schemas;
 mod standards;
+mod suites;
 
 pub use self::code::{Code, InvalidCode};
 pub use self::judge::{Basis, Judged, REVIEW_WARN_DAYS, Verdict, judge};
@@ -62,6 +66,7 @@ pub use self::standards::{
     LAYOUT_WARN_PERCENT, LOCAL_GROUP, Layout, STANDARDS_FILE, STANDARDS_SCHEMA, STARTER,
     SizeWarning, Standards, StandardsError, StandardsWarning, parse, read, size_warnings,
 };
+pub use self::suites::{JudgedSuite, Suite, SuiteOutcome, judge_suites};
 
 /// Replaces the file at `path` with `bytes` through a temporary file, a
 /// sync and a rename, so a run killed before the rename, or a write that
