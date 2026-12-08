@@ -1,5 +1,42 @@
 # Changelog
 
+## Unreleased
+
+- `trew report` judges word limits. A limit names a rule, one file name and
+  `max_words`, and covers every file of that name that git tracks or would
+  add. A standard declares it in `profiles/limits.toml`, which
+  `scripts/write-index` copies into the index as `[[limit]]`, and a
+  repository declares its own as `[[group.limit]]` (ADR 10). A rule fails
+  when a file is over its limit. It is not readable when no file has the
+  name (`trew::limits::no_file`), git cannot list the files
+  (`trew::limits::unlisted`) or a file cannot be counted
+  (`trew::limits::unreadable`). trew v0.3.0 refuses `[[limit]]` as an
+  unknown key, so a repository moves the commit it calls compliance.yml at
+  in the pull request that adds its first limit.
+- An `[[exception]]` of an adoption map that sets `max_words` replaces a
+  shared limit for the files in its `paths`. It must give a `reason`, which
+  `trew report` prints. trew refuses a malformed one with
+  `trew::standards::adopted_invalid` and reads no other exception.
+- `trew report --gate` exits with 1 when a rule is `failing` or
+  `not_readable`. A `stale` rule does not change the exit code.
+- The reusable workflow `.github/workflows/compliance.yml` takes the input
+  `gate`, which runs `trew report --gate` and uploads no report. It needs
+  the trew release that adds `--gate`.
+- Each row of `trew report --json` whose rule has a word limit has the field
+  `limit`: the declared `max_words`; each counted file with its words, its
+  own limit and the reason for an exception; each file that could not be
+  counted; and the code when the rule is not readable.
+- `trew report --json` prints every field of each row, so every row also has
+  `check` and `days_left`, which took `--full` before. `--full` and `--long`
+  add nothing to `trew report --json`, and trew says so in a note on
+  standard error. Standard output holds the same JSON with or without them.
+  The help of `trew report` no longer lists `--full`, which trew still
+  accepts.
+- The report fills `checker`, `used`, `max`, `files` and `over` for a rule
+  with a word limit, so a compliance page shows it in its measured section.
+- In the library, `judge_limits` judges the limits, `Rule` holds `limit`,
+  and `Found` and `Judged` hold the `Counted` and `Uncounted` files.
+
 ## 0.3.0
 
 - standards.toml may declare a `[[suite]]`: a name, the groups that count

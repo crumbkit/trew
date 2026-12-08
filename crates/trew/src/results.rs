@@ -10,7 +10,7 @@ use schemars::JsonSchema;
 use serde::Deserialize;
 
 use self::entry::{ResultEntry, found, noun};
-use crate::{Code, Standards};
+use crate::{Code, Counted, Standards};
 
 mod entry;
 #[cfg(test)]
@@ -72,6 +72,9 @@ pub struct Found {
     pub text: Option<String>,
     /// What the script found.
     pub outcome: Outcome,
+    /// The files that the rule's word limit counted, when
+    /// [`crate::judge_limits`] judged it; `None` for any other result.
+    pub counted: Option<Counted>,
 }
 
 /// A results file larger than [`RESULTS_WARN_BYTES`].
@@ -135,6 +138,7 @@ impl Found {
             id: id.into(),
             text,
             outcome,
+            counted: None,
         }
     }
 
@@ -247,8 +251,8 @@ fn too_large(bytes: u64) -> Result<(), String> {
 /// `unknown_id` for a rule that standards.toml neither declares nor puts in
 /// a `[[group]]`, and for a case that its `[[suite]]` does not list; and
 /// `duplicate_id` for a rule or case given twice, in one file or across
-/// files, or for a rule with a version pin, which [`crate::judge_pins`]
-/// judges.
+/// files, or for a rule with a version pin or a word limit, which
+/// [`crate::judge_pins`] and [`crate::judge_limits`] judge.
 pub fn read_results(
     dir: &Path,
     files: &[PathBuf],

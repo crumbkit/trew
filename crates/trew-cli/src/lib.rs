@@ -21,7 +21,7 @@ pub use self::codes::CODES;
 pub use self::commands::{RuleLine, SizeLine, Validated};
 use self::commands::{TREW_LIST, TREW_REPORT, TREW_VALIDATE};
 pub use self::failure::CliError;
-pub use self::rows::{ReportRow, State};
+pub use self::rows::{LimitedFile, ReportRow, RowLimit, State, UncountedFile};
 
 #[cfg(test)]
 mod tests;
@@ -88,6 +88,12 @@ struct ReportArgs {
     /// only once the whole report is ready.
     #[arg(long, value_name = "FILE")]
     out: Option<PathBuf>,
+
+    /// Exit with 1 when a rule is failing or not_readable, after printing
+    /// the rows and writing --out. A stale rule does not change the exit
+    /// code.
+    #[arg(long)]
+    gate: bool,
 }
 
 /// The commands for trew's own commands.
@@ -133,6 +139,10 @@ pub const TOOL: Tool = Tool::new().help(
                     Example::new(
                         &["--results", "results.json", "--out", "compliance.json"],
                         "Also write the rules/report/v3 document that compliance-site builds its page from",
+                    ),
+                    Example::new(
+                        &["--results", "results.json", "--gate"],
+                        "Exit with 1 when a rule is failing or not_readable, as a pull request check does",
                     ),
                 ])
                 .effects(Effects::additive().idempotent())
@@ -191,8 +201,8 @@ impl Environment {
 
 /// Runs trew's command line on `args`, whose first item is the program's
 /// name, in `environment`, and returns the exit code: 0 when the command
-/// did its work, 1 when an input is refused or the report cannot be
-/// written, and 2 when the command line itself is refused.
+/// did its work, 1 when an input is refused, the report cannot be written or
+/// `trew report --gate` finds a failing or unreadable rule, and 2 when the command line itself is refused.
 #[must_use = "the exit code reports how the run ended, so return it from main"]
 pub fn run_from<I, T>(args: I, environment: &Environment) -> ExitCode
 where

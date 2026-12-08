@@ -107,8 +107,42 @@
     "truncated"
   ],
   "$defs": {
+    "LimitedFile": {
+      "description": "One file that a word limit counted.",
+      "type": "object",
+      "properties": {
+        "file": {
+          "description": "The file, from the repository's root.",
+          "type": "string"
+        },
+        "max_words": {
+          "description": "The most words it may hold.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "reason": {
+          "description": "Why an exception of the adoption map replaces the declared limit for\nthis file. It is absent when none does.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "words": {
+          "description": "The words it holds, separated by whitespace.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "file",
+        "words",
+        "max_words"
+      ]
+    },
     "ReportRow": {
-      "description": "One rule as `trew report` prints it.",
+      "description": "One rule as `trew report` prints it. `--json` prints every field, so a\nrule with a word limit has its `limit` there without `--full`.",
       "type": "object",
       "properties": {
         "check": {
@@ -124,11 +158,22 @@
           "format": "int64"
         },
         "detail": {
-          "description": "Why the row is not current, or that its review ends soon or is\ndated after today, in one line of at most 200 characters.",
+          "description": "Why the row is not current, that its review ends soon or is dated\nafter today, or the words that the first file of its word limit\nholds, in one line of at most 200 characters.",
           "type": "string"
         },
+        "limit": {
+          "description": "The rule's word limit and what it counted. It is absent for a rule\nwithout a word limit.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RowLimit"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "lines": {
-          "description": "The last lines a failure's output holds, each cut to 200\ncharacters, or the lines to add to standards.toml after a review.",
+          "description": "The last lines a failure's output holds, each cut to 200\ncharacters, the lines to add to standards.toml after a review, or\nfor a word limit the other files over it and each limit that the\nrepository replaces, with its reason.",
           "type": "array",
           "items": {
             "type": "string"
@@ -139,27 +184,66 @@
           "type": "string"
         },
         "state": {
-          "description": "`failing`, `not_readable`, `stale` or `current`. No state fails\nthe run, which exits with 0 once the report is written; a caller\nthat gates on the rules reads this field.",
+          "description": "`failing`, `not_readable`, `stale` or `current`. With --gate, a\n`failing` or `not_readable` row makes the command exit with 1.\nWithout it, no state changes the exit code.",
           "$ref": "#/$defs/State"
         }
       },
       "required": [
         "state",
         "rule",
+        "check",
         "detail",
-        "lines"
+        "lines",
+        "days_left"
+      ]
+    },
+    "RowLimit": {
+      "description": "The word limit of a rule and what it counted.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "description": "Why the rule is `not_readable`: `trew::limits::no_file` when no file\nhas the limit's name, `trew::limits::unlisted` when git cannot list\nthe files, or `trew::limits::unreadable` when a file could not be\ncounted and none is over. It is absent in any other state.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "files": {
+          "description": "Each file that was counted, the one furthest over its limit first, or\nelse the one nearest to it. An empty file is here with 0 words.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/LimitedFile"
+          }
+        },
+        "max_words": {
+          "description": "The limit as the standard or the `[[group]]` declares it, which an\nexception may replace for a file.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "uncounted": {
+          "description": "Each file that could not be counted. It is absent when there is none.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/UncountedFile"
+          }
+        }
+      },
+      "required": [
+        "max_words",
+        "files"
       ]
     },
     "State": {
       "description": "How a rule shows on the compliance page, worst first.",
       "oneOf": [
         {
-          "description": "A results file says the rule fails: `over` in the report.",
+          "description": "A results file, a version pin or a word limit says the rule fails:\n`over` in the report.",
           "type": "string",
           "const": "failing"
         },
         {
-          "description": "A results file says the rule could not be judged: `unreadable`.",
+          "description": "A results file says the rule could not be judged, or trew could not\ncount the files of its word limit: `unreadable`.",
           "type": "string",
           "const": "not_readable"
         },
@@ -169,10 +253,28 @@
           "const": "stale"
         },
         {
-          "description": "A results file says the rule passes, or its review is in date:\n`within`.",
+          "description": "A results file, a version pin or a word limit says the rule passes,\nor its review is in date: `within`.",
           "type": "string",
           "const": "current"
         }
+      ]
+    },
+    "UncountedFile": {
+      "description": "One file that a word limit covers and trew could not count.",
+      "type": "object",
+      "properties": {
+        "file": {
+          "description": "The file, from the repository's root.",
+          "type": "string"
+        },
+        "why": {
+          "description": "Why it could not be counted, such as `docs/NOTES.md is not UTF-8`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "file",
+        "why"
       ]
     }
   }

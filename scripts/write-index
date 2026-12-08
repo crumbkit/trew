@@ -24,14 +24,19 @@
 #   - each pin of the standard's profiles/pins.toml, when the standard has
 #     one, written again as a plain [[pin]] table, whatever TOML form the
 #     file uses (python3 with tomllib reads it);
+#   - each word limit of the standard's profiles/limits.toml, when the
+#     standard has one, written again as a plain [[limit]] table in the
+#     same way;
 #   - both commits.
 #
-# trew reads the pins and judges them; this script does not check them.
+# trew reads the pins and the limits and judges them; this script does not
+# check them.
 # It stops with 2 and prints nothing on standard output when an argument
 # is missing, repeated or unknown, a clone fails, a commit or any object
 # of its tree cannot be read, the standards commit lacks groups.toml or
 # bin/rule-groups, rule-groups fails, a group has no title,
-# or pins.toml is not TOML, holds no pin, or holds a key other than `pin`.
+# or pins.toml or limits.toml is not TOML, holds no table, or holds a key
+# other than `pin` or `limit`.
 set -eu
 
 refuse() {
@@ -136,12 +141,19 @@ awk '
   /^[ \t]*title[ \t]*=/ { line = $0; sub(/^[^"]*"/, "", line); sub(/"[^"]*$/, "", line); if (id != "") print id " " line }
 ' "$work/standards/groups.toml" >"$work/titles"
 
+# The comment names limits.toml only when the standard has one, so the
+# index of a standard without word limits keeps its text.
+limits_comment=
+[ ! -f "$work/$standard/profiles/limits.toml" ] ||
+  limits_comment="# Each [[limit]] is read from its profiles/limits.toml."
+
 {
   echo "# Written by crumbkit/trew's scripts/write-index from $source at"
   echo "# \`commit\`, with crumbkit/standards at \`groups_commit\`. Each rule id"
   echo "# of the standard's profiles names its concern group, [groups] gives"
   echo "# each group's title, and each [[pin]] is read from the standard's"
   echo "# profiles/pins.toml. Do not edit; run the script."
+  [ -z "$limits_comment" ] || echo "$limits_comment"
   echo "schema = \"trew/index/v2\""
   echo "standard = \"$standard\""
   echo "source = \"$source\""
@@ -161,26 +173,30 @@ done <"$work/named"
   echo "[rules]"
   awk '{ printf "\"%s\" = \"%s\"\n", $1, $2 }' "$work/groups"
 } >>"$work/index.toml"
-# Each pin of pins.toml, written again as a plain [[pin]] table. Python's
-# tomllib reads the file, as the standards' own bin/pins does, so every TOML
-# form it accepts is copied whole: CRLF line endings, comments, quoted or
-# spaced headers and inline arrays. The script refuses, naming the cause, a
-# file that is not TOML, a key other than `pin`, no pin, and a pin value
-# that is not a string; trew checks each pin's keys when it reads the index.
-# It needs python3 3.11 or newer, and says so when python3 is older.
-pins=$work/$standard/profiles/pins.toml
-if [ -f "$pins" ]; then
+# copy_tables <table> adds each [[<table>]] of the standard's
+# profiles/<table>s.toml to the index, written again as a plain table.
+# Python's tomllib reads the file, as the standards' own bin/pins does, so
+# every TOML form it accepts is copied whole: CRLF line endings, comments,
+# quoted or spaced headers and inline arrays. The script refuses, naming the
+# cause, a file that is not TOML, a key other than <table>, no table, a pin
+# value that is not a string, and a limit value that is not a string or an
+# integer; trew checks each table's keys when it reads the index. It needs
+# python3 3.11 or newer, and says so when python3 is older.
+copy_tables() {
+  [ -f "$work/$standard/profiles/$1s.toml" ] || return 0
   python3 -I -c '
 import sys
 
+path, table = sys.argv[1:]
+name = "profiles/%ss.toml" % table
 try:
     import tomllib
 except ImportError:
-    print("needs python3 3.11 or newer, whose tomllib reads profiles/pins.toml", file=sys.stderr)
+    print("needs python3 3.11 or newer, whose tomllib reads " + name, file=sys.stderr)
     sys.exit(1)
 
 def say(cause):
-    print("profiles/pins.toml " + cause, file=sys.stderr)
+    print(name + " " + cause, file=sys.stderr)
     sys.exit(1)
 
 def quoted(text):
@@ -195,26 +211,35 @@ def quoted(text):
     return "\"" + "".join(out) + "\""
 
 try:
-    with open(sys.argv[1], "rb") as file:
+    with open(path, "rb") as file:
         data = tomllib.loads(file.read().decode("utf-8"))
 except (UnicodeDecodeError, tomllib.TOMLDecodeError) as error:
     say("is not TOML: %s" % error)
-others = sorted(key for key in data if key != "pin")
+others = sorted(key for key in data if key != table)
 if others:
-    say("has keys other than pin: %s" % ", ".join(others))
-pins = data.get("pin")
-if not isinstance(pins, list) or not pins or not all(isinstance(pin, dict) for pin in pins):
-    say("has no [[pin]] table")
-for number, pin in enumerate(pins, 1):
+    say("has keys other than %s: %s" % (table, ", ".join(others)))
+entries = data.get(table)
+if not isinstance(entries, list) or not entries or not all(isinstance(entry, dict) for entry in entries):
+    say("has no [[%s]] table" % table)
+for number, entry in enumerate(entries, 1):
     print()
-    print("[[pin]]")
-    for key, value in pin.items():
-        if not isinstance(value, str):
-            say("pin %d gives %s a value that is not a string" % (number, key))
+    print("[[%s]]" % table)
+    for key, value in entry.items():
+        # A TOML boolean is a Python int, so the type is compared exactly.
+        if type(value) is str:
+            written = quoted(value)
+        elif table == "limit" and type(value) is int:
+            written = str(value)
+        else:
+            kind = "a string or an integer" if table == "limit" else "a string"
+            say("%s %d gives %s a value that is not %s" % (table, number, key, kind))
         bare = key and all(char.isascii() and (char.isalnum() or char in "-_") for char in key)
-        print("%s = %s" % (key if bare else quoted(key), quoted(value)))
-' "$pins" >"$work/pins" 2>"$work/pins.err" ||
-    refuse "$(cat "$work/pins.err") (in $standard at $commit)"
-  cat "$work/pins" >>"$work/index.toml"
-fi
+        print("%s = %s" % (key if bare else quoted(key), written))
+' "$work/$standard/profiles/$1s.toml" "$1" >"$work/tables" 2>"$work/tables.err" ||
+    refuse "$(cat "$work/tables.err") (in $standard at $commit)"
+  cat "$work/tables" >>"$work/index.toml"
+}
+
+copy_tables pin
+copy_tables limit
 cat "$work/index.toml"

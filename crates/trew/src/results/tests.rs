@@ -69,20 +69,15 @@ fn a_file_gives_a_declared_rule_and_a_group_rule_their_outcomes() {
     assert_eq!(
         supplied.found,
         [
-            Found {
-                group: "local".to_owned(),
-                id: "readme".to_owned(),
-                text: None,
-                outcome: Outcome::Pass,
-            },
-            Found {
-                group: "scan".to_owned(),
-                id: "secrets".to_owned(),
-                text: Some("No secret is committed.".to_owned()),
-                outcome: Outcome::Fail {
+            Found::new("local", "readme", None, Outcome::Pass),
+            Found::new(
+                "scan",
+                "secrets",
+                Some("No secret is committed.".to_owned()),
+                Outcome::Fail {
                     output: "a key in .env".to_owned(),
-                },
-            },
+                }
+            ),
         ]
     );
     assert!(supplied.large.is_empty());

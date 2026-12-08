@@ -9,7 +9,7 @@
           "type": "string"
         },
         "index": {
-          "description": "The index of the file's standard, from the repository's root, such\nas `standards/acme-standards.toml`: each rule id with its concern\ngroup, each group's title and each version pin, as\n`scripts/write-index` writes it. It must stay inside the\nrepository. A map without one is read under its standard only, with\nno concern group and no pin, and trew warns.",
+          "description": "The index of the file's standard, from the repository's root, such\nas `standards/acme-standards.toml`: each rule id with its concern\ngroup, each group's title, each version pin and each word limit, as\n`scripts/write-index` writes it. It must stay inside the\nrepository. A map without one is read under its standard only, with\nno concern group, no pin and no limit, and trew warns.",
           "type": "string"
         }
       },
@@ -22,6 +22,13 @@
       "additionalProperties": false,
       "description": "One `[[group]]` entry.",
       "properties": {
+        "limit": {
+          "description": "Each word limit of a rule of the group, which `trew report` judges,\nsuch as the rule `runbook-words` of `size`. It covers the files of\nits name in every folder of the repository.",
+          "items": {
+            "$ref": "#/$defs/LimitEntry"
+          },
+          "type": "array"
+        },
         "name": {
           "description": "The group's name, which each of its rules' names starts with, such\nas `scan` for `scan/secrets`. It cannot be `local`, `groups` or the\ngroup of an adopted file.",
           "type": "string"
@@ -66,6 +73,33 @@
           "type": "string"
         }
       },
+      "type": "object"
+    },
+    "LimitEntry": {
+      "additionalProperties": false,
+      "description": "One `[[limit]]` entry, as an index or a `[[group]]` writes it.",
+      "properties": {
+        "files": {
+          "description": "One file name, such as `RUNBOOK.md`, with no folder and no pattern.\nThe limit covers every file of that name that git tracks or would\nadd, in any folder under the adoption map's, or under the\nrepository's root for a `[[group]]`.",
+          "pattern": "^[^/\\\\*?\\[\\]]+$",
+          "type": "string"
+        },
+        "max_words": {
+          "description": "The most words each of the files may hold, separated by whitespace\nand counted over the whole file.",
+          "format": "uint32",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "rule": {
+          "description": "The rule the limit judges: an id of the index's `[rules]`, or of the\ngroup's rules, such as `runbook-words`. A rule has one limit, and no\npin beside it.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "rule",
+        "files",
+        "max_words"
+      ],
       "type": "object"
     },
     "PinEntry": {

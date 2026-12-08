@@ -8,7 +8,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::io;
 use std::path::{Path, PathBuf};
 
-use super::adoption;
+use super::adoption::{self, Adoption, Invalid};
 use super::file::{Adopt, File, line_of};
 use super::index::{self, Index, Lookup};
 use super::{Inside, LOCAL_GROUP, RESERVED_GROUP, StandardsError, StandardsWarning, inside};
@@ -48,7 +48,8 @@ pub(super) struct AdoptedIndex {
 struct Map {
     /// The map's standard, from its `schema`.
     standard: String,
-    /// One rule per binding.
+    /// One rule per binding, with the pins and the word limit that the
+    /// index gives it.
     rules: Vec<Rule>,
     /// The index the `[[adopt]]` entry names, with its path from the
     /// repository's root.
@@ -81,7 +82,6 @@ pub(super) fn read_all(root: &Path, file: &File, text: &str) -> Result<Adopted, 
             index,
         } = read_one(root, entry.get_ref(), &at)?;
         lines.entry(standard.clone()).or_insert(line);
-        let folder = path.parent().unwrap_or_else(|| Path::new(""));
         match &index {
             Some((index, index_path)) => {
                 add_index(&mut adopted.indexes, index, index_path, line, &at)?;
@@ -110,11 +110,10 @@ pub(super) fn read_all(root: &Path, file: &File, text: &str) -> Result<Adopted, 
             if !adopted.groups.contains(&rule.group) {
                 adopted.groups.push(rule.group.clone());
             }
-            if let Some((index, index_path)) = &index {
-                rule.pins = index.pins_of(&rule.id, folder);
-                if let Some(warning) = join_concern(&mut rule, index, index_path, line) {
-                    adopted.warnings.push(warning);
-                }
+            if let Some((index, index_path)) = &index
+                && let Some(warning) = join_concern(&mut rule, index, index_path, line)
+            {
+                adopted.warnings.push(warning);
             }
             adopted.rules.push(rule);
         }
@@ -181,12 +180,21 @@ fn read_one(
         }
         None => None,
     };
-    let rules = adoption::read(standard, &text).map_err(|invalid| {
+    let invalid = |invalid: Invalid| {
         at(
             "adopted_invalid",
             format!("the adopted file {}: {}", path.display(), invalid.0),
         )
-    })?;
+    };
+    let Adoption { mut rules, raises } = adoption::read(standard, &text).map_err(invalid)?;
+    if let Some((index, _)) = &index {
+        let folder = path.parent().unwrap_or_else(|| Path::new(""));
+        for rule in &mut rules {
+            rule.pins = index.pins_of(&rule.id, folder);
+            rule.limit = index.limit_of(&rule.id, folder);
+        }
+    }
+    adoption::apply(&raises, &mut rules).map_err(invalid)?;
     Ok(Map {
         standard: standard.to_owned(),
         rules,

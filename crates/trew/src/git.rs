@@ -1,8 +1,12 @@
-//! The git facts a report carries: the commit, when it was made, and
-//! whether a tracked file differs from it. This is the one module that
-//! starts a process: git, with fixed arguments, through crumbkit-process.
+//! The git facts a report carries, which are the commit, when it was made
+//! and whether a tracked file differs from it, and the files that a word
+//! limit counts. This is the one module that starts a process: git, with
+//! arguments this module writes, through crumbkit-process.
 
-use std::path::Path;
+use std::collections::BTreeSet;
+use std::ffi::OsStr;
+use std::os::unix::ffi::OsStrExt as _;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, Instant};
 
@@ -16,6 +20,10 @@ const DEADLINE: Duration = Duration::from_secs(30);
 
 /// The most bytes of each stream that trew keeps from git.
 const OUTPUT_LIMIT: usize = 64 * 1024;
+
+/// The most bytes that trew keeps from git when it lists files, room for
+/// tens of thousands of paths of one name.
+const LIST_LIMIT: usize = 4 * 1024 * 1024;
 
 /// The time git has to exit after SIGTERM before its group is killed.
 const TERMINATE_GRACE: Duration = Duration::from_secs(2);
@@ -45,25 +53,60 @@ impl About {
     }
 }
 
+/// Returns each file named `name`, at any depth under `folder`, that git
+/// tracks or would add, relative to `folder` and in path order, or `None`
+/// when git cannot list them. A tracked file may be missing from the
+/// checkout. `name` is a file name that holds none of `*`, `?`, `[`, `]`
+/// and `\`, which git would read as a pattern.
+pub(crate) fn files_named(folder: &Path, name: &str) -> Option<BTreeSet<PathBuf>> {
+    let pathspec = format!(":(glob)**/{name}");
+    let args = [
+        "ls-files",
+        "-z",
+        "--cached",
+        "--others",
+        "--exclude-standard",
+        "--",
+        &pathspec,
+    ];
+    let listed = run(folder, &args, LIST_LIMIT)?;
+    Some(
+        listed
+            .split(|byte| *byte == 0)
+            .filter(|path| !path.is_empty())
+            .map(|path| PathBuf::from(OsStr::from_bytes(path)))
+            .collect(),
+    )
+}
+
 /// Runs git with `args` in `root` and returns its trimmed standard output,
-/// or `None` when git is missing, fails, outlives its deadline or prints
-/// something that is not text: the operation "read the repository's
-/// commit" (PROC-2).
+/// or `None` when [`run`] does or git prints something that is not text.
+fn git(root: &Path, args: &[&str]) -> Option<String> {
+    String::from_utf8(run(root, args, OUTPUT_LIMIT)?)
+        .ok()
+        .map(|text| text.trim().to_owned())
+}
+
+/// Runs git with `args` in `root` and returns its standard output, or
+/// `None` when git is missing, fails, outlives its deadline or prints more
+/// than `limit` bytes: the operations "read the repository's commit" and
+/// "list the files of one name" (PROC-2).
 ///
 /// - Program: `git`, found on the `PATH` trew inherits.
 /// - Arguments: `-C root` and `args`, separate values that only this
-///   module's own code passes; no shell reads them.
+///   module's own code passes; no shell reads them. The one value from a
+///   file is the name that [`files_named`] puts in a pathspec after `--`.
 /// - Environment: the child inherits trew's whole environment, so git reads
 ///   its usual configuration.
 /// - Streams and deadline: standard input is the null device; each stream
-///   is kept up to 64 KiB; the deadline is 30 seconds.
+///   is kept up to `limit` bytes; the deadline is 30 seconds.
 /// - End: crumbkit-process starts git in a process group of its own, sends
 ///   the group SIGTERM at the deadline or the output limit, then SIGKILL
 ///   after two seconds, and reaps it. git only reads, so it leaves nothing
 ///   behind. A Ctrl-C or SIGTERM sent to trew does not reach git's group,
 ///   so git can outlive trew by up to its 30-second deadline; that is
 ///   accepted because git only reads and then exits.
-fn git(root: &Path, args: &[&str]) -> Option<String> {
+fn run(root: &Path, args: &[&str], limit: usize) -> Option<Vec<u8>> {
     #[expect(
         clippy::disallowed_methods,
         reason = "PROC-1: git.rs is the process owner"
@@ -76,17 +119,15 @@ fn git(root: &Path, args: &[&str]) -> Option<String> {
     )]
     let now = Instant::now();
     let options = RunOptions::new()
-        .stdout(Capture::whole(OUTPUT_LIMIT))
-        .stderr(Capture::whole(OUTPUT_LIMIT))
+        .stdout(Capture::whole(limit))
+        .stderr(Capture::whole(limit))
         .deadline(now + DEADLINE)
         .escalation(Escalation::default().step(Signal::Terminate, TERMINATE_GRACE));
     let finished = crumbkit_process::run(command, &options).ok()?;
     match finished.outcome() {
         Outcome::Ended(Status::Code(0)) => {
             let (stdout, _) = finished.into_output();
-            String::from_utf8(stdout.into_bytes())
-                .ok()
-                .map(|text| text.trim().to_owned())
+            Some(stdout.into_bytes())
         }
         Outcome::Ended(_) | Outcome::TimedOut | Outcome::Stopped(_) | _ => None,
     }

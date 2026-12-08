@@ -1,7 +1,7 @@
 use jiff::civil::{Date, date};
 use trew::{Basis, Judged, Outcome, Reviewed, Verdict};
 
-use super::{ReportRow, State, rows};
+use super::{LINE_CHARS, ReportRow, State, rows, wrapped};
 
 /// The day every test prints on.
 const TODAY: Date = date(2026, 12, 3);
@@ -43,7 +43,7 @@ fn sample() -> Vec<ReportRow> {
             review(Some(date(2026, 11, 1)), Some(58)),
         ),
     ];
-    rows(&judged, TODAY)
+    rows(&judged, TODAY, false)
 }
 
 /// Returns the review basis of a review on `on`, if any, with `days_left`.
@@ -193,7 +193,7 @@ fn a_failure_shows_at_most_its_last_20_lines() {
             output: output.join("\n"),
         }),
     );
-    let row = rows(&[judged], TODAY).into_iter().next().unwrap();
+    let row = rows(&[judged], TODAY, false).into_iter().next().unwrap();
     assert_eq!(row.detail, "line 0");
     assert_eq!(row.lines.len(), 20);
     assert_eq!(row.lines.first().map(String::as_str), Some("line 10"));
@@ -209,7 +209,7 @@ fn a_huge_first_line_of_output_is_cut_and_its_short_twin_is_kept_whole() {
             output: format!("{long}\n{long}"),
         }),
     );
-    let row = rows(&[judged], TODAY).into_iter().next().unwrap();
+    let row = rows(&[judged], TODAY, false).into_iter().next().unwrap();
     let kept = "x".repeat(super::LINE_CHARS);
     assert_eq!(row.detail, format!("{kept}… (50 more characters)"));
     assert_eq!(row.lines, [format!("{kept}… (50 more characters)")]);
@@ -227,7 +227,7 @@ fn judged_fail(id: &str, output: &str) -> ReportRow {
             output: output.to_owned(),
         }),
     );
-    rows(&[judged], TODAY).into_iter().next().unwrap()
+    rows(&[judged], TODAY, false).into_iter().next().unwrap()
 }
 
 #[test]
@@ -236,7 +236,7 @@ fn a_review_dated_after_today_warns_and_its_twin_dated_today_does_not() {
     if let Basis::Review { after_today, .. } = &mut basis {
         *after_today = true;
     }
-    let future = rows(&[judged("future", Verdict::Within, basis)], TODAY)
+    let future = rows(&[judged("future", Verdict::Within, basis)], TODAY, false)
         .into_iter()
         .next()
         .unwrap();
@@ -255,6 +255,7 @@ fn a_review_dated_after_today_warns_and_its_twin_dated_today_does_not() {
             review(Some(TODAY), Some(90)),
         )],
         TODAY,
+        false,
     )
     .into_iter()
     .next()
@@ -271,4 +272,38 @@ fn a_current_row_with_detail_but_days_to_spare_does_not_warn_and_its_twin_ending
     let mut soon = row("soon");
     soon.detail.clear();
     assert!(soon.warns());
+}
+
+#[test]
+fn a_gated_run_stops_on_a_failing_or_unreadable_row_alone_and_its_twin_never_stops() {
+    let sample = [
+        judged(
+            "over",
+            Verdict::Over,
+            Basis::Result(Outcome::Fail {
+                output: String::new(),
+            }),
+        ),
+        judged("within", Verdict::Within, Basis::Result(Outcome::Pass)),
+        judged("stale", Verdict::Stale, review(None, None)),
+    ];
+    let stops = |gated| -> Vec<bool> {
+        rows(&sample, TODAY, gated)
+            .iter()
+            .map(ReportRow::stops)
+            .collect()
+    };
+    assert_eq!(stops(true), [true, false, false]);
+    assert_eq!(stops(false), [false, false, false]);
+}
+
+#[test]
+fn a_long_reason_is_wrapped_between_words_and_never_cut() {
+    let reason = "word ".repeat(100);
+    let lines = wrapped(reason.trim());
+    assert!(lines.len() > 1);
+    assert!(lines.iter().all(|line| line.chars().count() <= LINE_CHARS));
+    assert_eq!(lines.join(" "), reason.trim());
+    let long = "x".repeat(LINE_CHARS + 1);
+    assert_eq!(wrapped(&long), [long.as_str()]);
 }

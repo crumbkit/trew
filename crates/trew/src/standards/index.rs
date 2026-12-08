@@ -2,7 +2,8 @@
 //! `schemas/trew-index-v2.schema.json`): each rule id with the concern
 //! group crumbkit/standards' bin/rule-groups gives it, the title of each
 //! of those groups, each version pin the standard's `profiles/pins.toml`
-//! declares, and the commits it was written from. A repository that adopts
+//! declares, each word limit its `profiles/limits.toml` declares, and the
+//! commits it was written from. A repository that adopts
 //! a standard commits one and names it in `[[adopt]] index` (ADR 6,
 //! ADR 7). scripts/write-index writes it.
 
@@ -14,6 +15,7 @@ use schemars::JsonSchema;
 use serde::Deserialize;
 
 use super::{Inside, LOCAL_GROUP, RESERVED_GROUP, StandardsError, inside};
+use crate::limit::{Limit, LimitEntry};
 use crate::pin::{Pin, PinEntry};
 use crate::rule::is_word;
 
@@ -29,7 +31,7 @@ pub(crate) const INDEX_SCHEMA: &str = "trew/index/v2";
 pub(crate) const GROUPS_REPOSITORY: &str = "crumbkit/standards";
 
 /// A standard's index: each rule id with its concern group, each group's
-/// title, each pin, and the commits it was written from.
+/// title, each pin, each word limit, and the commits it was written from.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 #[schemars(title = "trew/index/v2")]
@@ -64,6 +66,9 @@ pub(crate) struct Index {
     /// Each version pin, as the standard's profiles/pins.toml declares it.
     #[serde(default)]
     pub(crate) pin: Vec<PinEntry>,
+    /// Each word limit, as the standard's profiles/limits.toml declares it.
+    #[serde(default)]
+    pub(crate) limit: Vec<LimitEntry>,
 }
 
 /// What an index says about one rule of its standard.
@@ -98,6 +103,15 @@ impl Index {
             .filter_map(|entry| Pin::from_entry(entry, folder).ok())
             .collect()
     }
+
+    /// Returns the word limit of the rule `id`, which covers files under
+    /// `folder`. [`parse`] has already refused a limit that does not read.
+    pub(super) fn limit_of(&self, id: &str, folder: &Path) -> Option<Limit> {
+        self.limit
+            .iter()
+            .find(|entry| entry.rule == id)
+            .and_then(|entry| Limit::from_entry(entry, folder).ok())
+    }
 }
 
 /// Parses `text`, an index a repository commits, refusing what its schema
@@ -105,7 +119,9 @@ impl Index {
 /// missing key, a commit that is not 40 lowercase hex digits, a standard,
 /// rule id or group id that is not a word, a group named `local` or
 /// `groups`, a rule whose group has no title, a malformed pin, a pin of a
-/// rule the index lacks, and two pins of one rule and file.
+/// rule the index lacks, two pins of one rule and file, a malformed limit, a
+/// limit of a rule the index lacks, two limits of one rule, and a rule with a
+/// pin and a limit.
 pub(super) fn parse(text: &str) -> Result<Index, String> {
     let table: toml::Table = text
         .parse()
@@ -177,6 +193,22 @@ pub(super) fn parse(text: &str) -> Result<Index, String> {
                 "two pins name the rule {} and the file {}",
                 entry.rule, entry.file
             ));
+        }
+    }
+    let mut limited = BTreeSet::new();
+    for entry in &index.limit {
+        let rule = entry.rule.as_str();
+        Limit::from_entry(entry, Path::new(""))?;
+        if !index.rules.contains_key(rule) {
+            return Err(format!(
+                "a limit names the rule {rule}, which `[rules]` lacks"
+            ));
+        }
+        if !limited.insert(rule) {
+            return Err(format!("two limits name the rule {rule}"));
+        }
+        if index.pin.iter().any(|pin| pin.rule == rule) {
+            return Err(format!("the rule {rule} has both a pin and a limit"));
         }
     }
     Ok(index)

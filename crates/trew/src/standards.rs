@@ -47,7 +47,8 @@ pub struct Standards {
     /// Each adopted file, from the repository's root, in `[[adopt]]` order.
     pub adopted: Vec<PathBuf>,
     /// Every declared rule: each adopted file's, in `[[adopt]]` order, then
-    /// the `[[rule]]` entries, then the rule of each `[[group]]` pin.
+    /// the `[[rule]]` entries, then the rule of each `[[group]]` pin and
+    /// limit.
     pub rules: Vec<Rule>,
     /// Every group: each adopted standard, each concern group that an
     /// adopted rule or a suite names and no `[[group]]` declares, each
@@ -172,8 +173,8 @@ impl Standards {
 /// `missing` when there is no standards.toml; `unreadable` when it, an
 /// adopted file, an index or a layout folder cannot be read; `invalid` when it is
 /// not TOML, holds an unknown key or a wrong value, names a layout
-/// folder outside the repository, or declares a malformed `[[group]]` pin
-/// or `[[suite]]`; `duplicate_id` for a rule id, group name or suite name
+/// folder outside the repository, or declares a malformed `[[group]]` pin,
+/// `[[group]]` limit or `[[suite]]`; `duplicate_id` for a rule id, group name or suite name
 /// given twice; `unknown_group` for a suite in a group that no index titles
 /// and no `[[group]]` declares; `adopted_outside` for an adopted file whose
 /// path is absolute, has a `..` component or resolves outside `root`, and
@@ -184,8 +185,9 @@ impl Standards {
 /// exist; `index_invalid` for one of version 1 or one that breaks its
 /// schema; `index_mismatch` for one of another standard than its map's, or
 /// a second index of one standard; `adopted_invalid` for an adopted file
-/// that breaks its schema or whose standard has a name trew keeps or a
-/// concern group's; `unknown_rule` for a
+/// that breaks its schema, holds a malformed `[[exception]]` with
+/// `max_words`, or whose standard has a name trew keeps or a concern
+/// group's; `unknown_rule` for a
 /// review that names no declared rule; and `layout_missing` for a layout
 /// folder that does not exist.
 pub fn read(root: &Path) -> Result<Standards, StandardsError> {
@@ -236,13 +238,13 @@ pub fn parse(root: &Path, text: &str) -> Result<Standards, StandardsError> {
     let adopted = adopt::read_all(root, &file, text)?;
     let local = entries::rules(&file, text)?;
     let mut warnings = adopted.warnings;
-    let (supplied, pinned) =
+    let (supplied, judged) =
         entries::groups(&file, text, &adopted.groups, &adopted.titles, &mut warnings)?;
     let suites = suites::suites(&file, text, &adopted.standards, &adopted.titles, &supplied)?;
     let set_commit = set_commit::set_commit(file.set.get_ref(), &adopted.indexes, &mut warnings);
     let mut rules = adopted.rules;
     rules.extend(local);
-    rules.extend(pinned);
+    rules.extend(judged);
     entries::apply_reviews(&file, text, &mut rules)?;
     let mut groups: Vec<Group> = adopted
         .groups
@@ -325,4 +327,23 @@ pub(crate) fn inside(root: &Path, path: &Path) -> Inside {
         Ok(_) => Inside::Outside,
         Err(error) => Inside::Io(error),
     }
+}
+
+/// Reads the file at `path`, from the repository's `root`, as UTF-8, or
+/// returns why it cannot, as a sentence without a full stop that names the
+/// file: it leaves the repository, is missing, is not a regular file, or is
+/// not UTF-8.
+pub(crate) fn text_inside(root: &Path, path: &Path) -> Result<String, String> {
+    let file = path.display();
+    let resolved = match inside(root, path) {
+        Inside::Yes(resolved) => resolved,
+        Inside::Outside => return Err(format!("{file} resolves outside the repository")),
+        Inside::Io(error) => return Err(format!("{file} cannot be read: {error}")),
+    };
+    if !crate::files::is_file(&resolved) {
+        return Err(format!("{file} is not a regular file"));
+    }
+    let bytes = crate::files::read_bytes(&resolved)
+        .map_err(|error| format!("{file} cannot be read: {error}"))?;
+    String::from_utf8(bytes).map_err(|_| format!("{file} is not UTF-8"))
 }

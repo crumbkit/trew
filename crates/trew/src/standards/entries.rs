@@ -8,6 +8,7 @@ use toml::Spanned;
 
 use super::file::{File, GroupEntry, ReviewedEntry, date_of, line_of};
 use super::{LOCAL_GROUP, RESERVED_GROUP, STANDARDS_FILE, StandardsError, StandardsWarning};
+use crate::limit::Limit;
 use crate::pin::Pin;
 use crate::rule::{DEFAULT_MAX_AGE_DAYS, MAX_AGE_DAYS_CAP, is_word};
 use crate::{Group, Reviewed, Rule};
@@ -108,7 +109,7 @@ fn reviewed_of(reviewed: &Spanned<ReviewedEntry>, text: &str) -> Result<Reviewed
 }
 
 /// Returns the groups that `file` declares with `[[group]]`, and the rule
-/// of each pin they declare. A group's name is a word that no other group,
+/// of each pin and limit they declare. A group's name is a word that no other group,
 /// adopted standard or `local` has, and is not `groups`. A group named
 /// with a concern group that `titles`, from the adopted indexes, holds is
 /// that group and takes its title; a different `title` adds a warning to
@@ -159,7 +160,9 @@ pub(super) fn groups(
             (Some(indexed), _) => indexed.clone(),
             (None, title) => title.clone().unwrap_or_else(|| name.clone()),
         };
-        rules.extend(pinned_rules(entry, text, start)?);
+        let mut judged = pinned_rules(entry, text, start)?;
+        add_limited_rules(&mut judged, entry, text, start)?;
+        rules.extend(judged);
         groups.push(Group::new(name.clone(), title, true));
     }
     Ok((groups, rules))
@@ -211,6 +214,48 @@ fn pinned_rules(entry: &GroupEntry, text: &str, start: usize) -> Result<Vec<Rule
         rule.text = format!("{}.", parts.join("; "));
     }
     Ok(rules)
+}
+
+/// Adds one rule of the group `entry` to `rules`, the group's pinned rules,
+/// for each of its limits, refusing a malformed limit and one of a rule that
+/// already has a limit or a pin at the byte `start` of `text`.
+fn add_limited_rules(
+    rules: &mut Vec<Rule>,
+    entry: &GroupEntry,
+    text: &str,
+    start: usize,
+) -> Result<(), StandardsError> {
+    let name = entry.name.get_ref();
+    let invalid = |message: String| {
+        at(
+            text,
+            start,
+            "invalid",
+            format!("the group {name}: {message}"),
+        )
+    };
+    for limit_entry in &entry.limit {
+        let limit = Limit::from_entry(limit_entry, Path::new("")).map_err(invalid)?;
+        let id = limit.rule();
+        match rules.iter().find(|rule| rule.id == id) {
+            Some(rule) if rule.limit.is_some() => {
+                return Err(invalid(format!("two limits name the rule {id}")));
+            }
+            Some(_) => {
+                return Err(invalid(format!("the rule {id} has both a pin and a limit")));
+            }
+            None => {}
+        }
+        let mut rule = Rule::new(
+            name.clone(),
+            id,
+            limit.to_string(),
+            "trew report counts the words of its files",
+        );
+        rule.limit = Some(limit);
+        rules.push(rule);
+    }
+    Ok(())
 }
 
 /// Adds each `[[review]]` to the reviews of the rule it names, in the

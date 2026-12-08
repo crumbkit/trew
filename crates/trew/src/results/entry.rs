@@ -130,12 +130,7 @@ pub(super) fn found(
                 .unwrap_or_else(|| "the script could not judge the rule".to_owned()),
         },
     };
-    Ok(Found {
-        group: group.to_owned(),
-        id: id.to_owned(),
-        text: entry.text,
-        outcome,
-    })
+    Ok(Found::new(group, id, entry.text, outcome))
 }
 
 /// Refuses `entry`, the result of `group/id`, unless `standards` declares
@@ -155,6 +150,16 @@ fn check_declared(
                     "the rule {} has a version pin in {}, which trew report judges itself; remove the rule from the results file",
                     entry.id,
                     pin.file().display()
+                ),
+            ));
+        }
+        if let Some(limit) = &rule.limit {
+            return Err((
+                "duplicate_id",
+                format!(
+                    "the rule {} has a word limit for {}, which trew report judges itself; remove the rule from the results file",
+                    entry.id,
+                    limit.files()
                 ),
             ));
         }

@@ -72,6 +72,7 @@ Turn results files into one row per rule, failing rows first, and write the comp
 
 - `--results <FILE>`: A trew/results/v1 file that a script wrote. Repeat --results, or separate the files with commas, to read several. Takes more than one value.
 - `--out <FILE>`: Also write the rules/report/v3 document to this file, replacing it only once the whole report is ready
+- `--gate`: Exit with 1 when a rule is failing or not\_readable, after printing the rows and writing --out. A stale rule does not change the exit code
 
 ### Examples
 
@@ -87,11 +88,17 @@ Also write the rules/report/v3 document that compliance-site builds its page fro
 trew report --results results.json --out compliance.json
 ```
 
+Exit with 1 when a rule is failing or not\_readable, as a pull request check does.
+
+```sh
+trew report --results results.json --gate
+```
+
 ### Columns
 
-- `state`: `failing`, `not_readable`, `stale` or `current`. No state fails the run, which exits with 0 once the report is written; a caller that gates on the rules reads this field.
+- `state`: `failing`, `not_readable`, `stale` or `current`. With --gate, a `failing` or `not_readable` row makes the command exit with 1. Without it, no state changes the exit code.
 - `rule`: The rule's full name, such as `local/readme`.
-- `detail`: Why the row is not current, or that its review ends soon or is dated after today, in one line of at most 200 characters.
+- `detail`: Why the row is not current, that its review ends soon or is dated after today, or the words that the first file of its word limit holds, in one line of at most 200 characters.
 
 ### Columns that `--long` adds
 

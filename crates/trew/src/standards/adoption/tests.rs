@@ -9,7 +9,7 @@ fn fixture() -> Vec<Rule> {
         .join("tests/fixtures/adoption/example-standards.toml");
     #[expect(clippy::disallowed_methods, reason = "the test reads its fixture file")]
     let text = std::fs::read_to_string(&path).unwrap();
-    read("example-standards", &text).unwrap()
+    read("example-standards", &text).unwrap().rules
 }
 
 #[test]
@@ -31,7 +31,7 @@ fn a_real_adoption_map_gives_one_rule_per_binding_with_its_checks_as_text() {
 #[test]
 fn a_binding_without_a_note_says_its_owners() {
     let text = "[[binding]]\nrule = \"BASE-1\"\nowners = [\"src/a.rs\", \"src/b.rs\"]\n";
-    let rules = read("example-standards", text).unwrap();
+    let rules = read("example-standards", text).unwrap().rules;
     assert_eq!(
         rules.first().unwrap().text,
         "BASE-1 is met in src/a.rs, src/b.rs."

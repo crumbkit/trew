@@ -66,7 +66,7 @@ schema = "acme-standards/adoption/v1"
 
 Each `[[binding]]` in the map becomes one rule, such as
 `acme-standards/BASE-50`. `index` names the standard's committed index,
-which gives each rule's concern group and the version pins trew judges;
+which gives each rule's concern group and the pins and limits trew judges;
 [concern-groups.md](standards-toml/concern-groups.md#the-committed-index)
 says how to write it. The smallest index names the standard and its
 commits:
@@ -174,5 +174,5 @@ its own `--results`.
 
 Run the script, then `trew validate`, then
 `trew report --results results.json --out compliance.json`, and upload
-`compliance.json` as a build artifact. `trew report` exits with 0 whatever
-the rules say; the README shows how to fail a build on failing rows.
+`compliance.json` as a build artifact. To fail a pull request on a failing
+rule, run `trew report --results results.json --gate` there.

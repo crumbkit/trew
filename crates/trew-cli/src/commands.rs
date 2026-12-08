@@ -239,6 +239,9 @@ pub(super) fn report(
     supplied
         .found
         .extend(trew::judge_pins(&environment.dir, &standards));
+    supplied
+        .found
+        .extend(trew::judge_limits(&environment.dir, &standards));
     let today = environment.now.to_zoned_datetime(TimeZone::UTC).date();
     let judged = trew::judge(&standards, &supplied, today);
     let mut notes: Vec<String> = supplied
@@ -280,8 +283,8 @@ pub(super) fn report(
         })?;
         notes.push(format!("Wrote rules/report/v3 to {}.", out.display()));
     }
-    let rows = rows(&judged, today);
-    if let Some(note) = states_note(&rows) {
+    let rows = rows(&judged, today, args.gate);
+    if let Some(note) = states_note(&rows, args.gate) {
         notes.push(note);
     }
     let listing = Listing::from_all(rows, None).described("rules");
@@ -293,9 +296,10 @@ pub(super) fn report(
 }
 
 /// Returns the note that counts the rows that are not current by their
-/// state, such as `1 rule is failing and 2 are stale.`, and says that the
-/// exit code does not follow them, or `None` when every row is current.
-fn states_note(rows: &[ReportRow]) -> Option<String> {
+/// state, such as `1 rule is failing and 2 are stale.`, or `None` when every
+/// row is current. Unless the run is `gated`, it also says that the exit code
+/// does not follow them.
+fn states_note(rows: &[ReportRow], gated: bool) -> Option<String> {
     let counts: Vec<(usize, &str)> = [
         (State::Failing, "failing"),
         (State::NotReadable, "not_readable"),
@@ -320,7 +324,11 @@ fn states_note(rows: &[ReportRow]) -> Option<String> {
         Some((last, [])) => last.clone(),
         Some((last, rest)) => format!("{} and {last}", rest.join(", ")),
     };
-    Some(format!(
-        "{list}. trew report exits with 0 whatever state the rules are in; to gate on them, read `state` from --json."
-    ))
+    Some(if gated {
+        format!("{list}.")
+    } else {
+        format!(
+            "{list}. trew report exits with 0 whatever state the rules are in; pass --gate to exit with 1 when a rule is failing or not_readable."
+        )
+    })
 }

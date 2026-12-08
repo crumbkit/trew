@@ -40,6 +40,11 @@ about a file past 8 MiB.
 | A review older than `max_age_days` | `stale` | stale |
 | No result and no review | `no_run` | stale |
 
+A version [pin](pins.md) or a word [limit](limits.md) gives its rule a
+result in the same way, and a results file that also gives that rule is
+refused with `trew::results::duplicate_id`. A rule with a word limit also
+carries `checker`, `used`, `max`, `files` and `over`.
+
 A result wins over a review. The report has one group for each adopted
 standard, one for each `[[group]]` and one named `local`, in that order.
 Rule ids are `/rules/<group>/<id>`.

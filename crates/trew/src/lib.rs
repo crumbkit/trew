@@ -16,7 +16,8 @@
 //!   [`Supplied::add_document`] reads one from bytes. [`Found::new`] and
 //!   [`Supplied::new`] build results a caller already holds.
 //! - [`judge_pins`] judges each rule that has a version [`Pin`] against
-//!   the repository's files, and gives its result.
+//!   the repository's files, and gives its result. [`judge_limits`] does
+//!   the same for each rule that has a word [`Limit`].
 //! - [`judge`] gives each rule its [`Verdict`]: from a result when one
 //!   names it, and otherwise from its newest review.
 //! - [`judge_suites`] gives each suite its [`SuiteOutcome`] from its cases'
@@ -44,6 +45,7 @@ mod code;
 mod files;
 mod git;
 mod judge;
+mod limit;
 mod pin;
 mod report;
 mod results;
@@ -54,6 +56,7 @@ mod suites;
 
 pub use self::code::{Code, InvalidCode};
 pub use self::judge::{Basis, Judged, REVIEW_WARN_DAYS, Verdict, judge};
+pub use self::limit::{Counted, CountedFile, Limit, Uncounted, judge_limits};
 pub use self::pin::{Pin, judge_pins};
 pub use self::report::{About, SourceRun, rules_report_v3};
 pub use self::results::{

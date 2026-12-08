@@ -5,9 +5,11 @@
 use jiff::Timestamp;
 use serde_json::{Map, Value, json};
 
+use self::budget::Budget;
 use self::suites::Counts;
 use crate::{About, Judged, JudgedSuite, Standards};
 
+mod budget;
 mod suites;
 #[cfg(test)]
 mod tests;
@@ -37,9 +39,14 @@ const RESULTS: [&str; 14] = [
 /// JSON text ending in a newline, for the rules `judged` and the `suites`
 /// of `standards` and the facts `about` of the run.
 ///
-/// Each rule is `/rules/<group>/<id>`, from the imposed set, with no
-/// checker, so the page shows it in its written section; its `result` is
-/// `within`, `over`, `unreadable`, `stale` or `no_run`. Each group is
+/// Each rule is `/rules/<group>/<id>`, from the imposed set; its `result` is
+/// `within`, `over`, `unreadable`, `stale` or `no_run`. A rule with a word
+/// limit has a budget checker whose `max` is the declared limit. Its `used`
+/// and `max` are those of the file furthest over its limit, or else nearest
+/// to it, or null and the declared limit when the rule is unreadable. Its
+/// `files` and `over` list at most 20 files each, and `omitted` counts the
+/// rest. No reason for a replaced limit is written. Any other rule has no
+/// checker, so the page shows it in its written section. Each group is
 /// `/rules/groups/<name>`. An adopted rule's `groups` names its standard,
 /// then its concern group when trew's index names one, and a group counts
 /// every rule whose `groups` names it.
@@ -113,6 +120,7 @@ fn time(at: Timestamp) -> String {
 /// Returns the report's row of `result`.
 fn rule(result: &Judged) -> Value {
     let code = result.code().map(|code| code.as_str().to_owned());
+    let budget = Budget::of(result);
     json!({
         "id": format!("{IMPOSED_ROOT}/{}/{}", result.group, result.id),
         "source": "imposed",
@@ -124,16 +132,16 @@ fn rule(result: &Judged) -> Value {
         "purpose": Value::Null,
         "kind": "standing",
         "show": "failing",
-        "checker": Value::Null,
+        "checker": budget.checker,
         "targets": [],
         "judged_by": Value::Null,
         "owed_by": Value::Null,
         "result": result.verdict.word(),
         "code": code,
-        "used": Value::Null,
-        "max": Value::Null,
-        "files": [],
-        "over": [],
+        "used": budget.used,
+        "max": budget.max,
+        "files": budget.files.listed,
+        "over": budget.over.listed,
         "behind": [],
         "pins": [],
         "findings": [],
@@ -143,7 +151,7 @@ fn rule(result: &Judged) -> Value {
         "broken_links": [],
         "missing": [],
         "omitted": {
-            "files": 0, "over": 0, "behind": 0, "pins": 0, "findings": 0,
+            "files": budget.files.omitted, "over": budget.over.omitted, "behind": 0, "pins": 0, "findings": 0,
             "over_level": 0, "too_deep": 0, "unreached": 0, "broken_links": 0,
         },
         "zero": Value::Null,
