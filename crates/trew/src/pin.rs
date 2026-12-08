@@ -28,7 +28,7 @@ use schemars::JsonSchema;
 use serde::Deserialize;
 
 use crate::rule::is_word;
-use crate::standards::{Inside, inside};
+use crate::standards::text_inside;
 use crate::{Found, Outcome, Standards};
 
 mod release;
@@ -184,23 +184,13 @@ impl Pin {
 
     /// Judges the pin in the repository at `root`, returning why it fails.
     pub(crate) fn judge(&self, root: &Path) -> Result<(), String> {
-        let file = self.file.display();
-        let resolved = match inside(root, &self.file) {
-            Inside::Yes(resolved) => resolved,
-            Inside::Outside => return Err(format!("{file} resolves outside the repository")),
-            Inside::Io(error) => return Err(format!("{file} cannot be read: {error}")),
-        };
-        if !crate::files::is_file(&resolved) {
-            return Err(format!("{file} is not a regular file"));
-        }
-        let bytes = crate::files::read_bytes(&resolved)
-            .map_err(|error| format!("{file} cannot be read: {error}"))?;
-        let text = String::from_utf8(bytes).map_err(|_| format!("{file} is not UTF-8"))?;
+        let text = text_inside(root, &self.file)?;
         if self.holds(&text) {
             Ok(())
         } else {
             Err(format!(
-                "{file} does not hold a release {} {}",
+                "{} does not hold a release {} {}",
+                self.file.display(),
                 self.shape,
                 self.place_words()
             ))
@@ -376,7 +366,7 @@ fn place_of(entry: &PinEntry) -> Result<Place, String> {
 
 /// Returns true when `file` is a relative path of `/`-separated names, none
 /// of them empty, `.` or `..`, with no backslash and no drive letter.
-fn is_plain(file: &str) -> bool {
+pub(crate) fn is_plain(file: &str) -> bool {
     let drive = matches!(file.as_bytes(), [letter, b':', ..] if letter.is_ascii_alphabetic());
     !file.contains('\\')
         && !drive

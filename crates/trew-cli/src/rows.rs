@@ -3,7 +3,7 @@
 use jiff::civil::Date;
 use schemars::JsonSchema;
 use serde::Serialize;
-use trew::{Basis, Judged, Outcome, REVIEW_WARN_DAYS, Verdict};
+use trew::{Basis, Counted, Judged, Outcome, REVIEW_WARN_DAYS, Verdict};
 
 #[cfg(test)]
 mod tests;
@@ -20,15 +20,17 @@ pub(crate) const LINE_CHARS: usize = 200;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum State {
-    /// A results file says the rule fails: `over` in the report.
+    /// A results file, a version pin or a word limit says the rule fails:
+    /// `over` in the report.
     Failing,
-    /// A results file says the rule could not be judged: `unreadable`.
+    /// A results file says the rule could not be judged, or trew could not
+    /// count the files of its word limit: `unreadable`.
     NotReadable,
     /// The rule's review is out of date, or nobody has reviewed it and no
     /// results file names it: `stale` or `no_run`.
     Stale,
-    /// A results file says the rule passes, or its review is in date:
-    /// `within`.
+    /// A results file, a version pin or a word limit says the rule passes,
+    /// or its review is in date: `within`.
     Current,
 }
 
@@ -36,10 +38,10 @@ pub enum State {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema, crumbkit::Row)]
 #[non_exhaustive]
 pub struct ReportRow {
-    /// `failing`, `not_readable`, `stale` or `current`. No state fails
-    /// the run, which exits with 0 once the report is written; a caller
-    /// that gates on the rules reads this field.
-    #[row(column, warning_by = ReportRow::warns)]
+    /// `failing`, `not_readable`, `stale` or `current`. With --gate, a
+    /// `failing` or `not_readable` row makes the command exit with 1.
+    /// Without it, no state changes the exit code.
+    #[row(column, problem_by = ReportRow::stops)]
     pub state: State,
     /// The rule's full name, such as `local/readme`.
     #[row(column, uncut)]
@@ -47,12 +49,15 @@ pub struct ReportRow {
     /// How the rule is checked, as standards.toml says.
     #[row(long)]
     pub check: String,
-    /// Why the row is not current, or that its review ends soon or is
-    /// dated after today, in one line of at most 200 characters.
-    #[row(column)]
+    /// Why the row is not current, that its review ends soon or is dated
+    /// after today, or the words that the first file of its word limit
+    /// holds, in one line of at most 200 characters.
+    #[row(column, warning_by = ReportRow::warns)]
     pub detail: String,
     /// The last lines a failure's output holds, each cut to 200
-    /// characters, or the lines to add to standards.toml after a review.
+    /// characters, the lines to add to standards.toml after a review, or
+    /// for a word limit the other files over it and each limit that the
+    /// repository replaces, with its reason.
     #[row(children)]
     pub lines: Vec<String>,
     /// The days until the rule's review goes out of date, for a review in
@@ -63,14 +68,24 @@ pub struct ReportRow {
     #[serde(skip)]
     #[schemars(skip)]
     warning: bool,
+    /// True when the run is gated, so that a row that fails ends it with 1.
+    #[serde(skip)]
+    #[schemars(skip)]
+    gated: bool,
 }
 
 impl ReportRow {
-    /// Returns true when a results file says the rule fails or could not
-    /// be judged.
+    /// Returns true when the rule fails or could not be judged.
     #[must_use]
     pub const fn fails(&self) -> bool {
         matches!(self.state, State::Failing | State::NotReadable)
+    }
+
+    /// Returns true when the row makes the command exit with 1: the run is
+    /// gated and the row fails.
+    #[must_use]
+    pub const fn stops(&self) -> bool {
+        self.gated && self.fails()
     }
 
     /// Returns true when the row is current and still needs attention:
@@ -83,10 +98,11 @@ impl ReportRow {
 }
 
 /// Returns the rows of `judged` on `today`, failing rows first, and of the
-/// current rows those that warn first.
+/// current rows those that warn first. When the run is `gated`, each row that
+/// fails makes the command exit with 1.
 #[must_use]
-pub(crate) fn rows(judged: &[Judged], today: Date) -> Vec<ReportRow> {
-    let mut rows: Vec<ReportRow> = judged.iter().map(|rule| row(rule, today)).collect();
+pub(crate) fn rows(judged: &[Judged], today: Date, gated: bool) -> Vec<ReportRow> {
+    let mut rows: Vec<ReportRow> = judged.iter().map(|rule| row(rule, today, gated)).collect();
     rows.sort_by_key(|row| (row.state, !row.warns()));
     rows
 }
@@ -102,8 +118,34 @@ fn cut(line: String) -> String {
     format!("{kept}… ({} more characters)", count - LINE_CHARS)
 }
 
-/// Returns the row of `rule`.
-fn row(rule: &Judged, today: Date) -> ReportRow {
+/// Returns `line` as lines of at most [`LINE_CHARS`] characters, broken
+/// between words, so that a long reason prints whole. A longer word keeps a
+/// line of its own.
+fn wrapped(line: &str) -> Vec<String> {
+    let mut lines: Vec<String> = Vec::new();
+    for word in line.split(' ') {
+        match lines.last_mut() {
+            Some(last) if last.chars().count() + 1 + word.chars().count() <= LINE_CHARS => {
+                last.push(' ');
+                last.push_str(word);
+            }
+            Some(_) | None => lines.push(word.to_owned()),
+        }
+    }
+    lines
+}
+
+/// Returns the detail and the lines of a rule whose word limit counted its
+/// files.
+fn counted_text(counted: &Counted) -> (String, Vec<String>) {
+    let text = counted.to_string();
+    let mut lines = text.lines();
+    let detail = lines.next().unwrap_or_default().to_owned();
+    (detail, lines.flat_map(wrapped).collect())
+}
+
+/// Returns the row of `rule` in a run that is `gated` or not.
+fn row(rule: &Judged, today: Date, gated: bool) -> ReportRow {
     let state = match rule.verdict {
         Verdict::Over => State::Failing,
         Verdict::Unreadable => State::NotReadable,
@@ -114,6 +156,12 @@ fn row(rule: &Judged, today: Date) -> ReportRow {
         _ => State::Stale,
     };
     let (detail, lines, days_left) = match &rule.basis {
+        Basis::Result(Outcome::Pass | Outcome::Fail { .. })
+            if let Some(counted) = &rule.counted =>
+        {
+            let (detail, lines) = counted_text(counted);
+            (detail, lines, None)
+        }
         Basis::Result(Outcome::Pass) => (String::new(), Vec::new(), None),
         Basis::Result(Outcome::Fail { output }) => {
             let mut lines: Vec<String> = output.lines().map(str::to_owned).collect();
@@ -178,5 +226,6 @@ fn row(rule: &Judged, today: Date) -> ReportRow {
         lines: lines.into_iter().map(cut).collect(),
         days_left,
         warning,
+        gated,
     }
 }

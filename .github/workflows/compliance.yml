@@ -3,12 +3,12 @@
 # SHA-256, runs `trew validate`, runs `trew report` with every results file
 # the caller passes, and uploads the report as the artifact `compliance`,
 # which compliance-site's `github-artifact` source reads. `trew report`
-# judges each version pin that the indexes the repository commits, or its
-# `[[group]]` entries, declare. docs/standards-toml.md describes
+# judges each version pin and each word limit that the indexes the
+# repository commits, or its `[[group]]` entries, declare. docs/standards-toml.md describes
 # standards.toml, the indexes and the results files.
 #
-# A caller runs it after a push to main or a run started by hand, never on a
-# pull request:
+# A caller that publishes runs it after a push to main or a run started by
+# hand:
 #
 #   compliance:
 #     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
@@ -16,9 +16,26 @@
 #       contents: read
 #     uses: crumbkit/trew/.github/workflows/compliance.yml@<commit>
 #
-# `trew report` exits with 0 whatever state the rules are in, so the job
-# fails only when standards.toml, an index, a results file or an input is
-# invalid. Moving TREW_VERSION is a trew pull request, and callers take it
+# Without `gate`, `trew report` exits with 0 whatever state the rules are
+# in, so that job fails only when standards.toml, an index, a results file
+# or an input is invalid.
+#
+# With `gate: true` the job checks and uploads nothing. It runs `trew report
+# --gate`, which also fails when a rule is failing or not_readable, so a
+# caller runs it on a pull request:
+#
+#   standards:
+#     if: github.event_name == 'pull_request'
+#     permissions:
+#       contents: read
+#     uses: crumbkit/trew/.github/workflows/compliance.yml@<commit>
+#     with:
+#       gate: true
+#
+# `gate` needs the trew release that adds `--gate`: a commit whose
+# TREW_VERSION names an older release refuses the option and fails the job.
+#
+# Moving TREW_VERSION is a trew pull request, and callers take it
 # when they move the commit they call. A caller that still passes the
 # `language-version` input of trew v0.1.0's workflow calls an older commit;
 # this workflow has no such input.
@@ -34,6 +51,12 @@ on:
           report with. Empty passes none.
         type: string
         default: ""
+      gate:
+        description: >-
+          True fails the job when a rule is failing or not_readable, and
+          uploads no report. It needs the trew release that adds --gate.
+        type: boolean
+        default: false
 
 # The job grants only the permissions it needs.
 permissions: {}
@@ -73,6 +96,8 @@ jobs:
       - name: validate
         run: '"$RUNNER_TEMP/trew/trew" validate'
       - name: report
+        env:
+          GATE: ${{ inputs.gate }}
         run: |
           set --
           # download-artifact keeps the folders the files were uploaded
@@ -86,8 +111,14 @@ jobs:
           $(find "$RUNNER_TEMP/results" -type f -name '*.json' | sort)
           EOF
           fi
-          "$RUNNER_TEMP/trew/trew" report "$@" --out compliance.json
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+          if [ "$GATE" = true ]; then
+            set -- "$@" --gate
+          else
+            set -- "$@" --out compliance.json
+          fi
+          "$RUNNER_TEMP/trew/trew" report "$@"
+      - if: ${{ !inputs.gate }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: compliance
           path: compliance.json

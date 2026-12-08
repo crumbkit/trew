@@ -427,6 +427,63 @@ fn a_pins_file_that_is_not_a_list_of_pins_stops_with_2_naming_the_cause_and_its_
     assert_exit(&run_with_pins(&format!("[[pin]]\n{pin}")), 0);
 }
 
+/// The example standard's limits.toml, with a comment before its one limit.
+const LIMITS: &str =
+    "# The word limits.\n\n[[limit]]\nrule = \"EX-2\"\nfiles = \"NOTES.md\"\nmax_words = 200\n";
+
+/// Runs write-index on the example standard, with its pins, and `limits`
+/// as its profiles/limits.toml.
+fn run_with_limits(limits: &str) -> Output {
+    let clones = Clones::new();
+    let folder = clones.dir.path().join("example-standards");
+    let example = clone_with(&folder, &[("profiles/limits.toml", limits)]);
+    clones.run(&[
+        &format!("standards={}", clones.standards),
+        &format!("example-standards={example}"),
+    ])
+}
+
+#[test]
+fn a_standards_limits_are_copied_after_its_pins_and_trew_reads_them() {
+    for limits in [
+        LIMITS,
+        "limit = [{ rule = \"EX-2\", files = \"NOTES.md\", max_words = 2_00 }]\n",
+    ] {
+        let output = run_with_limits(limits);
+        assert_exit(&output, 0);
+        let index = String::from_utf8(output.stdout).unwrap();
+        let pin = index.find("\n[[pin]]\n").unwrap();
+        assert!(
+            index[pin..].ends_with(&format!(
+                "\n{}",
+                &LIMITS[LIMITS.find("[[limit]]").unwrap()..]
+            )),
+            "{index}"
+        );
+        assert!(index.contains("profiles/limits.toml"), "{index}");
+        validate_with(&index);
+    }
+    let clones = Clones::new();
+    let without = clones.run(&words(&clones.readable()));
+    assert!(!String::from_utf8_lossy(&without.stdout).contains("limit"));
+}
+
+#[test]
+fn a_limits_file_that_is_not_a_list_of_limits_stops_with_2_naming_the_cause() {
+    for (limits, cause) in [
+        (format!("{LIMITS}junk\n"), "not TOML"),
+        (format!("{LIMITS}\n[other]\nx = 1\n"), "other"),
+        ("# No limit yet.\n".to_owned(), "no [[limit]]"),
+        (LIMITS.replace("200", "2.5"), "max_words"),
+        (LIMITS.replace("200", "true"), "max_words"),
+    ] {
+        let stderr = assert_refused(&run_with_limits(&limits));
+        assert!(stderr.contains("limits.toml"), "{limits}: {stderr}");
+        assert!(stderr.contains(cause), "{limits}: {stderr}");
+    }
+    assert_exit(&run_with_limits(LIMITS), 0);
+}
+
 #[test]
 fn a_group_without_a_title_stops_with_2_and_prints_nothing() {
     let clones = Clones::new();

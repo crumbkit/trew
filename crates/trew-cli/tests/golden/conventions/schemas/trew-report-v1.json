@@ -124,11 +124,11 @@
           "format": "int64"
         },
         "detail": {
-          "description": "Why the row is not current, or that its review ends soon or is\ndated after today, in one line of at most 200 characters.",
+          "description": "Why the row is not current, that its review ends soon or is dated\nafter today, or the words that the first file of its word limit\nholds, in one line of at most 200 characters.",
           "type": "string"
         },
         "lines": {
-          "description": "The last lines a failure's output holds, each cut to 200\ncharacters, or the lines to add to standards.toml after a review.",
+          "description": "The last lines a failure's output holds, each cut to 200\ncharacters, the lines to add to standards.toml after a review, or\nfor a word limit the other files over it and each limit that the\nrepository replaces, with its reason.",
           "type": "array",
           "items": {
             "type": "string"
@@ -139,7 +139,7 @@
           "type": "string"
         },
         "state": {
-          "description": "`failing`, `not_readable`, `stale` or `current`. No state fails\nthe run, which exits with 0 once the report is written; a caller\nthat gates on the rules reads this field.",
+          "description": "`failing`, `not_readable`, `stale` or `current`. With --gate, a\n`failing` or `not_readable` row makes the command exit with 1.\nWithout it, no state changes the exit code.",
           "$ref": "#/$defs/State"
         }
       },
@@ -154,12 +154,12 @@
       "description": "How a rule shows on the compliance page, worst first.",
       "oneOf": [
         {
-          "description": "A results file says the rule fails: `over` in the report.",
+          "description": "A results file, a version pin or a word limit says the rule fails:\n`over` in the report.",
           "type": "string",
           "const": "failing"
         },
         {
-          "description": "A results file says the rule could not be judged: `unreadable`.",
+          "description": "A results file says the rule could not be judged, or trew could not\ncount the files of its word limit: `unreadable`.",
           "type": "string",
           "const": "not_readable"
         },
@@ -169,7 +169,7 @@
           "const": "stale"
         },
         {
-          "description": "A results file says the rule passes, or its review is in date:\n`within`.",
+          "description": "A results file, a version pin or a word limit says the rule passes,\nor its review is in date: `within`.",
           "type": "string",
           "const": "current"
         }

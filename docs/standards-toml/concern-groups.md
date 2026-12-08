@@ -20,7 +20,7 @@ from the index each repository commits (ADR 7).
   include every member.
 - A `[[group]]` whose `name` is a concern group an index titles, such as
   `language-version`, is that concern group. The rules a results file
-  supplies for it, and the rules its own pins declare, share the row with
+  supplies for it, and the rules its own pins and limits declare, share the row with
   the adopted rules in it. Its title is the index's title.
 - A compliance page draws a concern group as one row with
   `[matrix] one_row = ["/rules/groups/language-version"]`.
@@ -46,10 +46,10 @@ into a temporary folder from https://github.com, or from the base URL in
 already fetched there under their own names. It reads each commit with
 `git archive` and changes no clone. It stops with 2 and prints nothing
 when it cannot clone or read a commit, rule-groups fails, a group has
-no title, or `profiles/pins.toml` is not TOML, holds no pin or holds a
-key other than `pin`, so a redirect straight into the committed index
-would empty it. It reads pins.toml with python3's tomllib, so it needs
-python3 3.11 or newer.
+no title, or `profiles/pins.toml` or `profiles/limits.toml` is not TOML,
+holds no `[[pin]]` or `[[limit]]` or holds another key, so a redirect
+straight into the committed index would empty it. It reads both files with
+python3's tomllib, so it needs python3 3.11 or newer.
 
 An index (`trew/index/v2`, described by
 `schemas/trew-index-v2.schema.json`) holds:
@@ -62,6 +62,7 @@ An index (`trew/index/v2`, described by
 | `[groups]` | The title of each concern group a rule names, from groups.toml. |
 | `[rules]` | Each rule id with its concern group id, from bin/rule-groups. |
 | `[[pin]]` | Each version pin, copied from the standard's `profiles/pins.toml`. |
+| `[[limit]]` | Each word limit, copied from the standard's `profiles/limits.toml`. |
 
 When standards.toml's `set` is `crumbkit/standards` and every index names
 the same `groups_commit`, the report writes it as `board.rules_commit`,
@@ -72,12 +73,12 @@ trew trusts a committed index: it never checks `commit`, so an edited
 index can put a rule the standard lacks into a concern group. CI can run
 `scripts/write-index` at the named commits and compare.
 
-## Version pins
+## Version pins and word limits
 
-A pin says where a repository pins the release of its language or tool.
-An index's `[[pin]]` entries and a `[[group]]`'s `[[group.pin]]` entries
-declare them, and `trew report` judges them.
-[pins.md](pins.md) gives their format and how each one reads a file.
+A pin says where a repository pins the release of its language or tool,
+and a limit says how many words each file of one name may hold. An index
+and a `[[group]]` declare both, and `trew report` judges them.
+[pins.md](pins.md) and [limits.md](limits.md) give their formats.
 
 ## Warnings
 
@@ -87,7 +88,7 @@ its note.
 
 | Code | When | Next step |
 | --- | --- | --- |
-| `trew::standards::index_absent` | An `[[adopt]]` entry names no `index`. Its rules are reported under their standard only, with no concern group and no pin. | Write the index with `scripts/write-index` at a commit of the standard that has concern groups and `profiles/pins.toml`, such as its newest, because the commit the map names may predate both. Moving the map's commit to that commit takes a new version of the standard: take that version's baseline changes and move the lane commit in the same change, as the standard's adoption.md says. Then commit the index and name it in `index`. |
+| `trew::standards::index_absent` | An `[[adopt]]` entry names no `index`. Its rules are reported under their standard only, with no concern group, no pin and no word limit. | Write the index with `scripts/write-index` at a commit of the standard that has concern groups and `profiles/pins.toml`, such as its newest, because the commit the map names may predate both. Moving the map's commit to that commit takes a new version of the standard: take that version's baseline changes and move the lane commit in the same change, as the standard's adoption.md says. Then commit the index and name it in `index`. |
 | `trew::standards::not_indexed` | An adoption map binds a rule that its index lacks, because the rule is newer than the commit the index names. The warning names the index and its commit. | Run `scripts/write-index` at a newer commit. |
 | `trew::standards::group_title` | Two indexes, or an index and a `[[group]]`, give one concern group different titles. The first index in `[[adopt]]` order wins. | Write the indexes from one crumbkit/standards commit, or remove the `[[group]]`'s `title`. |
 | `trew::standards::mixed_commits` | `set` is `crumbkit/standards` and the indexes name different `groups_commit`s. The report's `board.rules_commit` is null. | Write the older indexes again at the newest of the commits the warning names, keeping each standard's own commit. |

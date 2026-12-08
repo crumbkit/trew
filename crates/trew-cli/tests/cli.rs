@@ -11,12 +11,16 @@
 mod ci_results;
 #[path = "cli/commands.rs"]
 mod commands;
+#[path = "cli/gate.rs"]
+mod gate;
 #[path = "cli/guide.rs"]
 mod guide;
 #[path = "cli/indexed_standard.rs"]
 mod indexed_standard;
 #[path = "cli/layout.rs"]
 mod layout;
+#[path = "cli/limits.rs"]
+mod limits;
 #[path = "cli/no_built_in.rs"]
 mod no_built_in;
 #[path = "cli/out.rs"]

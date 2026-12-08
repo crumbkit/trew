@@ -1,6 +1,7 @@
 //! The adoption map of any standard (`<standard>/adoption/v1`), read into
-//! one rule per `[[binding]]`. Every standard's map shares the shape of a
-//! `[[binding]]`; trew names no standard of its own (ADR 7).
+//! one rule per `[[binding]]`, and the word limits that an `[[exception]]`
+//! replaces (ADR 10). Every standard's map shares the shape of both; trew
+//! names no standard of its own (ADR 7).
 
 use serde::Deserialize;
 
@@ -16,6 +17,47 @@ struct Map {
     /// Each binding of a rule to the files that meet it.
     #[serde(default)]
     binding: Vec<Binding>,
+    /// The map's departures, of which trew reads only those that set
+    /// `max_words`, so any other shape is left alone.
+    #[serde(default)]
+    exception: Option<toml::Value>,
+}
+
+/// One `[[exception]]` that sets `max_words`. Its other keys are not read.
+#[derive(Deserialize)]
+struct Exception {
+    /// The rule's id, such as `BASE-50`.
+    rule: String,
+    /// The files whose limit it replaces, from the map's folder.
+    #[serde(default)]
+    paths: Vec<String>,
+    /// The most words each of the files may hold.
+    max_words: u32,
+    /// Why.
+    #[serde(default)]
+    reason: String,
+}
+
+/// An adoption map as trew reads it.
+#[derive(Debug, PartialEq, Eq)]
+pub(super) struct Adoption {
+    /// One rule per `[[binding]]`.
+    pub(super) rules: Vec<Rule>,
+    /// Each word limit an `[[exception]]` replaces, one per path.
+    pub(super) raises: Vec<Raise>,
+}
+
+/// The word limit that an exception sets for one file.
+#[derive(Debug, PartialEq, Eq)]
+pub(super) struct Raise {
+    /// The rule's id, such as `BASE-50`.
+    rule: String,
+    /// The file, from the map's folder.
+    path: String,
+    /// The most words the file may hold.
+    max_words: u32,
+    /// Why.
+    reason: String,
 }
 
 /// One binding of an adoption map.
@@ -53,16 +95,86 @@ pub(super) fn standard_of(schema: &str) -> Option<&str> {
 /// Reads `text`, an adoption map of `standard`, into one rule per
 /// `[[binding]]`: the rule `<standard>/<rule>`, such as
 /// `acme-standards/BASE-50`, whose text is the binding's `note`, or its
-/// owners when it has none, and whose check is its `checks`, joined. The
-/// map's other tables, such as decisions and exceptions, are not read, and
-/// a profile rule with no binding is not reported.
-pub(super) fn read(standard: &str, text: &str) -> Result<Vec<Rule>, Invalid> {
+/// owners when it has none, and whose check is its `checks`, joined. Of the
+/// map's `[[exception]]`s only those with `max_words` are read. Its other
+/// tables, such as decisions, are not, and a profile rule with no binding is
+/// not reported.
+pub(super) fn read(standard: &str, text: &str) -> Result<Adoption, Invalid> {
     let map: Map = toml::from_str(text)
         .map_err(|error| Invalid(format!("it is not an adoption map: {}", error.message())))?;
-    map.binding
-        .into_iter()
-        .map(|binding| rule(standard, binding))
-        .collect()
+    Ok(Adoption {
+        rules: map
+            .binding
+            .into_iter()
+            .map(|binding| rule(standard, binding))
+            .collect::<Result<_, _>>()?,
+        raises: raises(map.exception)?,
+    })
+}
+
+/// Returns the word limits that `exceptions`, the map's `exception` key,
+/// replace, refusing one with no reason, no path or 0 words.
+fn raises(exceptions: Option<toml::Value>) -> Result<Vec<Raise>, Invalid> {
+    let Some(toml::Value::Array(exceptions)) = exceptions else {
+        return Ok(Vec::new());
+    };
+    let mut raises = Vec::new();
+    for value in exceptions {
+        if value.get("max_words").is_none() {
+            continue;
+        }
+        let Exception {
+            rule,
+            paths,
+            max_words,
+            reason,
+        } = value.try_into().map_err(|error: toml::de::Error| {
+            Invalid(format!(
+                "an exception that sets max_words cannot be read: {}",
+                error.message()
+            ))
+        })?;
+        let lacks = if reason.trim().is_empty() {
+            Some("sets max_words without a reason; say why in `reason`")
+        } else if paths.is_empty() {
+            Some("sets max_words without a path; name each file in `paths`")
+        } else if max_words == 0 {
+            Some("sets max_words to 0, and it must be a whole number of words above 0")
+        } else {
+            None
+        };
+        if let Some(lacks) = lacks {
+            return Err(Invalid(format!("the exception of {rule} {lacks}")));
+        }
+        raises.extend(paths.into_iter().map(|path| Raise {
+            rule: rule.clone(),
+            path,
+            max_words,
+            reason: reason.clone(),
+        }));
+    }
+    Ok(raises)
+}
+
+/// Replaces the word limit that each of `raises` names in `rules`, refusing
+/// one of a rule that the map does not bind or that has no limit.
+pub(super) fn apply(raises: &[Raise], rules: &mut [Rule]) -> Result<(), Invalid> {
+    for raise in raises {
+        let limit = rules
+            .iter_mut()
+            .find(|rule| rule.id == raise.rule)
+            .and_then(|rule| rule.limit.as_mut())
+            .ok_or_else(|| {
+                Invalid(format!(
+                    "the exception of {} sets max_words, and the map binds no rule {} to which its index gives a word limit",
+                    raise.rule, raise.rule
+                ))
+            })?;
+        limit
+            .raise(&raise.path, raise.max_words, &raise.reason)
+            .map_err(Invalid)?;
+    }
+    Ok(())
 }
 
 /// Returns the rule of `binding` in `group`.

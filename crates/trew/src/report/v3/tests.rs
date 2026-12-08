@@ -198,12 +198,12 @@ fn document_with_a_concern_group() -> Value {
         crate::Group::new("language-version", "Language version", true),
     );
     let mut supplied = supplied();
-    supplied.found.push(crate::Found {
-        group: "language-version".to_owned(),
-        id: "go-version".to_owned(),
-        text: Some("Go is pinned.".to_owned()),
-        outcome: crate::Outcome::Pass,
-    });
+    supplied.found.push(crate::Found::new(
+        "language-version",
+        "go-version",
+        Some("Go is pinned.".to_owned()),
+        crate::Outcome::Pass,
+    ));
     let judged = judge(&standards, &supplied, jiff::civil::date(2026, 12, 3));
     serde_json::from_slice(&rules_report_v3(&about(), &standards, &judged, &[])).unwrap()
 }

@@ -151,6 +151,41 @@ fn an_adopted_rule_and_a_supplied_rule_in_one_concern_group_draw_in_one_row() {
 }
 
 #[test]
+fn a_word_limit_draws_as_a_measured_row_that_is_failing_when_a_file_is_over_and_else_current() {
+    let dir = fixture_repository();
+    std::fs::write(dir.path().join("SHORT.md"), "Two words\n").unwrap();
+    std::fs::write(dir.path().join("LONG.md"), "These are four words\n").unwrap();
+    append(
+        dir.path(),
+        "standards.toml",
+        r#"
+[[group]]
+name = "size"
+
+[[group.limit]]
+rule = "short"
+files = "SHORT.md"
+max_words = 2
+
+[[group.limit]]
+rule = "long"
+files = "LONG.md"
+max_words = 3
+"#,
+    );
+    let data = build(dir.path(), CONFIG);
+    let rows = data["rows"].as_array().unwrap();
+    for (id, state) in [("short", "current"), ("long", "failing")] {
+        let row = rows
+            .iter()
+            .find(|row| row["id"] == format!("/rules/size/{id}"))
+            .unwrap();
+        assert_eq!(row["section"], "measured", "{row:#}");
+        assert_eq!(row["cells"][0]["state"], state, "{row:#}");
+    }
+}
+
+#[test]
 fn compliance_site_builds_the_page_from_the_report_with_the_expected_cell_states() {
     let dir = fixture_repository();
     let data = &build(dir.path(), CONFIG);

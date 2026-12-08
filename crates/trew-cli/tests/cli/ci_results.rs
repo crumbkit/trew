@@ -495,7 +495,7 @@ fn results_step_lines<'a>(text: &'a str, job: &str) -> Vec<&'a str> {
 /// `- name: <name>` up to the next line indented no deeper than that one.
 /// Like [`workflow_events`], this reads lines, not YAML, and misses a step
 /// whose `name` is not its first key.
-fn step_lines<'a>(text: &'a str, job: &str, name: &str) -> Vec<&'a str> {
+pub(crate) fn step_lines<'a>(text: &'a str, job: &str, name: &str) -> Vec<&'a str> {
     let lines: Vec<&str> = job_lines(text, job)
         .into_iter()
         .filter(|line| !line.trim_start().starts_with('#'))
@@ -564,7 +564,7 @@ fn lane_wiring_problems(text: &str, job: &str) -> Vec<String> {
 }
 
 /// Returns the text of the workflow `.github/workflows/<name>`.
-fn workflow(name: &str) -> String {
+pub(crate) fn workflow(name: &str) -> String {
     std::fs::read_to_string(root().join(".github/workflows").join(name)).unwrap()
 }
 
@@ -721,7 +721,7 @@ fn step_keys<'a>(lines: &[&'a str]) -> Vec<&'a str> {
 /// Returns the shell text of a step's `run` key in its `lines`: the value
 /// on the key's own line, or the lines of a `|` block without the block's
 /// indentation.
-fn run_text(lines: &[&str]) -> String {
+pub(crate) fn run_text(lines: &[&str]) -> String {
     let Some(depth) = lines
         .iter()
         .filter(|line| !line.trim().is_empty())

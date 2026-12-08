@@ -1,5 +1,32 @@
 {
   "$defs": {
+    "LimitEntry": {
+      "additionalProperties": false,
+      "description": "One `[[limit]]` entry, as an index or a `[[group]]` writes it.",
+      "properties": {
+        "files": {
+          "description": "One file name, such as `RUNBOOK.md`, with no folder and no pattern.\nThe limit covers every file of that name that git tracks or would\nadd, in any folder under the adoption map's, or under the\nrepository's root for a `[[group]]`.",
+          "pattern": "^[^/\\\\*?\\[\\]]+$",
+          "type": "string"
+        },
+        "max_words": {
+          "description": "The most words each of the files may hold, separated by whitespace\nand counted over the whole file.",
+          "format": "uint32",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "rule": {
+          "description": "The rule the limit judges: an id of the index's `[rules]`, or of the\ngroup's rules, such as `runbook-words`. A rule has one limit, and no\npin beside it.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "rule",
+        "files",
+        "max_words"
+      ],
+      "type": "object"
+    },
     "PinEntry": {
       "additionalProperties": false,
       "description": "One `[[pin]]` entry, as an index or a `[[group]]` writes it.",
@@ -41,7 +68,7 @@
   },
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
-  "description": "A standard's index: each rule id with its concern group, each group's\ntitle, each pin, and the commits it was written from.",
+  "description": "A standard's index: each rule id with its concern group, each group's\ntitle, each pin, each word limit, and the commits it was written from.",
   "properties": {
     "commit": {
       "description": "The standard's commit that the index was written from, as 40\nlowercase hex digits.",
@@ -60,6 +87,13 @@
       "description": "The commit of crumbkit/standards whose bin/rule-groups and\ngroups.toml wrote the concern groups and their titles, as 40\nlowercase hex digits. When standards.toml's `set` is\n`crumbkit/standards` and every index names the same commit, the\nreport writes it as `board.rules_commit`.",
       "pattern": "^[0-9a-f]{40}$",
       "type": "string"
+    },
+    "limit": {
+      "description": "Each word limit, as the standard's profiles/limits.toml declares it.",
+      "items": {
+        "$ref": "#/$defs/LimitEntry"
+      },
+      "type": "array"
     },
     "pin": {
       "description": "Each version pin, as the standard's profiles/pins.toml declares it.",

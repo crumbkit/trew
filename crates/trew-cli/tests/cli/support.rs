@@ -168,7 +168,7 @@ pub(crate) fn results(rules: &str) -> String {
 }
 
 /// Runs git with `args` in `dir`.
-fn git(dir: &Path, args: &[&str]) {
+pub(crate) fn git(dir: &Path, args: &[&str]) {
     let status = Command::new("git")
         .arg("-C")
         .arg(dir)

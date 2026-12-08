@@ -33,7 +33,7 @@ max_words = 1600                   # words before a file is split
 
 [[adopt]]                          # rules from an adoption map
 file = "acme-standards.toml"
-index = "standards/acme-standards.toml"   # its groups and pins
+index = "standards/acme-standards.toml"   # its groups, pins and limits
 
 [[rule]]
 id = "readme"
@@ -87,8 +87,8 @@ reviewed it.
 
 | Exit | Meaning |
 | --- | --- |
-| 0 | The command did its work. Failing rules print as rows and never change the exit code. |
-| 1 | An input was refused, or the report could not be written. The earlier report is unchanged. |
+| 0 | The command did its work. Without `--gate`, failing rules never change the exit code. |
+| 1 | An input was refused or the report could not be written, and the earlier report is unchanged. Or `trew report --gate` found a `failing` or `not_readable` rule. |
 | 2 | The command line was refused. |
 
 Every command takes `--json`.
@@ -101,7 +101,8 @@ Every command takes `--json`.
   today; the next step is a new review.
 - `trew validate` warns when a Markdown file in a layout folder passes 80%
   of `max_words`; the next step is a folder of the same name with an
-  `index.md`. Size never fails a run.
+  `index.md`. These sizes never fail a run.
+- A declared [word limit](docs/standards-toml/limits.md) fails its rule.
 
 ## In CI
 
@@ -109,13 +110,8 @@ Run the team's scripts, then `trew validate`, then
 `trew report --results ... --out compliance.json`, and upload the file as
 a build artifact.
 
-Exit 0 does not mean the rules pass. To gate on them, read each
-row's `state`:
-
-```sh
-trew report --results results.json --json \
-  | jq -e '[.data[] | select(.state == "failing" or .state == "not_readable")] | length == 0'
-```
+To fail a pull request on a failing rule, run
+`trew report --results ... --gate` there.
 
 compliance-site's config names the workflow, the artifact and the branch
 it fetches the report from. The report's `repository` and `set` must

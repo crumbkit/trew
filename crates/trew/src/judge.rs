@@ -3,7 +3,7 @@
 
 use jiff::civil::Date;
 
-use crate::{Code, Outcome, Reviewed, Standards, Supplied};
+use crate::{Code, Counted, Outcome, Reviewed, Standards, Supplied};
 
 #[cfg(test)]
 mod tests;
@@ -73,6 +73,9 @@ pub struct Judged {
     pub verdict: Verdict,
     /// What the verdict rests on.
     pub basis: Basis,
+    /// The files that the rule's word limit counted, or `None` for a rule
+    /// without a limit.
+    pub counted: Option<Counted>,
 }
 
 impl Verdict {
@@ -154,6 +157,7 @@ pub fn judge(standards: &Standards, supplied: &Supplied, today: Date) -> Vec<Jud
                 check: Some(rule.check.clone()),
                 verdict,
                 basis,
+                counted: found.and_then(|found| found.counted.clone()),
             });
         }
         for found in supplied.found.iter().filter(|found| {
@@ -168,6 +172,7 @@ pub fn judge(standards: &Standards, supplied: &Supplied, today: Date) -> Vec<Jud
                 check: None,
                 verdict,
                 basis,
+                counted: None,
             });
         }
     }

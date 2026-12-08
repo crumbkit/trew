@@ -20,12 +20,13 @@ A report goes through four steps, each owned by one module:
 2. `results.rs` reads `trew/results/v1` files against `Standards` into
    `Supplied`: each rule's `Outcome` and each file past the warning size.
    `pin.rs`'s `judge_pins` adds the result of each rule a version pin
-   judges, and a results file that names such a rule is refused.
+   judges, `limit.rs`'s `judge_limits` that of each rule with a word limit,
+   and a results file that names such a rule is refused.
    `Supplied::add_document` reads one document from bytes, and
    `Found::new` and `Supplied::new` build results a caller already holds.
    Any problem stops with a `ResultsError`, `trew::results::<reason>`.
-3. `judge.rs` gives each rule a `Verdict` on a day: from its result when a
-   results file names it, and otherwise from its newest review, which
+3. `judge.rs` gives each rule a `Verdict` on a day: from its result when it
+   has one, and otherwise from its newest review, which
    `Rule::newest_review` picks whatever order the reviews come in.
    `suites.rs`'s `judge_suites` gives each suite a `SuiteOutcome` from its
    cases' results.
@@ -48,7 +49,9 @@ test keeps equal.
   included. `standards/adoption.rs` reads any standard's adoption map,
   `standards/index.rs` reads the `trew/index/v2` index a repository
   commits for it (ADR 6, ADR 7), and `standards/adopt.rs` joins each
-  adopted rule to its concern group and its version pins from that index.
+  adopted rule to its concern group, its version pins and its word limit
+  from that index. Of a map's exceptions, trew reads only those that change
+  a word limit (ADR 10).
   `standards/set_commit.rs` takes the commit of the set
   `crumbkit/standards` from the indexes (ADR 9). trew names no standard,
   no concern group and no pin file of its own.
@@ -57,9 +60,15 @@ test keeps equal.
   against the repository's files into a result, which `trew report` adds
   to the results files' before `judge.rs` runs. `pin/release.rs` matches a
   release's shape.
+- **Limits.** `limit.rs` reads a `[[limit]]` entry, from an index or a
+  `[[group]]`, into a `Limit`, and `judge_limits` counts the words of the
+  files that `git.rs` lists. The result carries each file's count as
+  `Counted`, in `limit/counted.rs`, which `judge.rs` passes on to the
+  report and the rows.
 - **Processes.** `git.rs` is the one module that starts a process: git,
-  with fixed arguments, through crumbkit-process, in a process group of
-  its own with a 30-second deadline and a 64 KiB limit on each stream.
+  with arguments it writes itself, through crumbkit-process, in a process
+  group of its own with a 30-second deadline. It keeps 64 KiB of each
+  stream, or 4 MiB when it lists the files of a word limit.
   Its doc comment states the program, the arguments, the environment, the
   streams and the deadline, and who ends the child.
 - **Files.** `files.rs` is the one module that reads or writes a file.
@@ -75,8 +84,9 @@ test keeps equal.
 documents, `rows.rs` turns judged rules into the rows `trew report`
 prints, `failure.rs` turns every error into a `CliError` with a code and a
 recovery, and `codes.rs` declares the codes. Every refusal exits with 1.
-No row changes the exit code: a note counts the rows that are not
-current by state, and a current row warns when its review ends soon or
+With `--gate`, a failing or unreadable row makes the exit code 1, and
+otherwise no row changes it. A note counts the rows that are not current by
+state, and a current row warns when its review ends soon or
 is dated after today. The rows stay in the command line, because they
 are its text; the library's `Verdict` already sorts worst first.
 
@@ -89,7 +99,8 @@ the repository and its commit, `board.version` as `trew <version>`,
 commit, each rule with its `result`, `code` and groups, each group with
 its fourteen counts and its suites' three, and each suite with its run,
 which `report/v3/suites.rs` writes. It leaves drift and `refused`
-empty. Every rule has `checker: null`, which
-puts it in the page's written section.
+empty. For a rule with a word limit, `report/v3/budget.rs` fills `checker`
+and the counted files, which puts it in the page's measured section. Every
+other rule has `checker: null`, which puts it in the written section.
 `crates/trew-cli/tests/compliance_site.rs` builds a page from the report
 with the compliance-site release that CI pins.

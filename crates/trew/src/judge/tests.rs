@@ -38,12 +38,7 @@ fn standards(on: Option<Date>) -> Standards {
 /// Returns results that give `local/docs` the outcome `outcome`.
 fn result(outcome: Outcome) -> Supplied {
     Supplied {
-        found: vec![Found {
-            group: "local".to_owned(),
-            id: "docs".to_owned(),
-            text: None,
-            outcome,
-        }],
+        found: vec![Found::new("local", "docs", None, outcome)],
         large: Vec::new(),
     }
 }
@@ -152,12 +147,12 @@ fn a_maximum_age_past_the_last_date_never_ends() {
 fn a_group_rule_takes_its_text_from_the_results_file_and_follows_the_group_order() {
     let standards = standards(None);
     let supplied = Supplied {
-        found: vec![Found {
-            group: "scan".to_owned(),
-            id: "secrets".to_owned(),
-            text: Some("No secret is committed.".to_owned()),
-            outcome: Outcome::Pass,
-        }],
+        found: vec![Found::new(
+            "scan",
+            "secrets",
+            Some("No secret is committed.".to_owned()),
+            Outcome::Pass,
+        )],
         large: Vec::new(),
     };
     let judged = judge(&standards, &supplied, TODAY);
@@ -232,12 +227,12 @@ fn an_adopted_rule_keeps_its_concern_group_and_a_supplied_twin_has_none() {
         .groups
         .push(Group::new("language-version", "Language version", true));
     let supplied = Supplied {
-        found: vec![Found {
-            group: "language-version".to_owned(),
-            id: "go-version".to_owned(),
-            text: Some("Go is pinned.".to_owned()),
-            outcome: Outcome::Pass,
-        }],
+        found: vec![Found::new(
+            "language-version",
+            "go-version",
+            Some("Go is pinned.".to_owned()),
+            Outcome::Pass,
+        )],
         large: Vec::new(),
     };
     let concerns: Vec<(String, Option<String>)> = judge(&standards, &supplied, TODAY)

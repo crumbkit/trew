@@ -32,6 +32,17 @@ pub(crate) fn is_file(path: &Path) -> bool {
     path.is_file()
 }
 
+/// Returns true when nothing is at `path`. A link whose target is missing is
+/// still there.
+pub(crate) fn is_gone(path: &Path) -> bool {
+    std::fs::symlink_metadata(path).is_err_and(|error| {
+        matches!(
+            error.kind(),
+            io::ErrorKind::NotFound | io::ErrorKind::NotADirectory
+        )
+    })
+}
+
 /// Returns true when `path` is a directory, following links.
 pub(crate) fn is_dir(path: &Path) -> bool {
     path.is_dir()

@@ -12,12 +12,7 @@ fn local(id: &str) -> Rule {
 
 /// Returns a result for the rule `group/id` that found `outcome`.
 fn found(group: &str, id: &str, text: Option<&str>, outcome: Outcome) -> Found {
-    Found {
-        group: group.to_owned(),
-        id: id.to_owned(),
-        text: text.map(str::to_owned),
-        outcome,
-    }
+    Found::new(group, id, text.map(str::to_owned), outcome)
 }
 
 /// Returns standards with one rule for each verdict, in the groups

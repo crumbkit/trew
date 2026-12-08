@@ -85,10 +85,10 @@ pub(super) struct Adopt {
     pub(super) file: String,
     /// The index of the file's standard, from the repository's root, such
     /// as `standards/acme-standards.toml`: each rule id with its concern
-    /// group, each group's title and each version pin, as
+    /// group, each group's title, each version pin and each word limit, as
     /// `scripts/write-index` writes it. It must stay inside the
     /// repository. A map without one is read under its standard only, with
-    /// no concern group and no pin, and trew warns.
+    /// no concern group, no pin and no limit, and trew warns.
     #[serde(default)]
     pub(super) index: Option<String>,
 }
@@ -167,6 +167,11 @@ pub(super) struct GroupEntry {
     /// several pins passes only when all of them hold.
     #[serde(default)]
     pub(super) pin: Vec<crate::pin::PinEntry>,
+    /// Each word limit of a rule of the group, which `trew report` judges,
+    /// such as the rule `runbook-words` of `size`. It covers the files of
+    /// its name in every folder of the repository.
+    #[serde(default)]
+    pub(super) limit: Vec<crate::limit::LimitEntry>,
 }
 
 /// One `[[suite]]` entry: cases that a results file judges, such as the

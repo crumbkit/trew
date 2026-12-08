@@ -111,3 +111,28 @@ fn text_that_is_not_toml_is_refused() {
             .starts_with("it is not an index")
     );
 }
+
+#[test]
+fn a_limit_of_an_index_is_read_under_its_folder_and_a_malformed_one_is_refused() {
+    let limit = "[[limit]]\nrule = \"EX-2\"\nfiles = \"NOTES.md\"\nmax_words = 200\n";
+    let with = |limits: &str| {
+        VALID.replace("[rules]\n", "[rules]\n\"EX-2\" = \"language-version\"\n") + limits
+    };
+    let index = parse(&with(limit)).unwrap();
+    let read = index.limit_of("EX-2", std::path::Path::new("ui")).unwrap();
+    assert_eq!(
+        (read.rule(), read.files(), read.max_words()),
+        ("EX-2", "NOTES.md", 200)
+    );
+    assert!(index.limit_of("EX-1", std::path::Path::new("")).is_none());
+    for (bad, says) in [
+        (limit.replace("EX-2", "EX-1"), "both a pin and a limit"),
+        (limit.replace("EX-2", "EX-3"), "EX-3"),
+        (format!("{limit}{limit}"), "two limits"),
+        (limit.replace("200", "0"), "above 0"),
+        (limit.replace("200", "-1"), "not an index"),
+    ] {
+        let refused = parse(&with(&bad)).unwrap_err();
+        assert!(refused.contains(says), "{says}: {refused}");
+    }
+}

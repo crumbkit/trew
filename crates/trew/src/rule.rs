@@ -16,7 +16,7 @@ pub const MAX_AGE_DAYS_CAP: u32 = 3650;
 #[non_exhaustive]
 pub struct Rule {
     /// The rule's group: the adopted standard, such as `acme-standards`,
-    /// a `[[group]]` that declares a pin of the rule, or `local` for a
+    /// a `[[group]]` that declares a pin or a limit of the rule, or `local` for a
     /// rule standards.toml writes itself.
     pub group: String,
     /// The rule's id within its group, such as `BASE-50` or `readme`.
@@ -42,6 +42,10 @@ pub struct Rule {
     /// its `[[group]]`. `trew report` judges a rule with pins itself, and
     /// it passes only when every pin holds.
     pub pins: Vec<crate::Pin>,
+    /// The word limit that judges the rule, from its standard's index or
+    /// its `[[group]]`. `trew report` judges a rule with a limit itself,
+    /// and a rule has a limit or pins, never both.
+    pub limit: Option<crate::Limit>,
 }
 
 /// One review: who reviewed a rule, on which day, and for how long it
@@ -92,6 +96,7 @@ impl Rule {
             max_age_days: DEFAULT_MAX_AGE_DAYS,
             reviews: Vec::new(),
             pins: Vec::new(),
+            limit: None,
         }
     }
 
