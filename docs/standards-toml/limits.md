@@ -110,8 +110,9 @@ change the exit code.
 
 The reusable workflow compliance.yml runs it when a caller sets
 `gate: true`, and then uploads no report. Its header shows the job. `gate`
-needs the trew release that adds `--gate`.
+needs the workflow at the commit of the tag v0.4.0 or a newer one.
 
-trew v0.3.0 refuses an index or a `[[group]]` that holds a limit. A
-repository therefore moves the commit it calls compliance.yml at in the
-pull request that adds its first limit.
+trew v0.3.0 and older refuse an index or a `[[group]]` that holds a limit. A
+repository that calls trew's compliance.yml moves the workflow's commit to
+that of the tag v0.4.0 or a newer one in the pull request that adds its first
+limit.

@@ -26,7 +26,7 @@ crumbkit and starmap each carry their own code to hold AGENTS.md to 200 words. O
 
 **Fields.** Added after the plan, by a later decision of the owner: each row of `trew report --json` with a word limit has the field `limit`, which gives the declared limit and each file's words, limit and reason.
 
-The plan set the version to 0.4.0. The change kept 0.3.0, because no release was approved when it was built. The owner has since approved v0.4.0. One pull request moves the version, and a second moves compliance.yml's `TREW_VERSION` after the release is published.
+The plan set the version to 0.4.0. The change kept 0.3.0, because no release was approved when it was built. The owner has since approved v0.4.0. Its release pull request moves the version and compliance.yml's `TREW_VERSION` together, so the tag's own commit runs v0.4.0.
 
 ```text
 index.rs, entries.rs, adoption.rs -> limit.rs (new) -> judge.rs -> report/v3.rs
