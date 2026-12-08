@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.0
 
 - `trew report` judges word limits. A limit names a rule, one file name and
   `max_words`, and covers every file of that name that git tracks or would

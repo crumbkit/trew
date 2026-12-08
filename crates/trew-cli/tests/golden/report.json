@@ -3,7 +3,7 @@
   "board": {
     "rules_commit": "6d822f58355cab131b73bda9e203ab07e2214675",
     "rules_from": "crumbkit/standards",
-    "version": "trew 0.3.0"
+    "version": "trew 0.4.0"
   },
   "drift": {
     "differs": [],
