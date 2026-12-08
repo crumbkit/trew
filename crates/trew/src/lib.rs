@@ -56,7 +56,7 @@ mod suites;
 
 pub use self::code::{Code, InvalidCode};
 pub use self::judge::{Basis, Judged, REVIEW_WARN_DAYS, Verdict, judge};
-pub use self::limit::{Counted, CountedFile, Limit, judge_limits};
+pub use self::limit::{Counted, CountedFile, Limit, Uncounted, judge_limits};
 pub use self::pin::{Pin, judge_pins};
 pub use self::report::{About, SourceRun, rules_report_v3};
 pub use self::results::{

@@ -11,7 +11,7 @@
 
 use clap::CommandFactory as _;
 use crumbkit_test::{
-    Allow, Examples, Failing, PathBudgets, Recoveries, Suite, Twin, Twins, Unprovoked,
+    Allow, Examples, Failing, PathBudgets, Recoveries, Rule, Suite, Twin, Twins, Unprovoked,
 };
 use trew_cli::codes::{
     OUT_FAILED, RESULTS_DUPLICATE_ID, RESULTS_INVALID, RESULTS_TOO_LARGE, RESULTS_UNKNOWN_ID,
@@ -127,8 +127,14 @@ const UNPROVOKED: &[Unprovoked<'_>] = &[
 /// The reason that a missing standards.toml has no twin.
 const NO_STANDARDS_FILE: &str = "It comes from a directory that holds no standards.toml, which no word of the command line changes; every other run of this suite starts in a directory that holds one.";
 
+/// The reason that `trew report --json` prints each row whole.
+const REPORT_WHOLE: &str = "A rule with a word limit gives it as the field `limit`, which is no column of the text and is absent from any other row, so `--json` alone must print every field for a script to read the limit.";
+
 /// trew's opt-outs from crumbkit's conventions, which every check reads.
-const ALLOW: &[Allow] = &[Allow::untwinned(NO_STANDARDS, NO_STANDARDS_FILE)];
+const ALLOW: &[Allow] = &[
+    Allow::untwinned(NO_STANDARDS, NO_STANDARDS_FILE),
+    Allow::new(Rule::RowsWhole, "report", REPORT_WHOLE),
+];
 
 /// The settings of trew's recovery check.
 const RECOVERIES: Recoveries<'_> = Recoveries::new(EXAMPLES, CODES)

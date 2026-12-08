@@ -26,7 +26,7 @@ mod counted;
 #[cfg(test)]
 mod tests;
 
-pub use self::counted::{Counted, CountedFile};
+pub use self::counted::{Counted, CountedFile, Uncounted};
 
 /// Judges each rule of `standards` that has a word limit against the files
 /// of the repository at `root`, and returns its result with the
@@ -192,7 +192,7 @@ impl Limit {
             }
             match text_inside(root, &file) {
                 Ok(text) => counted.files.push(self.count(file, &text)),
-                Err(why) => counted.uncounted.push(why),
+                Err(why) => counted.uncounted.push(Uncounted { file, why }),
             }
         }
         counted.sort();

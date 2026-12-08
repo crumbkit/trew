@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use super::{Counted, CountedFile, Limit, LimitEntry};
+use super::{Counted, CountedFile, Limit, LimitEntry, Uncounted};
 
 /// Returns the limit of 200 words for each file named `files`, or why it is
 /// refused.
@@ -108,9 +108,13 @@ fn the_file_furthest_past_its_own_limit_comes_first() {
 fn the_files_that_could_not_be_counted_are_named_by_the_first_and_a_number() {
     let mut counted = Counted::new(200);
     assert_eq!(counted.uncounted_words(), None);
-    counted.uncounted.push("a is not UTF-8".to_owned());
+    let uncounted = |file: &str| Uncounted {
+        file: PathBuf::from(file),
+        why: format!("{file} is not UTF-8"),
+    };
+    counted.uncounted.push(uncounted("a"));
     assert_eq!(counted.uncounted_words().unwrap(), "a is not UTF-8");
-    counted.uncounted.push("b is not UTF-8".to_owned());
+    counted.uncounted.push(uncounted("b"));
     assert_eq!(
         counted.uncounted_words().unwrap(),
         "a is not UTF-8, and 1 more file cannot be counted"

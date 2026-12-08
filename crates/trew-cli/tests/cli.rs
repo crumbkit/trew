@@ -19,6 +19,8 @@ mod guide;
 mod indexed_standard;
 #[path = "cli/layout.rs"]
 mod layout;
+#[path = "cli/limit_field.rs"]
+mod limit_field;
 #[path = "cli/limits.rs"]
 mod limits;
 #[path = "cli/no_built_in.rs"]

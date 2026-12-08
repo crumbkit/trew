@@ -21,9 +21,6 @@ Options:
       --long
           Add the long columns after the compact ones. The default prints only the compact columns.
 
-      --full
-          With --json, print every field of every row. The default prints only the fields of the columns.
-
       --no-input
           Fail instead of asking a question
 

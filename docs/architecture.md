@@ -82,7 +82,8 @@ test keeps equal.
 `crates/trew-cli/src/lib.rs` declares the commands and the tool record,
 `commands.rs` runs `validate`, `list` and `report` and returns crumbkit
 documents, `rows.rs` turns judged rules into the rows `trew report`
-prints, `failure.rs` turns every error into a `CliError` with a code and a
+prints, `rows/limit.rs` gives a row its `limit` field from `Counted`, which
+`--json` prints with every other field of the row, `failure.rs` turns every error into a `CliError` with a code and a
 recovery, and `codes.rs` declares the codes. Every refusal exits with 1.
 With `--gate`, a failing or unreadable row makes the exit code 1, and
 otherwise no row changes it. A note counts the rows that are not current by

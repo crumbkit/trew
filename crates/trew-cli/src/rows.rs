@@ -5,8 +5,11 @@ use schemars::JsonSchema;
 use serde::Serialize;
 use trew::{Basis, Counted, Judged, Outcome, REVIEW_WARN_DAYS, Verdict};
 
+mod limit;
 #[cfg(test)]
 mod tests;
+
+pub use self::limit::{LimitedFile, RowLimit, UncountedFile};
 
 /// The most lines of a failure's output that a row shows.
 const OUTPUT_LINES: usize = 20;
@@ -34,9 +37,11 @@ pub enum State {
     Current,
 }
 
-/// One rule as `trew report` prints it.
+/// One rule as `trew report` prints it. `--json` prints every field, so a
+/// rule with a word limit has its `limit` there without `--full`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema, crumbkit::Row)]
 #[non_exhaustive]
+#[row(whole)]
 pub struct ReportRow {
     /// `failing`, `not_readable`, `stale` or `current`. With --gate, a
     /// `failing` or `not_readable` row makes the command exit with 1.
@@ -63,6 +68,10 @@ pub struct ReportRow {
     /// The days until the rule's review goes out of date, for a review in
     /// date.
     pub days_left: Option<i64>,
+    /// The rule's word limit and what it counted. It is absent for a rule
+    /// without a word limit.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub limit: Option<RowLimit>,
     /// True when the rule is current and still needs attention, from the
     /// judgement rather than from the detail, which is for display only.
     #[serde(skip)]
@@ -225,6 +234,7 @@ fn row(rule: &Judged, today: Date, gated: bool) -> ReportRow {
         detail: cut(detail),
         lines: lines.into_iter().map(cut).collect(),
         days_left,
+        limit: RowLimit::of(rule),
         warning,
         gated,
     }

@@ -24,6 +24,8 @@ crumbkit and starmap each carry their own code to hold AGENTS.md to 200 words. O
 
 **Report.** The `rules/report/v3` schema does not change. trew fills its budget fields: `checker` with the shared limit, and `used`, `max`, `files` and `over`. `used` and `max` describe the file furthest over its limit, or else nearest to it, which is listed first.
 
+**Fields.** Added after the plan, by a later decision of the owner: each row of `trew report --json` with a word limit has the field `limit`, which gives the declared limit and each file's words, limit and reason.
+
 The plan set the version to 0.4.0. The change keeps 0.3.0, because no release is approved; a release pull request moves the version and compliance.yml's `TREW_VERSION`.
 
 ```text

@@ -15,5 +15,5 @@ Examples:
 
 Effects: additive, idempotent, closed-world.
 Children: one indented line under each row for each of its lines.
-Global flags: --json, --fields <FIELD>, --long, --full, --no-input. `trew report --help` describes them.
+Global flags: --json, --fields <FIELD>, --long, --no-input. `trew report --help` describes them.
 Next: trew report --help explains each column.

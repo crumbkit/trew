@@ -29,7 +29,7 @@ fn index_with(limits: &str) -> String {
 }
 
 /// Returns a text of `count` words over several lines.
-fn words(count: usize) -> String {
+pub(crate) fn words(count: usize) -> String {
     vec!["word"; count].join(" \n")
 }
 
@@ -40,7 +40,7 @@ fn exception(keys: &str) -> String {
 
 /// Returns the exception that raises the limit of the file at `path` to
 /// `max_words`.
-fn raised(path: &str, max_words: u32) -> String {
+pub(crate) fn raised(path: &str, max_words: u32) -> String {
     exception(&format!(
         "paths = [\"{path}\"]\nmax_words = {max_words}\nreason = \"One file covers the app and the server.\"\n"
     ))
@@ -48,7 +48,7 @@ fn raised(path: &str, max_words: u32) -> String {
 
 /// Writes a repository that adopts the map at the root with the index of
 /// [`LIMIT`], with each of `extra` added or replaced.
-fn adopting(extra: &[(&str, &str)]) -> tempfile::TempDir {
+pub(crate) fn adopting(extra: &[(&str, &str)]) -> tempfile::TempDir {
     let standards = format!(
         "{HEAD}[[adopt]]\nfile = \"size-standards.toml\"\nindex = \"standards/size-standards.toml\"\n"
     );
@@ -71,8 +71,8 @@ fn size_1(dir: &Path) -> Value {
 }
 
 /// Returns the row of `rule` that `trew report --json` prints in `dir`.
-fn printed(dir: &Path, rule: &str) -> Value {
-    let output = trew(dir, &["report", "--json", "--full"]);
+pub(crate) fn printed(dir: &Path, rule: &str) -> Value {
+    let output = trew(dir, &["report", "--json"]);
     assert_exit(&output, 0);
     json_of(&output)["data"]
         .as_array()

@@ -55,6 +55,27 @@ it, and then each further file that is over. `trew report --out` writes the
 names, word counts and limits of the files to the report, at most 20 files
 in each list.
 
+## The `limit` field of `--json`
+
+`trew report --json` gives each row whose rule has a word limit the field
+`limit`. A row without a word limit does not have it.
+
+```json
+{"max_words": 200, "files": [
+  {"file": "AGENTS.md", "words": 352, "max_words": 400, "reason": "It covers two tools until they are split."},
+  {"file": "ui/AGENTS.md", "words": 0, "max_words": 200}
+], "uncounted": [
+  {"file": "docs/AGENTS.md", "why": "docs/AGENTS.md is not UTF-8"}
+], "code": "trew::limits::unreadable"}
+```
+
+| Key | Holds |
+| --- | --- |
+| `max_words` | The limit as declared. |
+| `files` | Every file that was counted, in the order of the row, with its words and its own limit. `reason` is there only when an exception changes the limit of that file. |
+| `uncounted` | Each file that could not be counted, and why. It is absent when there is none, so a file in `files` with 0 words is empty. |
+| `code` | The code of a `not_readable` row, from the table above. It is absent in any other state. `files` is empty when the code is `no_file` or `unlisted`. |
+
 ## Changing a shared limit
 
 A shared limit and a repository's own limit for the same files are two

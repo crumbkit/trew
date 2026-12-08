@@ -1,8 +1,12 @@
-trew has 1 opt-out from the conventions.
+trew has 2 opt-outs from the conventions.
 
 twins/no-twin: trew validate
   Reason: It comes from a directory that holds no standards.toml, which no word of the command line changes; every other run of this suite starts in a directory that holds one.
   Cost: No test shows which word of the command line causes the failure, so a test of the refusal can pass while the command fails for another reason.
+
+documents/rows-whole: trew report
+  Reason: A rule with a word limit gives it as the field `limit`, which is no column of the text and is absent from any other row, so `--json` alone must print every field for a script to read the limit.
+  Cost: --json prints every field of each row, so the document costs more tokens than the compact columns.
 
 trew has 2 declarations.
 

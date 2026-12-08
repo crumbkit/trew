@@ -21,7 +21,7 @@ pub use self::codes::CODES;
 pub use self::commands::{RuleLine, SizeLine, Validated};
 use self::commands::{TREW_LIST, TREW_REPORT, TREW_VALIDATE};
 pub use self::failure::CliError;
-pub use self::rows::{ReportRow, State};
+pub use self::rows::{LimitedFile, ReportRow, RowLimit, State, UncountedFile};
 
 #[cfg(test)]
 mod tests;

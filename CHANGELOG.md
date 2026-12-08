@@ -22,10 +22,20 @@
 - The reusable workflow `.github/workflows/compliance.yml` takes the input
   `gate`, which runs `trew report --gate` and uploads no report. It needs
   the trew release that adds `--gate`.
+- Each row of `trew report --json` whose rule has a word limit has the field
+  `limit`: the declared `max_words`; each counted file with its words, its
+  own limit and the reason for an exception; each file that could not be
+  counted; and the code when the rule is not readable.
+- `trew report --json` prints every field of each row, so every row also has
+  `check` and `days_left`, which took `--full` before. `--full` and `--long`
+  add nothing to `trew report --json`, and trew says so in a note on
+  standard error. Standard output holds the same JSON with or without them.
+  The help of `trew report` no longer lists `--full`, which trew still
+  accepts.
 - The report fills `checker`, `used`, `max`, `files` and `over` for a rule
   with a word limit, so a compliance page shows it in its measured section.
 - In the library, `judge_limits` judges the limits, `Rule` holds `limit`,
-  and `Found` and `Judged` hold the `Counted` files.
+  and `Found` and `Judged` hold the `Counted` and `Uncounted` files.
 
 ## 0.3.0
 

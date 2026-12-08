@@ -22,9 +22,8 @@ pub struct Counted {
     /// Each counted file, the one furthest over its limit first, or else
     /// the one nearest to it.
     pub files: Vec<CountedFile>,
-    /// Why each file that could not be counted could not, as a sentence
-    /// without a full stop that names the file.
-    pub uncounted: Vec<String>,
+    /// Each file that could not be counted, in path order.
+    pub uncounted: Vec<Uncounted>,
 }
 
 /// One file that a word limit counted.
@@ -40,6 +39,16 @@ pub struct CountedFile {
     /// Why an exception of the adoption map replaces the declared limit for
     /// this file, in one line, or `None` when none does.
     pub reason: Option<String>,
+}
+
+/// One file that a word limit covers and trew could not count.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct Uncounted {
+    /// The file, from the repository's root.
+    pub file: PathBuf,
+    /// Why, as a sentence without a full stop that names the file.
+    pub why: String,
 }
 
 impl CountedFile {
@@ -87,9 +96,9 @@ impl Counted {
     pub(super) fn uncounted_words(&self) -> Option<String> {
         let (first, rest) = self.uncounted.split_first()?;
         Some(match rest.len() {
-            0 => first.clone(),
-            1 => format!("{first}, and 1 more file cannot be counted"),
-            more => format!("{first}, and {more} more files cannot be counted"),
+            0 => first.why.clone(),
+            1 => format!("{}, and 1 more file cannot be counted", first.why),
+            more => format!("{}, and {more} more files cannot be counted", first.why),
         })
     }
 }

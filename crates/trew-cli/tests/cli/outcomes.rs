@@ -142,7 +142,7 @@ fn a_rule_of_a_group_takes_its_text_from_the_results_file() {
 /// review `days` days before today that stays in date for 90 days.
 fn docs_row(days: i64) -> Value {
     let dir = standards(&docs_reviewed(Some(&days_ago(days)), 90));
-    let output = trew(dir.path(), &["report", "--json", "--full"]);
+    let output = trew(dir.path(), &["report", "--json"]);
     assert_exit(&output, 0);
     json_of(&output)["data"][0].clone()
 }
@@ -227,7 +227,7 @@ fn two_reviews_on_one_day_with_one_age_name_the_same_reviewer_in_either_order() 
         format!("{}{second}{first}", rule("docs")),
     ] {
         let dir = standards(&body);
-        let output = trew(dir.path(), &["report", "--json", "--full"]);
+        let output = trew(dir.path(), &["report", "--json"]);
         assert_exit(&output, 0);
         let row = json_of(&output)["data"][0].clone();
         assert_eq!(row["state"], "stale", "{row}");
