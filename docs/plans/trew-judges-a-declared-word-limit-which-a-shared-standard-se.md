@@ -4,7 +4,7 @@ The Board change of the same name holds the full text of this plan. This copy le
 
 ## Problem
 
-crumbkit, starmap and crumbkit-go each carry their own code to hold AGENTS.md to 200 words. Other repositories have no check, and crumbkit/board (532 words) and crumbkit-ui (352) are over. trew already judges version pins that a standard declares (ADR 7). It cannot judge a word limit, and `trew report` exits with 0 whatever fails.
+crumbkit and starmap each carry their own code to hold AGENTS.md to 200 words. Other repositories have no check, and crumbkit/board (532 words) and crumbkit-ui (352) are over. trew already judges version pins that a standard declares (ADR 7). It cannot judge a word limit, and `trew report` exits with 0 whatever fails.
 
 ## Outcome
 
@@ -40,7 +40,7 @@ index.rs, entries.rs, adoption.rs -> limit.rs (new) -> judge.rs -> report/v3.rs
 ### Later changes
 
 1. crumbkit/standards gains the standard `repo-standards`: REPO-1 in the group `size`, its limit of 200 and an adoption guide.
-2. crumbkit, starmap and crumbkit-go adopt it and delete their own check in the same pull request, which also puts the new job behind their required check.
+2. crumbkit and starmap adopt it and delete their own check in the same pull request, which also puts the new job behind their required check.
 3. Other repositories adopt it. crumbkit/board and crumbkit-ui shorten the file or record an exception that the owner accepts.
 
 ## Tests
