@@ -12,7 +12,8 @@
   (`trew::limits::unlisted`) or a file cannot be counted
   (`trew::limits::unreadable`). trew v0.3.0 refuses `[[limit]]` as an
   unknown key, so a repository moves the commit it calls compliance.yml at
-  in the pull request that adds its first limit.
+  to one that runs v0.4.0 or newer in the pull request that adds its first
+  limit.
 - An `[[exception]]` of an adoption map that sets `max_words` replaces a
   shared limit for the files in its `paths`. It must give a `reason`, which
   `trew report` prints. trew refuses a malformed one with
@@ -20,8 +21,8 @@
 - `trew report --gate` exits with 1 when a rule is `failing` or
   `not_readable`. A `stale` rule does not change the exit code.
 - The reusable workflow `.github/workflows/compliance.yml` takes the input
-  `gate`, which runs `trew report --gate` and uploads no report. It needs
-  the trew release that adds `--gate`.
+  `gate`, which runs `trew report --gate` and uploads no report. The
+  workflow runs trew v0.4.0, which `gate` needs.
 - Each row of `trew report --json` whose rule has a word limit has the field
   `limit`: the declared `max_words`; each counted file with its words, its
   own limit and the reason for an exception; each file that could not be
@@ -31,7 +32,7 @@
   add nothing to `trew report --json`, and trew says so in a note on
   standard error. Standard output holds the same JSON with or without them.
   The help of `trew report` no longer lists `--full`, which trew still
-  accepts.
+  accepts with `--json`.
 - The report fills `checker`, `used`, `max`, `files` and `over` for a rule
   with a word limit, so a compliance page shows it in its measured section.
 - In the library, `judge_limits` judges the limits, `Rule` holds `limit`,
