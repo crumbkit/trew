@@ -32,8 +32,8 @@
 #     with:
 #       gate: true
 #
-# `gate` needs the trew release that adds `--gate`: a commit whose
-# TREW_VERSION names an older release refuses the option and fails the job.
+# `gate` needs trew v0.4.0 or newer, so a caller pins the commit of the tag
+# v0.4.0 or of a newer one. At an older commit the job fails.
 #
 # Moving TREW_VERSION is a trew pull request, and callers take it
 # when they move the commit they call. A caller that still passes the
@@ -54,7 +54,7 @@ on:
       gate:
         description: >-
           True fails the job when a rule is failing or not_readable, and
-          uploads no report. It needs the trew release that adds --gate.
+          uploads no report. It needs trew v0.4.0 or newer.
         type: boolean
         default: false
 
@@ -63,7 +63,7 @@ permissions: {}
 
 env:
   # The trew release this workflow runs.
-  TREW_VERSION: v0.3.0
+  TREW_VERSION: v0.4.0
   TREW_REPOSITORY: crumbkit/trew
 
 jobs:
