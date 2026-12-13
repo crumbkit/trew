@@ -68,13 +68,13 @@ fn own_suite(args: &[&str]) -> Value {
 }
 
 /// Returns the full name of each rule of trew's own standards.toml that a
-/// version pin judges, which `trew report` judges itself.
-fn pinned_rules() -> Vec<String> {
+/// version pin or a word limit judges, which `trew report` judges itself.
+fn pinned_or_limited_rules() -> Vec<String> {
     trew::read(&root())
         .unwrap()
         .rules
         .iter()
-        .filter(|rule| !rule.pins.is_empty())
+        .filter(|rule| !rule.pins.is_empty() || rule.limit.is_some())
         .map(trew::Rule::name)
         .collect()
 }
@@ -350,7 +350,7 @@ fn trews_standards_toml_declares_the_rules_the_script_judges_and_otherwise_only_
     let mut expected: Vec<String> = judged_rules
         .iter()
         .cloned()
-        .chain(pinned_rules())
+        .chain(pinned_or_limited_rules())
         .chain(reviewed)
         .collect();
     expected.sort();
@@ -404,6 +404,26 @@ fn trews_own_report_holds_the_gates_suite_with_each_jobs_result() {
     let skipped = own_suite(&["lane=success", "contract=skipped"]);
     assert_eq!(skipped["run"], Value::Null);
     assert_eq!(skipped["code"], "trew::lanes::skipped");
+}
+
+#[test]
+fn trews_standards_toml_adopts_repo_1_which_the_standards_job_gates_on_each_pull_request() {
+    assert!(
+        pinned_or_limited_rules().contains(&"repo-standards/REPO-1".to_owned()),
+        "standards.toml adopts REPO-1 through repo-standards.toml"
+    );
+    let text = workflow("ci.yml");
+    let standards = job_lines(&text, "standards").join("\n");
+    for line in [
+        "if: github.event_name == 'pull_request'",
+        "uses: crumbkit/trew/.github/workflows/compliance.yml@cd60456f7be7be10003c1bc1c2ecb1e9f4304a57 # v0.4.0",
+        "gate: true",
+    ] {
+        assert!(
+            standards.lines().any(|held| held.trim() == line),
+            "the `standards` job holds `{line}`: {standards}"
+        );
+    }
 }
 
 #[test]
@@ -1096,9 +1116,12 @@ fn the_report_wiring_check_admits_other_keys_on_the_report_step() {
 }
 
 #[test]
-fn trews_own_checkout_passes_its_pinned_rules_and_the_report_reads_them_current() {
-    let pinned = pinned_rules();
-    assert!(!pinned.is_empty(), "trew's own index pins no rule");
+fn trews_own_checkout_passes_its_pinned_and_limited_rules_and_the_report_reads_them_current() {
+    let pinned = pinned_or_limited_rules();
+    assert!(
+        !pinned.is_empty(),
+        "trew's own indexes pin or limit no rule"
+    );
     let dir = tempfile::tempdir().unwrap();
     let lanes = dir.path().join("results.json");
     let document = document_of(&["lane=success", "contract=success"]);

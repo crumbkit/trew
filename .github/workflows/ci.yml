@@ -115,6 +115,21 @@ jobs:
           BASE: ${{ steps.baseline.outputs.tag }}
         run: cargo semver-checks --package trew --baseline-rev "$BASE"
 
+  # trew's judgement of the rules that the indexes in standards/ declare a
+  # limit or a pin for, such as REPO-1's limit of 200 words on each
+  # AGENTS.md (repo-standards.toml). It calls trew's own compliance.yml at
+  # the release v0.4.0, as every other crumbkit repository does, which runs
+  # that release's `trew validate` and `trew report --gate` and fails when a
+  # rule is failing or not_readable. It runs on each pull request, and the
+  # ruleset requires its check, `standards / compliance`.
+  standards:
+    if: github.event_name == 'pull_request'
+    permissions:
+      contents: read # The reusable workflow's actions/checkout reads the repository.
+    uses: crumbkit/trew/.github/workflows/compliance.yml@cd60456f7be7be10003c1bc1c2ecb1e9f4304a57 # v0.4.0
+    with:
+      gate: true
+
   # trew's own report, which compliance-site's `github-artifact` source
   # reads from the newest run on main. Each lane of this workflow on main is
   # a rule of standards.toml and a case of its suite `gates`, and

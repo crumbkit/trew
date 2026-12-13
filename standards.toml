@@ -29,6 +29,14 @@ index = "standards/rust-standards.toml"
 file = "crumbkit-standards.toml"
 index = "standards/crumbkit.toml"
 
+# crumbkit/standards' repo-standards, whose REPO-1 holds each AGENTS.md to
+# at most 200 words. standards/repo-standards.toml is its index, which
+# scripts/write-index writes from crumbkit/standards' commit. The
+# `standards` job of .github/workflows/ci.yml judges it on each pull request.
+[[adopt]]
+file = "repo-standards.toml"
+index = "standards/repo-standards.toml"
+
 # One rule for each lane of .github/workflows/ci.yml that runs on a push to
 # main. CI's `compliance` job passes each lane job's result to
 # scripts/compliance-results.sh, which writes the results file, and uploads
