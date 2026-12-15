@@ -27,6 +27,10 @@ crumbkit-process = { version = "0.6.5", default-features = false }
 # crumbkit-durable writes the report through a temporary file, a sync and a
 # rename, so a failed or killed write leaves the previous file.
 crumbkit-durable = { version = "0.6.5", default-features = false }
+# serde-saphyr reads .github/dependabot.yml for the Dependabot checks. It
+# refuses a key given twice and caps what anchors expand to; the eval
+# trew-dependabot-yaml-crate chose it (ADR 12).
+serde-saphyr = { version = "3.1.0", default-features = false, features = ["deserialize"] }
 # schemars generates the JSON Schemas of standards.toml and the results
 # file from the types that read them.
 schemars = { version = "1.2.3", default-features = false, features = ["derive", "std"] }

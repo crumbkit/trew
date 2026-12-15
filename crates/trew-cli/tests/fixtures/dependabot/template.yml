@@ -1,0 +1,55 @@
+# A copy of crumbkit/standards' templates/dependabot.yml at commit
+# 51c463a, which the CLI tests check against the Dependabot checks.
+# Dependabot keeps every pinned dependency of this repository current
+# (crumbkit/standards repo-standards REPO-2 to REPO-4). Each ecosystem gets
+# one grouped pull request a week for version updates, and one grouped pull
+# request for security updates as soon as an alert is raised. The 7-day
+# cooldown proposes a release only once it is 7 days old; it does not apply
+# to security updates.
+version: 2
+updates:
+  - package-ecosystem: cargo          # one entry per ecosystem REPO-2 lists
+    directory: /                      # the folder that holds Cargo.lock
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      cargo:
+        patterns: ["*"]
+      cargo-security:
+        applies-to: security-updates
+        patterns: ["*"]
+  - package-ecosystem: npm            # npm, pnpm and yarn all use npm
+    directory: /ui                    # the folder that holds the lockfile
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      npm:
+        patterns: ["*"]
+      npm-security:
+        applies-to: security-updates
+        patterns: ["*"]
+  - package-ecosystem: github-actions
+    directory: /                      # reads .github/workflows and action.yml
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      github-actions:
+        patterns: ["*"]
+      github-actions-security:
+        applies-to: security-updates
+        patterns: ["*"]
+  - package-ecosystem: docker         # GitHub offers no security updates
+    directories: ["/", "/deploy/*"]   # for docker, so it has no security group
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      docker:
+        patterns: ["*"]

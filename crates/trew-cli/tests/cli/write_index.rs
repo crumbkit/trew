@@ -1,4 +1,4 @@
-//! scripts/write-index, which prints the `trew/index/v3` index of one
+//! scripts/write-index, which prints the `trew/index/v4` index of one
 //! standard from a clone of it and of crumbkit/standards at named commits,
 //! or from clones it makes itself. A repository commits the index and
 //! names it in `[[adopt]] index`. Each refusal stops with 2 and prints
@@ -185,7 +185,7 @@ fn validate_with(index: &str) -> serde_json::Value {
 }
 
 #[test]
-fn readable_commits_print_a_version_3_index_that_trew_reads_with_each_rules_group_profile_title_and_pin()
+fn readable_commits_print_a_version_4_index_that_trew_reads_with_each_rules_group_profile_title_and_pin()
  {
     let clones = Clones::new();
     let output = clones.run(&words(&clones.readable()));
@@ -207,7 +207,7 @@ fn readable_commits_print_a_version_3_index_that_trew_reads_with_each_rules_grou
         index.starts_with("# Written by crumbkit/trew's scripts/write-index"),
         "{index}"
     );
-    assert!(index.contains("schema = \"trew/index/v3\""), "{index}");
+    assert!(index.contains("schema = \"trew/index/v4\""), "{index}");
     assert!(
         index.contains("[groups]\n\"language-version\" = \"Language version\"\n\"testing\" = \"Tests\"\n\n[rules]\n\"EX-1\" = { group = \"language-version\", profile = \"base\" }\n\"EX-2\" = { group = \"testing\", profile = \"cli\" }\n"),
         "{index}"
@@ -471,6 +471,63 @@ fn a_standards_limits_are_copied_after_its_pins_and_trew_reads_them() {
     let clones = Clones::new();
     let without = clones.run(&words(&clones.readable()));
     assert!(!String::from_utf8_lossy(&without.stdout).contains("limit"));
+}
+
+/// The example standard's dependabot.toml: a check of EX-2 and one
+/// ecosystem, written with inline tables to show that each form is copied.
+const DEPENDABOT: &str = "# The Dependabot checks.\n\n[[dependabot]]\nrule = \"EX-2\"\ncheck = \"version-updates\"\ninterval = \"weekly\"\ncooldown_days = 7\n\n[[ecosystem]]\nname = \"cargo\"\nfiles = [\"Cargo.toml\", \"Cargo.lock\"]\nroots = [\"Cargo.lock\"]\nsecurity = true\n";
+
+/// Runs write-index on the example standard, with its pins, and
+/// `dependabot` as its profiles/dependabot.toml.
+fn run_with_dependabot(dependabot: &str) -> Output {
+    let clones = Clones::new();
+    let folder = clones.dir.path().join("example-standards");
+    let example = clone_with(&folder, &[("profiles/dependabot.toml", dependabot)]);
+    clones.run(&[
+        &format!("standards={}", clones.standards),
+        &format!("example-standards={example}"),
+    ])
+}
+
+#[test]
+fn a_standards_dependabot_checks_and_ecosystems_are_copied_last_and_trew_reads_them() {
+    for dependabot in [
+        DEPENDABOT,
+        "dependabot = [{ rule = \"EX-2\", check = \"version-updates\", interval = \"weekly\", cooldown_days = 7 }]\necosystem = [{ name = \"cargo\", files = [\"Cargo.toml\", \"Cargo.lock\"], roots = [\"Cargo.lock\"], security = true }]\n",
+    ] {
+        let output = run_with_dependabot(dependabot);
+        assert_exit(&output, 0);
+        let index = String::from_utf8(output.stdout).unwrap();
+        assert!(
+            index.ends_with(&format!(
+                "\n{}",
+                &DEPENDABOT[DEPENDABOT.find("[[dependabot]]").unwrap()..]
+            )),
+            "{index}"
+        );
+        assert!(index.contains("profiles/dependabot.toml"), "{index}");
+        validate_with(&index);
+    }
+}
+
+#[test]
+fn a_dependabot_file_that_is_not_checks_and_ecosystems_stops_with_2_naming_the_cause() {
+    let ecosystem = &DEPENDABOT[DEPENDABOT.find("[[ecosystem]]").unwrap()..];
+    for (dependabot, cause) in [
+        (format!("{DEPENDABOT}junk\n"), "not TOML"),
+        (format!("{DEPENDABOT}\n[other]\nx = 1\n"), "other"),
+        (ecosystem.to_owned(), "no [[dependabot]]"),
+        (
+            DEPENDABOT.replace("security = true", "security = 1.5"),
+            "security",
+        ),
+        (DEPENDABOT.replace("[\"Cargo.lock\"]", "[1]"), "roots"),
+    ] {
+        let stderr = assert_refused(&run_with_dependabot(&dependabot));
+        assert!(stderr.contains("dependabot.toml"), "{dependabot}: {stderr}");
+        assert!(stderr.contains(cause), "{dependabot}: {stderr}");
+    }
+    assert_exit(&run_with_dependabot(DEPENDABOT), 0);
 }
 
 #[test]

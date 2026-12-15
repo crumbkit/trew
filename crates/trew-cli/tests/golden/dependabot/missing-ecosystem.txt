@@ -1,0 +1,4 @@
+STATE    RULE                  DETAIL
+failing  deps-standards/DEP-2  docker has no entry for /deploy/web, which deploy/web/Dockerfile implies
+current  deps-standards/DEP-3
+current  deps-standards/DEP-4

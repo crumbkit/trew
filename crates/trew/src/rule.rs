@@ -46,6 +46,10 @@ pub struct Rule {
     /// its `[[group]]`. `trew report` judges a rule with a limit itself,
     /// and a rule has a limit or pins, never both.
     pub limit: Option<crate::Limit>,
+    /// The Dependabot check that judges the rule, from its standard's
+    /// index. `trew report` judges a rule with a check itself, and a rule
+    /// with a check has no pin and no limit.
+    pub dependabot: Option<crate::Dependabot>,
 }
 
 /// One review: who reviewed a rule, on which day, and for how long it
@@ -97,6 +101,7 @@ impl Rule {
             reviews: Vec::new(),
             pins: Vec::new(),
             limit: None,
+            dependabot: None,
         }
     }
 
@@ -166,7 +171,7 @@ impl Group {
 /// A rule of an adopted standard that no binding measures: one that
 /// standards.toml declares opted out or not applicable, one of a profile
 /// that the map does not adopt, or one of an adopted profile that nothing
-/// accounts for. Only a standard whose index is `trew/index/v3` gives the
+/// accounts for. Only a standard whose index is `trew/index/v3` or `v4` gives the
 /// last two, because only that index names each rule's profile.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]

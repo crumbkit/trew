@@ -33,7 +33,7 @@ struct Declared {
 /// Returns every rule of `catalogues` that no rule of `bound` is, in the
 /// order of the catalogues and, within one, of its index's rule ids, or of
 /// the entries when it has no index: each that `file` declares, then, for
-/// a `trew/index/v3` index, each of a profile no map adopts as
+/// a `trew/index/v3` or `v4` index, each of a profile no map adopts as
 /// `not_applicable` and each of an adopted profile as `not_reported`.
 ///
 /// It refuses, at the entry's line of `text`, a declaration of a rule that

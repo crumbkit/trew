@@ -1,6 +1,6 @@
 //! The git facts a report carries, which are the commit, when it was made
-//! and whether a tracked file differs from it, and the files that a word
-//! limit counts. This is the one module that starts a process: git, with
+//! and whether a tracked file differs from it, the files that a word
+//! limit counts, and the files that imply Dependabot ecosystems. This is the one module that starts a process: git, with
 //! arguments this module writes, through crumbkit-process.
 
 use std::collections::BTreeSet;
@@ -79,6 +79,27 @@ pub(crate) fn files_named(folder: &Path, name: &str) -> Option<BTreeSet<PathBuf>
     )
 }
 
+/// Returns every file under `folder` that git tracks or would add,
+/// relative to `folder` and in path order, or `None` when git cannot list
+/// them. A tracked file may be missing from the checkout.
+pub(crate) fn files_under(folder: &Path) -> Option<BTreeSet<PathBuf>> {
+    let args = [
+        "ls-files",
+        "-z",
+        "--cached",
+        "--others",
+        "--exclude-standard",
+    ];
+    let listed = run(folder, &args, LIST_LIMIT)?;
+    Some(
+        listed
+            .split(|byte| *byte == 0)
+            .filter(|path| !path.is_empty())
+            .map(|path| PathBuf::from(OsStr::from_bytes(path)))
+            .collect(),
+    )
+}
+
 /// Runs git with `args` in `root` and returns its trimmed standard output,
 /// or `None` when [`run`] does or git prints something that is not text.
 fn git(root: &Path, args: &[&str]) -> Option<String> {
@@ -89,8 +110,8 @@ fn git(root: &Path, args: &[&str]) -> Option<String> {
 
 /// Runs git with `args` in `root` and returns its standard output, or
 /// `None` when git is missing, fails, outlives its deadline or prints more
-/// than `limit` bytes: the operations "read the repository's commit" and
-/// "list the files of one name" (PROC-2).
+/// than `limit` bytes: the operations "read the repository's commit", "list
+/// the files of one name" and "list every file" (PROC-2).
 ///
 /// - Program: `git`, found on the `PATH` trew inherits.
 /// - Arguments: `-C root` and `args`, separate values that only this
