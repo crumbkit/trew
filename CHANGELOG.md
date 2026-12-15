@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.0
 
 - `trew report --out` writes `trew/compliance-report/v1`, which
   compliance-site 0.3 reads. It is `rules/report/v3` with three more
@@ -9,6 +9,10 @@
   `reason`, `link` and `declared_by` (ADR 11). compliance-site 0.2 refuses
   it, so a repository moves both together.
   `schemas/trew-compliance-report-v1.schema.json` is its schema.
+- trew v0.4.0 refuses a `trew/standards/v2` file and a `trew/index/v3`
+  index, so a repository moves the commit it calls compliance.yml at to
+  that of the tag v0.5.0 or a newer one in the pull request that adds its
+  first `[[opt_out]]` or `[[not_applicable]]`, or writes its indexes again.
 - The written report follows Board 0.1.12's `rules/report/v3` schema: each
   rule has `lacking: []`, each rule's `omitted` and each group's `counts`
   have `lacking: 0`. trew has no contains checker, so they stay empty.
@@ -44,6 +48,17 @@
   measures. `Standards` holds `unbound`, the new `Unbound`, `Stance`,
   `Declaration` and `DeclaredBy` describe those rules, and `Verdict` and
   `Basis` have variants for them.
+- The reusable workflow `.github/workflows/compliance.yml` runs trew
+  v0.5.0.
+- trew's contract test builds compliance-site at the merge of
+  crumbkit/compliance-site#33, which reads `trew/compliance-report/v1`, and
+  writes its config with the schema `compliance-site/config/v1`, the name
+  compliance-site 0.2.0 gave `flightdeck/compliance-config/v1`.
+  `schemas/rules-report-v3.schema.json` is Board 0.1.12's copy.
+- trew adopts crumbkit/standards' repo-standards, and a `standards` job on
+  each pull request calls compliance.yml at the v0.4.0 release with
+  `gate: true`, so REPO-1 fails a pull request whose AGENTS.md holds more
+  than 200 words.
 
 ## 0.4.0
 
