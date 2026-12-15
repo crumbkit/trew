@@ -65,12 +65,15 @@ When a shared rule covers the pin:
    describes, such as `rust-standards.toml` at the root. It names the
    standard's commit and the adopted `profiles`, and a `[[binding]]` says
    where the repository meets a rule.
-2. Write the standard's index from a checkout of trew and move it into
-   place only when the script succeeds:
+2. Write the standard's index from the repository's root, with the
+   `scripts/write-index` of a trew checkout at the release tag you
+   installed (`<trew>` below), and move it into place only when the
+   script succeeds:
 
    ```sh
-   scripts/write-index standards=<commit> rust-standards=<commit> \
+   <trew>/scripts/write-index standards=<commit> rust-standards=<commit> \
      source=crumbkit/rust-standards >/tmp/index.toml &&
+     mkdir -p standards &&
      mv /tmp/index.toml standards/rust-standards.toml
    ```
 

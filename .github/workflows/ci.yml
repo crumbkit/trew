@@ -77,8 +77,11 @@ jobs:
   # against trew's command tree, so a change that renames a command or a
   # flag fails here until the skill changes with it. install-action offers
   # no cargo-crumbkit binary, so cargo builds the pinned release, the one
-  # crumbkit-standards.toml adopts. Nothing waits for it on main.
+  # crumbkit-standards.toml adopts. It runs on pull requests only, as a
+  # lane that ran on main would need a rule (ADR 4), so its cache is never
+  # saved.
   skill:
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
