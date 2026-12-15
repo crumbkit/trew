@@ -32,7 +32,7 @@ pub(super) const TREW_LIST: Document<Listing<RuleLine>> = Document::new(
 pub(super) const TREW_REPORT: Document<Listing<ReportRow>> = Document::new(
     "trew",
     "report",
-    1,
+    2,
     "One row per rule with what the results files and reviews say, failing rows first.",
 );
 
@@ -72,8 +72,9 @@ pub struct SizeLine {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 #[non_exhaustive]
 pub struct GroupWarning {
-    /// Why: `trew::standards::index_absent`, `trew::standards::not_indexed`,
-    /// `trew::standards::group_title` or `trew::standards::mixed_commits`.
+    /// Why: `trew::standards::index_absent`, `trew::standards::index_v2`,
+    /// `trew::standards::not_indexed`, `trew::standards::group_title` or
+    /// `trew::standards::mixed_commits`.
     pub code: String,
     /// The file, from the repository's root.
     pub file: String,
@@ -276,16 +277,22 @@ pub(super) fn report(
             environment.var("GITHUB_SHA"),
         );
         let suites = trew::judge_suites(&standards, &supplied);
-        let bytes = trew::rules_report_v3(&about, &standards, &judged, &suites);
+        let bytes = trew::trew_compliance_report_v1(&about, &standards, &judged, &suites);
         trew::write_report(&environment.dir.join(out), &bytes).map_err(|error| CliError::Out {
             path: out.clone(),
             error,
         })?;
-        notes.push(format!("Wrote rules/report/v3 to {}.", out.display()));
+        notes.push(format!(
+            "Wrote trew/compliance-report/v1 to {}.",
+            out.display()
+        ));
     }
     let rows = rows(&judged, today, args.gate);
     if let Some(note) = states_note(&rows, args.gate) {
         notes.push(note);
+    }
+    if rows.iter().any(|row| row.state == State::NotReported) {
+        notes.push(NOT_REPORTED_HINT.to_owned());
     }
     let listing = Listing::from_all(rows, None).described("rules");
     Ok(if notes.is_empty() {
@@ -294,6 +301,10 @@ pub(super) fn report(
         listing.note(notes.join(" "))
     })
 }
+
+/// What the note says once when some rule is `not_reported`, in place of
+/// lines under each such row.
+const NOT_REPORTED_HINT: &str = "Bind each not_reported rule in its adoption map, or name it in [[opt_out]] or [[not_applicable]] in standards.toml with a reason.";
 
 /// Returns the note that counts the rows that are not current by their
 /// state, such as `1 rule is failing and 2 are stale.`, or `None` when every
@@ -304,6 +315,7 @@ fn states_note(rows: &[ReportRow], gated: bool) -> Option<String> {
         (State::Failing, "failing"),
         (State::NotReadable, "not_readable"),
         (State::Stale, "stale"),
+        (State::NotReported, "not_reported"),
     ]
     .into_iter()
     .map(|(state, word)| (rows.iter().filter(|row| row.state == state).count(), word))

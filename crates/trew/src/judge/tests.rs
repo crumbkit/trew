@@ -28,6 +28,7 @@ fn standards(on: Option<Date>) -> Standards {
             Group::new("scan", "scan", true),
             Group::new("local", "Local rules", false),
         ],
+        unbound: Vec::new(),
         suites: Vec::new(),
         set_commit: None,
         layout: None,
@@ -192,6 +193,25 @@ fn a_review_dated_after_today_is_flagged_and_its_twin_dated_today_is_not() {
     assert!(!today.first().unwrap().review_after_today());
 }
 
+/// A new verdict goes at the end, so the order and the discriminants of
+/// the verdicts a released trew had stay the same (cargo-semver-checks
+/// reports a moved variant as a breaking change).
+#[test]
+fn the_verdicts_keep_their_released_order_and_new_ones_follow() {
+    let order = [
+        Verdict::Over,
+        Verdict::Unreadable,
+        Verdict::Stale,
+        Verdict::NoRun,
+        Verdict::Within,
+        Verdict::OptedOut,
+        Verdict::NotApplicable,
+        Verdict::NotReported,
+    ];
+    assert!(order.is_sorted());
+    assert_eq!(Verdict::Within as u8, 4);
+}
+
 /// Names every verdict with no wildcard arm, so adding a verdict fails to
 /// compile here. When it does, also name the new verdict in trew-cli's
 /// `row()` in crates/trew-cli/src/rows.rs, whose wildcard arm would
@@ -202,11 +222,20 @@ fn every_verdict_is_named_where_trew_cli_maps_verdicts_to_states() {
         Verdict::Over,
         Verdict::Unreadable,
         Verdict::Stale,
+        Verdict::NotReported,
         Verdict::NoRun,
         Verdict::Within,
+        Verdict::OptedOut,
+        Verdict::NotApplicable,
     ] {
         let current = match verdict {
-            Verdict::Over | Verdict::Unreadable | Verdict::Stale | Verdict::NoRun => false,
+            Verdict::Over
+            | Verdict::Unreadable
+            | Verdict::Stale
+            | Verdict::NotReported
+            | Verdict::NoRun
+            | Verdict::OptedOut
+            | Verdict::NotApplicable => false,
             Verdict::Within => true,
         };
         assert_eq!(current, verdict == Verdict::Within);

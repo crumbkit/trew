@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 
 use super::adoption::{self, Adoption, Invalid};
 use super::file::{Adopt, File, line_of};
-use super::index::{self, Index, Lookup};
+use super::index::{self, Index, Indexed, Lookup};
 use super::{Inside, LOCAL_GROUP, RESERVED_GROUP, StandardsError, StandardsWarning, inside};
 use crate::Rule;
 
@@ -27,9 +27,47 @@ pub(super) struct Adopted {
     pub(super) standards: BTreeSet<String>,
     /// The index of each standard that has one, in `[[adopt]]` order.
     pub(super) indexes: Vec<AdoptedIndex>,
+    /// What each adopted standard holds and which of its profiles the maps
+    /// adopt, in the order its first map came.
+    pub(super) catalogues: Vec<Catalogue>,
     /// Each map with no index, each adopted rule that its standard's index
-    /// lacks, and each concern group that two indexes title differently.
+    /// lacks, each index of version 2, and each concern group that two
+    /// indexes title differently.
     pub(super) warnings: Vec<StandardsWarning>,
+}
+
+/// One adopted standard: the rules its index holds and the profiles that
+/// its maps adopt.
+pub(super) struct Catalogue {
+    /// The standard.
+    pub(super) standard: String,
+    /// Each rule of the standard's index with its concern group and
+    /// profile, or `None` when no map names an index.
+    pub(super) rules: Option<BTreeMap<String, Indexed>>,
+    /// True when the index is `trew/index/v2`, whose rules name no
+    /// profile.
+    pub(super) v2: bool,
+    /// The profiles the maps adopt, or `None` when a map names no
+    /// `profiles` and so adopts every rule of the index.
+    pub(super) profiles: Option<BTreeSet<String>>,
+}
+
+impl Catalogue {
+    /// Returns true when a map adopts the profile `profile`.
+    pub(super) fn adopts(&self, profile: &str) -> bool {
+        self.profiles
+            .as_ref()
+            .is_none_or(|profiles| profiles.contains(profile))
+    }
+
+    /// Adds the profiles of one more map, of which `None` adopts every
+    /// rule.
+    fn add_profiles(&mut self, profiles: Option<Vec<String>>) {
+        match (&mut self.profiles, profiles) {
+            (Some(adopted), Some(more)) => adopted.extend(more),
+            (adopted, _) => *adopted = None,
+        }
+    }
 }
 
 /// The index of one adopted standard.
@@ -54,6 +92,8 @@ struct Map {
     /// The index the `[[adopt]]` entry names, with its path from the
     /// repository's root.
     index: Option<(Index, PathBuf)>,
+    /// The profiles the map adopts, or `None` when it names none.
+    profiles: Option<Vec<String>>,
 }
 
 /// Reads each file that `file`, the standards.toml whose text is `text`,
@@ -66,6 +106,7 @@ pub(super) fn read_all(root: &Path, file: &File, text: &str) -> Result<Adopted, 
         titles: BTreeMap::new(),
         standards: BTreeSet::new(),
         indexes: Vec::new(),
+        catalogues: Vec::new(),
         warnings: Vec::new(),
     };
     let mut names = BTreeSet::new();
@@ -80,11 +121,22 @@ pub(super) fn read_all(root: &Path, file: &File, text: &str) -> Result<Adopted, 
             standard,
             rules,
             index,
+            profiles,
         } = read_one(root, entry.get_ref(), &at)?;
         lines.entry(standard.clone()).or_insert(line);
+        add_catalogue(&mut adopted.catalogues, &standard, index.as_ref(), profiles);
         match &index {
             Some((index, index_path)) => {
-                add_index(&mut adopted.indexes, index, index_path, line, &at)?;
+                if add_index(&mut adopted.indexes, index, index_path, line, &at)? && index.v2 {
+                    adopted.warnings.push(StandardsWarning::new(
+                        "index_v2",
+                        line,
+                        format!(
+                            "the index {} is trew/index/v2, which names no rule's profile, so the report lists only the rules of {standard} that a map binds or standards.toml declares, and none as not_reported; write it again with crumbkit/trew's scripts/write-index",
+                            index_path.display()
+                        ),
+                    ));
+                }
                 add_titles(&mut adopted, index, index_path, line);
             }
             None => adopted.warnings.push(StandardsWarning::new(
@@ -186,7 +238,11 @@ fn read_one(
             format!("the adopted file {}: {}", path.display(), invalid.0),
         )
     };
-    let Adoption { mut rules, raises } = adoption::read(standard, &text).map_err(invalid)?;
+    let Adoption {
+        profiles,
+        mut rules,
+        raises,
+    } = adoption::read(standard, &text).map_err(invalid)?;
     if let Some((index, _)) = &index {
         let folder = path.parent().unwrap_or_else(|| Path::new(""));
         for rule in &mut rules {
@@ -199,6 +255,7 @@ fn read_one(
         standard: standard.to_owned(),
         rules,
         index,
+        profiles,
     })
 }
 
@@ -267,17 +324,50 @@ fn check_index(
     Ok(())
 }
 
+/// Adds the map of `standard`, with its `index` and `profiles`, to the
+/// standard's catalogue, starting one for its first map.
+fn add_catalogue(
+    catalogues: &mut Vec<Catalogue>,
+    standard: &str,
+    index: Option<&(Index, PathBuf)>,
+    profiles: Option<Vec<String>>,
+) {
+    let position = catalogues
+        .iter()
+        .position(|catalogue| catalogue.standard == standard)
+        .unwrap_or_else(|| {
+            catalogues.push(Catalogue {
+                standard: standard.to_owned(),
+                rules: None,
+                v2: false,
+                profiles: Some(BTreeSet::new()),
+            });
+            catalogues.len() - 1
+        });
+    let Some(catalogue) = catalogues.get_mut(position) else {
+        return;
+    };
+    if catalogue.rules.is_none()
+        && let Some((index, _)) = index
+    {
+        catalogue.rules = Some(index.rules.clone());
+        catalogue.v2 = index.v2;
+    }
+    catalogue.add_profiles(profiles);
+}
+
 /// Refuses `index`, read from `path`, when an earlier `[[adopt]]` entry
 /// named another index of the same standard, so that one standard's rules
 /// are never joined from two indexes or two commits; otherwise adds it to
-/// `indexes`, once, at standards.toml's `line`.
+/// `indexes`, once, at standards.toml's `line`, and returns true when it
+/// was not there before.
 fn add_index(
     indexes: &mut Vec<AdoptedIndex>,
     index: &Index,
     path: &Path,
     line: usize,
     at: &impl Fn(&str, String) -> StandardsError,
-) -> Result<(), StandardsError> {
+) -> Result<bool, StandardsError> {
     match indexes
         .iter()
         .find(|first| first.standard == index.standard)
@@ -291,7 +381,7 @@ fn add_index(
                 first.path.display()
             ),
         )),
-        Some(_) => Ok(()),
+        Some(_) => Ok(false),
         None => {
             indexes.push(AdoptedIndex {
                 standard: index.standard.clone(),
@@ -299,7 +389,7 @@ fn add_index(
                 groups_commit: index.groups_commit.clone(),
                 line,
             });
-            Ok(())
+            Ok(true)
         }
     }
 }

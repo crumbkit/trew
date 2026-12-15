@@ -636,7 +636,7 @@
       "type": "object",
       "properties": {
         "code": {
-          "description": "Why: `trew::standards::index_absent`, `trew::standards::not_indexed`,\n`trew::standards::group_title` or `trew::standards::mixed_commits`.",
+          "description": "Why: `trew::standards::index_absent`, `trew::standards::index_v2`,\n`trew::standards::not_indexed`, `trew::standards::group_title` or\n`trew::standards::mixed_commits`.",
           "type": "string"
         },
         "file": {

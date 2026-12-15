@@ -34,7 +34,7 @@ fn assert_committed(name: &str, schema: &Value) {
 
 #[test]
 fn the_committed_standards_schema_equals_the_generated_one() {
-    assert_committed("trew-standards-v1.schema.json", &trew::standards_schema());
+    assert_committed("trew-standards-v2.schema.json", &trew::standards_schema());
 }
 
 #[test]
@@ -44,7 +44,7 @@ fn the_committed_results_schema_equals_the_generated_one() {
 
 #[test]
 fn the_committed_index_schema_equals_the_generated_one() {
-    assert_committed("trew-index-v2.schema.json", &trew::index_schema());
+    assert_committed("trew-index-v3.schema.json", &trew::index_schema());
 }
 
 #[test]
@@ -85,6 +85,8 @@ fn the_standards_schema_names_every_section_and_the_results_schema_its_three_res
         "review",
         "group",
         "suite",
+        "opt_out",
+        "not_applicable",
     ] {
         assert!(
             keys.iter().any(|known| *known == key),
@@ -95,4 +97,94 @@ fn the_standards_schema_names_every_section_and_the_results_schema_its_three_res
     for word in ["\"pass\"", "\"fail\"", "\"not_run\""] {
         assert!(results.contains(word), "{word} is missing");
     }
+}
+
+/// Reads the file `name` in `schemas/`.
+fn committed(name: &str) -> Value {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../schemas")
+        .join(name);
+    serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
+}
+
+/// Returns the schema of `trew/compliance-report/v1`: the pinned copy of
+/// `rules/report/v3` with trew's own id, the results `not_reported`,
+/// `opted_out` and `not_applicable`, each rule's `reason`, `link` and
+/// `declared_by`, and a group's counts of the three results.
+fn trew_compliance_report_v1_schema() -> Value {
+    let mut schema = committed("rules-report-v3.schema.json");
+    schema["title"] = Value::from("trew/compliance-report/v1");
+    schema["description"] = Value::from(
+        "`trew/compliance-report/v1`: what `trew report --out` writes for one repository. It is Board's `rules/report/v3`, which schemas/rules-report-v3.schema.json copies, with three more results for a rule of an adopted standard that no binding measures: `not_reported` for a rule of an adopted profile that nothing accounts for, `opted_out` for one that standards.toml's `[[opt_out]]` names, and `not_applicable` for one that `[[not_applicable]]` names or whose profile the map does not adopt. Each rule also has `reason`, `link` and `declared_by`, and a group counts the three results. `board.version` is `trew <version>`.",
+    );
+    schema["properties"]["$type"]["const"] = Value::from("trew/compliance-report/v1");
+    schema["$defs"]["BoardRead"]["properties"]["version"]["pattern"] =
+        Value::from("^trew [0-9]+(\\.[0-9]+)*$");
+    let added = [
+        (
+            "not_reported",
+            "Rules of an adopted profile that no binding, opt-out or not-applicable entry names.",
+        ),
+        (
+            "opted_out",
+            "Rules that standards.toml's `[[opt_out]]` names.",
+        ),
+        (
+            "not_applicable",
+            "Rules that standards.toml's `[[not_applicable]]` names, or whose profile the map does not adopt.",
+        ),
+    ];
+    let row = &mut schema["$defs"]["Row"];
+    for (word, _) in added {
+        row["properties"]["result"]["enum"]
+            .as_array_mut()
+            .unwrap()
+            .push(Value::from(word));
+    }
+    row["properties"]["result"]["description"] = Value::from(format!(
+        "{} `not_reported`, `opted_out` and `not_applicable` are a rule of an adopted standard that no binding measures; its `requirement` is null.",
+        row["properties"]["result"]["description"].as_str().unwrap()
+    ));
+    let nullable = |description: &str, kind: Value| {
+        serde_json::json!({
+            "anyOf": [kind, {"type": "null"}],
+            "description": description,
+        })
+    };
+    row["properties"]["reason"] = nullable(
+        "Why the rule is opted out or not applicable, from 1 to 1,000 characters; null for any other result.",
+        serde_json::json!({"type": "string", "minLength": 1, "maxLength": 1000, "x-board-prose": true}),
+    );
+    row["properties"]["link"] = nullable(
+        "The decision or issue that an opt-out or a not-applicable entry links, as an https address; null when it links none and for any other result.",
+        serde_json::json!({"type": "string", "pattern": "^https://\\S+$"}),
+    );
+    row["properties"]["declared_by"] = nullable(
+        "`standards.toml` when its entry declares the rule opted out or not applicable, `profile` when the map adopts no profile that holds it; null for any other result.",
+        serde_json::json!({"type": "string", "enum": ["standards.toml", "profile"]}),
+    );
+    for key in ["reason", "link", "declared_by"] {
+        row["required"]
+            .as_array_mut()
+            .unwrap()
+            .push(Value::from(key));
+    }
+    let counts = &mut schema["$defs"]["Counts"];
+    for (word, description) in added {
+        counts["properties"][word] =
+            serde_json::json!({"description": description, "minimum": 0, "type": "integer"});
+        counts["required"]
+            .as_array_mut()
+            .unwrap()
+            .push(Value::from(word));
+    }
+    schema
+}
+
+#[test]
+fn the_committed_trew_report_schema_is_the_rules_report_v3_copy_with_what_trew_adds() {
+    assert_committed(
+        "trew-compliance-report-v1.schema.json",
+        &trew_compliance_report_v1_schema(),
+    );
 }

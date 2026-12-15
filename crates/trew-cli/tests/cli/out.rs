@@ -6,12 +6,12 @@ use std::os::unix::fs::PermissionsExt as _;
 use std::process::Stdio;
 
 use crate::support::{
-    HEAD, assert_exit, assert_valid_report, command, fixture_repository, golden, json_file,
-    normalized, repository, results, rule, standards, trew,
+    HEAD, assert_exit, assert_valid, assert_valid_report, command, fixture_repository, golden,
+    json_file, json_of, normalized, repository, results, rule, standards, trew,
 };
 
 #[test]
-fn the_report_matches_boards_rules_report_v3_schema_but_for_the_program_name() {
+fn the_report_matches_the_trew_compliance_report_v1_schema() {
     let dir = fixture_repository();
     assert_exit(
         &trew(
@@ -31,6 +31,100 @@ fn the_report_matches_boards_rules_report_v3_schema_but_for_the_program_name() {
     assert_eq!(report["repository"]["name"], "acme/widgets");
     assert!(report["repository"]["commit"].is_string());
     assert_eq!(report["board"]["rules_from"], "crumbkit/standards");
+}
+
+/// Returns `report`, a `trew/compliance-report/v1` document, as the
+/// `rules/report/v3` document it extends: its own id, a numeric
+/// `board.version`, no rule with a result `rules/report/v3` lacks, no
+/// `reason`, `link` or `declared_by` field and no count of those results.
+fn as_rules_report_v3(mut report: serde_json::Value) -> serde_json::Value {
+    const ADDED: [&str; 3] = ["not_reported", "opted_out", "not_applicable"];
+    report["$type"] = serde_json::Value::from("rules/report/v3");
+    report["board"]["version"] = serde_json::Value::from("0.1.12");
+    let rules = report["rules"].as_array_mut().unwrap();
+    rules.retain(|rule| !ADDED.contains(&rule["result"].as_str().unwrap()));
+    for rule in rules {
+        let fields = rule.as_object_mut().unwrap();
+        for key in ["reason", "link", "declared_by"] {
+            fields.remove(key);
+        }
+    }
+    for group in report["groups"].as_array_mut().unwrap() {
+        let counts = group["counts"].as_object_mut().unwrap();
+        for word in ADDED {
+            counts.remove(word);
+        }
+    }
+    report
+}
+
+#[test]
+fn the_golden_report_meets_its_own_schema_and_board_s_rules_report_v3_schema() {
+    let golden = schema_file("tests/golden/report.json");
+    assert_valid("trew-compliance-report-v1.schema.json", &golden);
+    assert_valid("rules-report-v3.schema.json", &as_rules_report_v3(golden));
+}
+
+#[test]
+fn the_written_report_and_the_printed_rows_carry_different_ids() {
+    let dir = fixture_repository();
+    let output = trew(
+        dir.path(),
+        &[
+            "report",
+            "--results",
+            "results.json",
+            "--json",
+            "--out",
+            "report.json",
+        ],
+    );
+    assert_exit(&output, 0);
+    let printed = json_of(&output);
+    let written = json_file(&dir.path().join("report.json"));
+    assert_eq!(printed["schema"], "trew/report/v2");
+    assert_eq!(written["$type"], "trew/compliance-report/v1");
+    assert_ne!(printed["schema"], written["$type"]);
+}
+
+/// Reads the JSON file `path`, from trew-cli's directory.
+fn schema_file(path: &str) -> serde_json::Value {
+    json_file(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(path))
+}
+
+#[test]
+fn the_printed_rows_take_the_v2_schema_which_differs_from_the_kept_v1_schema() {
+    let v1 = schema_file("../../schemas/trew-report-v1.schema.json");
+    let v2 = schema_file("../../schemas/trew-report-v2.schema.json");
+    assert_eq!(
+        v2,
+        schema_file("tests/golden/conventions/schemas/trew-report-v2.json"),
+        "schemas/trew-report-v2.schema.json differs from what trew schemas show prints; copy the golden file over it"
+    );
+    assert_eq!(v1["title"], "trew/report/v1");
+    assert_eq!(v2["title"], "trew/report/v2");
+    assert_ne!(v1, v2);
+    let states = |schema: &serde_json::Value| -> Vec<String> {
+        schema["$defs"]["State"]["oneOf"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|state| state["const"].as_str().unwrap().to_owned())
+            .collect()
+    };
+    assert_eq!(states(&v1), ["failing", "not_readable", "stale", "current"]);
+    assert_eq!(
+        states(&v2),
+        [
+            "failing",
+            "not_readable",
+            "stale",
+            "not_reported",
+            "current",
+            "opted_out",
+            "not_applicable"
+        ]
+    );
 }
 
 #[test]
@@ -57,7 +151,7 @@ fn a_write_that_fails_leaves_the_earlier_report_and_exits_with_1_and_its_writabl
     );
     assert_eq!(
         json_file(&out.join("report.json"))["$type"],
-        "rules/report/v3"
+        "trew/compliance-report/v1"
     );
 }
 

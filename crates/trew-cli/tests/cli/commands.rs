@@ -130,14 +130,14 @@ fn a_missing_standards_toml_exits_with_1_and_prints_a_starter_file() {
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(stderr.contains("trew::standards::missing"), "{stderr}");
     assert!(
-        stderr.contains("schema = \"trew/standards/v1\""),
+        stderr.contains("schema = \"trew/standards/v2\""),
         "{stderr}"
     );
 }
 
 /// The committed index of example-standards, which puts BASE-58 in
 /// `language-version`.
-const INDEX: &str = "schema = \"trew/index/v2\"\nstandard = \"example-standards\"\nsource = \"acme/example-standards\"\ncommit = \"3ecc7f5764b4cb3b0be4a3327b21512e0a1c1361\"\ngroups_commit = \"6d822f58355cab131b73bda9e203ab07e2214675\"\n\n[groups]\n\"language-version\" = \"Language version\"\n\n[rules]\n\"BASE-58\" = \"language-version\"\n";
+const INDEX: &str = "schema = \"trew/index/v3\"\nstandard = \"example-standards\"\nsource = \"acme/example-standards\"\ncommit = \"3ecc7f5764b4cb3b0be4a3327b21512e0a1c1361\"\ngroups_commit = \"6d822f58355cab131b73bda9e203ab07e2214675\"\n\n[groups]\n\"language-version\" = \"Language version\"\n\n[rules]\n\"BASE-58\" = { group = \"language-version\", profile = \"base\" }\n";
 
 /// Returns a repository that adopts an example-standards map binding
 /// `rule`, with its committed index.

@@ -20,11 +20,11 @@ const GROUPS_COMMIT: &str = "2222222222222222222222222222222222222222";
 /// release x.y.z.
 const KEY_PIN: &str = "[[pin]]\nrule = \"EX-1\"\nfile = \"example.toml\"\nkey = \"tool.channel\"\nrelease = \"x.y.z\"\n";
 
-/// Returns a `trew/index/v2` index of `example-standards` with `pins`
+/// Returns a `trew/index/v3` index of `example-standards` with `pins`
 /// after its rules.
 fn index_with(pins: &str) -> String {
     format!(
-        "schema = \"trew/index/v2\"\nstandard = \"example-standards\"\nsource = \"acme/example-standards\"\ncommit = \"{COMMIT}\"\ngroups_commit = \"{GROUPS_COMMIT}\"\n\n[groups]\n\"language-version\" = \"Language version\"\n\"testing\" = \"Tests\"\n\n[rules]\n\"EX-1\" = \"language-version\"\n\"EX-2\" = \"testing\"\n\n{pins}"
+        "schema = \"trew/index/v3\"\nstandard = \"example-standards\"\nsource = \"acme/example-standards\"\ncommit = \"{COMMIT}\"\ngroups_commit = \"{GROUPS_COMMIT}\"\n\n[groups]\n\"language-version\" = \"Language version\"\n\"testing\" = \"Tests\"\n\n[rules]\n\"EX-1\" = {{ group = \"language-version\", profile = \"base\" }}\n\"EX-2\" = {{ group = \"testing\", profile = \"base\" }}\n\n{pins}"
     )
 }
 
@@ -327,7 +327,7 @@ fn a_malformed_pin_is_refused_as_index_invalid_and_its_twin_validates() {
 
 #[test]
 fn two_indexes_giving_one_group_different_titles_warn_and_the_first_title_wins() {
-    let other = "schema = \"trew/index/v2\"\nstandard = \"other-standards\"\nsource = \"acme/other-standards\"\ncommit = \"1111111111111111111111111111111111111111\"\ngroups_commit = \"2222222222222222222222222222222222222222\"\n\n[groups]\n\"language-version\" = \"Toolchain\"\n\n[rules]\n\"OT-1\" = \"language-version\"\n";
+    let other = "schema = \"trew/index/v3\"\nstandard = \"other-standards\"\nsource = \"acme/other-standards\"\ncommit = \"1111111111111111111111111111111111111111\"\ngroups_commit = \"2222222222222222222222222222222222222222\"\n\n[groups]\n\"language-version\" = \"Toolchain\"\n\n[rules]\n\"OT-1\" = { group = \"language-version\", profile = \"base\" }\n";
     let other_map = "schema = \"other-standards/adoption/v1\"\n[[binding]]\nrule = \"OT-1\"\n";
     let standards = format!(
         "{}[[adopt]]\nfile = \"other-standards.toml\"\nindex = \"standards/other-standards.toml\"\n",

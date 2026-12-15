@@ -14,6 +14,10 @@ mod tests;
 /// The parts of an adoption map that trew reads.
 #[derive(Deserialize)]
 struct Map {
+    /// The profiles the map adopts, or `None` when it names none and so
+    /// adopts every rule of its standard.
+    #[serde(default)]
+    profiles: Option<Vec<String>>,
     /// Each binding of a rule to the files that meet it.
     #[serde(default)]
     binding: Vec<Binding>,
@@ -41,6 +45,8 @@ struct Exception {
 /// An adoption map as trew reads it.
 #[derive(Debug, PartialEq, Eq)]
 pub(super) struct Adoption {
+    /// The profiles the map adopts, or `None` when it has no `profiles`.
+    pub(super) profiles: Option<Vec<String>>,
     /// One rule per `[[binding]]`.
     pub(super) rules: Vec<Rule>,
     /// Each word limit an `[[exception]]` replaces, one per path.
@@ -96,13 +102,24 @@ pub(super) fn standard_of(schema: &str) -> Option<&str> {
 /// `[[binding]]`: the rule `<standard>/<rule>`, such as
 /// `acme-standards/BASE-50`, whose text is the binding's `note`, or its
 /// owners when it has none, and whose check is its `checks`, joined. Of the
-/// map's `[[exception]]`s only those with `max_words` are read. Its other
-/// tables, such as decisions, are not, and a profile rule with no binding is
-/// not reported.
+/// map's `[[exception]]`s only those with `max_words` are read, and its
+/// `profiles` is read as a list of words. Its other tables, such as
+/// decisions, are not.
 pub(super) fn read(standard: &str, text: &str) -> Result<Adoption, Invalid> {
     let map: Map = toml::from_str(text)
         .map_err(|error| Invalid(format!("it is not an adoption map: {}", error.message())))?;
+    if let Some(profile) = map
+        .profiles
+        .iter()
+        .flatten()
+        .find(|profile| !is_word(profile))
+    {
+        return Err(Invalid(format!(
+            "it adopts the profile {profile:?}, and a profile is letters, digits, `.`, `_` and `-`"
+        )));
+    }
     Ok(Adoption {
+        profiles: map.profiles,
         rules: map
             .binding
             .into_iter()

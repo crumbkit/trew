@@ -1,15 +1,15 @@
-# standards.toml v1
+# standards.toml v2
 
 trew reads `standards.toml` at the repository's root and runs nothing it
 names. An unknown key, a wrong value or a broken reference refuses the
 file with its line and a code, and `trew` exits with 1.
-`schemas/trew-standards-v1.schema.json` is its JSON Schema.
+`schemas/trew-standards-v2.schema.json` is its JSON Schema.
 
 ## Top level
 
 | Key | Holds |
 | --- | --- |
-| `schema` | `"trew/standards/v1"` |
+| `schema` | `"trew/standards/v2"`, or `"trew/standards/v1"` without [opt-outs](standards-toml/declarations.md). |
 | `repository` | The repository's name on the compliance page, such as `acme/widgets`. |
 | `set` | The standards set the page compares against, such as `acme/standards`. The report writes it as `board.rules_from`. |
 
@@ -60,7 +60,7 @@ word [limit](standards-toml/limits.md) for it. Of the map's
 | `trew::standards::unknown_format` | The file's `schema` is not `<standard>/adoption/v1`. |
 | `trew::standards::index_missing` | The index does not exist. |
 | `trew::standards::unreadable` | The index cannot be read. |
-| `trew::standards::index_invalid` | The index is not TOML, is a v1 index, has an unknown or missing key, a bad commit, an id that is not a word, a group with no title, or a malformed pin or limit. |
+| `trew::standards::index_invalid` | The index is not TOML, is v1, has an unknown or missing key, a bad commit, an id that is not a word, a group with no title, or a malformed pin or limit. |
 | `trew::standards::index_mismatch` | The index's `standard` differs from the map's, or two maps of one standard name different indexes. |
 | `trew::standards::adopted_invalid` | The map breaks its schema, has a malformed exception to a word limit, or its standard is named `local`, `groups` or a concern group an index names. |
 

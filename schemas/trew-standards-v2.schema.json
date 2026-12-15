@@ -1,0 +1,371 @@
+{
+  "$defs": {
+    "Adopt": {
+      "additionalProperties": false,
+      "description": "One `[[adopt]]` entry.",
+      "properties": {
+        "file": {
+          "description": "The adopted file, from the repository's root, such as\n`acme-standards.toml`. It must stay inside the repository.",
+          "type": "string"
+        },
+        "index": {
+          "description": "The index of the file's standard, from the repository's root, such\nas `standards/acme-standards.toml`: each rule id with its concern\ngroup, each group's title, each version pin and each word limit, as\n`scripts/write-index` writes it. It must stay inside the\nrepository. A map without one is read under its standard only, with\nno concern group, no pin and no limit, and trew warns.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "file"
+      ],
+      "type": "object"
+    },
+    "DeclarationEntry": {
+      "additionalProperties": false,
+      "description": "One `[[opt_out]]` or `[[not_applicable]]` entry.",
+      "properties": {
+        "link": {
+          "description": "A decision or an issue that records it, as an https address.",
+          "pattern": "^https://\\S+$",
+          "type": "string"
+        },
+        "reason": {
+          "description": "Why, from 1 to 1,000 characters. The compliance page shows it.",
+          "maxLength": 1000,
+          "minLength": 1,
+          "type": "string"
+        },
+        "rule": {
+          "description": "The full name of a rule of a profile that an adopted map adopts,\nsuch as `acme-standards/BASE-50`. A rule a map binds cannot also be\ndeclared, and a rule is declared once.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "rule",
+        "reason"
+      ],
+      "type": "object"
+    },
+    "GroupEntry": {
+      "additionalProperties": false,
+      "description": "One `[[group]]` entry.",
+      "properties": {
+        "limit": {
+          "description": "Each word limit of a rule of the group, which `trew report` judges,\nsuch as the rule `runbook-words` of `size`. It covers the files of\nits name in every folder of the repository.",
+          "items": {
+            "$ref": "#/$defs/LimitEntry"
+          },
+          "type": "array"
+        },
+        "name": {
+          "description": "The group's name, which each of its rules' names starts with, such\nas `scan` for `scan/secrets`. It cannot be `local`, `groups` or the\ngroup of an adopted file.",
+          "type": "string"
+        },
+        "pin": {
+          "description": "Each version pin of a rule of the group, which `trew report`\njudges, such as the rule `rust-version` of `language-version`. A\npin's file is relative to the repository's root. A rule with\nseveral pins passes only when all of them hold.",
+          "items": {
+            "$ref": "#/$defs/PinEntry"
+          },
+          "type": "array"
+        },
+        "title": {
+          "description": "The group's title on the compliance page, its name unless set. A\ngroup named with a concern group that an adopted standard's index\ntitles, such as `language-version`, takes the index's title, and\ntrew warns when this differs.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    },
+    "LayoutEntry": {
+      "additionalProperties": false,
+      "description": "The `[layout]` table: where plans, ADRs and docs live, and the size at\nwhich a file becomes a folder with an `index.md`.",
+      "properties": {
+        "adrs": {
+          "description": "The folder of architecture decision records, such as `docs/adr`.",
+          "type": "string"
+        },
+        "docs": {
+          "description": "The folder of docs, such as `docs`.",
+          "type": "string"
+        },
+        "max_words": {
+          "description": "The words a Markdown file in these folders holds before it becomes\na folder of the same name with an `index.md`. `trew validate` warns\npast 80% of it and never fails on size.",
+          "format": "uint32",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "plans": {
+          "description": "The folder of plans, from the repository's root, such as\n`docs/plans`.",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "LimitEntry": {
+      "additionalProperties": false,
+      "description": "One `[[limit]]` entry, as an index or a `[[group]]` writes it.",
+      "properties": {
+        "files": {
+          "description": "One file name, such as `RUNBOOK.md`, with no folder and no pattern.\nThe limit covers every file of that name that git tracks or would\nadd, in any folder under the adoption map's, or under the\nrepository's root for a `[[group]]`.",
+          "pattern": "^[^/\\\\*?\\[\\]]+$",
+          "type": "string"
+        },
+        "max_words": {
+          "description": "The most words each of the files may hold, separated by whitespace\nand counted over the whole file.",
+          "format": "uint32",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "rule": {
+          "description": "The rule the limit judges: an id of the index's `[rules]`, or of the\ngroup's rules, such as `runbook-words`. A rule has one limit, and no\npin beside it.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "rule",
+        "files",
+        "max_words"
+      ],
+      "type": "object"
+    },
+    "PinEntry": {
+      "additionalProperties": false,
+      "description": "One `[[pin]]` entry, as an index or a `[[group]]` writes it.",
+      "properties": {
+        "file": {
+          "description": "The file, relative to the folder of the adoption map, or to the\nrepository's root for a `[[group]]`, as `/`-separated names. No\nname is empty, `.` or `..`, and the path holds no backslash and\nstarts with no drive letter.",
+          "type": "string"
+        },
+        "key": {
+          "description": "A dotted path of bare TOML keys, such as `toolchain.channel`, whose\nstring is the release. It takes neither `line` nor `prefix`.",
+          "type": "string"
+        },
+        "line": {
+          "const": "first",
+          "description": "`first`: the release sits on the file's first line.",
+          "type": "string"
+        },
+        "prefix": {
+          "description": "Text that starts the line before the release, such as\n`// swift-tools-version:`.",
+          "type": "string"
+        },
+        "release": {
+          "description": "The release's shape: `x.y.z`, `x.y` or `x.y[.z]`, each letter a run\nof ASCII digits, optionally led by letters in brackets that may or\nmay not be present, such as `[v]x.y.z`.",
+          "pattern": "^(\\[[A-Za-z]+\\])?(x\\.y\\.z|x\\.y|x\\.y\\[\\.z\\])$",
+          "type": "string"
+        },
+        "rule": {
+          "description": "The rule the pin judges: an id of the index's `[rules]`, or of the\ngroup's rules, such as `BASE-58`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "rule",
+        "file",
+        "release"
+      ],
+      "type": "object"
+    },
+    "ReviewEntry": {
+      "additionalProperties": false,
+      "description": "One `[[review]]` entry.",
+      "properties": {
+        "by": {
+          "description": "Who reviewed the rule.",
+          "type": "string"
+        },
+        "max_age_days": {
+          "description": "The most days the review stays in date, from 1 to 3650, which\nreplaces the rule's own when this is its newest review.",
+          "format": "uint32",
+          "maximum": 3650,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "on": {
+          "description": "The day of the review, a TOML local date such as `2026-11-30`.",
+          "format": "date",
+          "type": "string"
+        },
+        "rule": {
+          "description": "The full name of a declared rule, such as `acme-standards/BASE-50`\nor `local/readme`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "rule",
+        "by",
+        "on"
+      ],
+      "type": "object"
+    },
+    "ReviewedEntry": {
+      "additionalProperties": false,
+      "description": "A rule's `reviewed = { by, on }`.",
+      "properties": {
+        "by": {
+          "description": "Who reviewed the rule.",
+          "type": "string"
+        },
+        "on": {
+          "description": "The day of the review, a TOML local date such as `2026-11-30`.",
+          "format": "date",
+          "type": "string"
+        }
+      },
+      "required": [
+        "by",
+        "on"
+      ],
+      "type": "object"
+    },
+    "RuleEntry": {
+      "additionalProperties": false,
+      "description": "One `[[rule]]` entry.",
+      "properties": {
+        "check": {
+          "description": "How the rule is checked, as text. trew never runs it.",
+          "type": "string"
+        },
+        "id": {
+          "description": "The rule's id: a letter or digit, then letters, digits, `.`, `_` or\n`-`. Its full name is `local/<id>`.",
+          "type": "string"
+        },
+        "max_age_days": {
+          "description": "The most days a review stays in date, from 1 to 3650, 90 unless\nset.",
+          "format": "uint32",
+          "maximum": 3650,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "reviewed": {
+          "$ref": "#/$defs/ReviewedEntry",
+          "description": "The newest review of the rule."
+        },
+        "text": {
+          "description": "What the rule requires.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "text",
+        "check"
+      ],
+      "type": "object"
+    },
+    "SuiteEntry": {
+      "additionalProperties": false,
+      "description": "One `[[suite]]` entry: cases that a results file judges, such as the\njobs of a workflow, which the report shows as one result.",
+      "properties": {
+        "cases": {
+          "description": "The id of each case, such as `lane`, a word like the name. The suite\npasses only when a results file passes every case.",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "type": "array",
+          "uniqueItems": true
+        },
+        "groups": {
+          "description": "The groups that count the suite, such as `testing`: each is a\nconcern group that an adopted standard's index titles, or a\n`[[group]]`.",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "name": {
+          "description": "The suite's name, which each of its cases' names starts with, such\nas `gates` for `gates/lane`: a letter or digit, then letters,\ndigits, `.`, `_` or `-`. It cannot be `local`, `groups`, or the name\nof another suite, a group or an adopted standard.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "groups",
+        "cases"
+      ],
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "standards.toml (`trew/standards/v2`): the standards one repository\ndeclares. trew lints it and runs nothing it names. trew also reads\n`trew/standards/v1`, which has no `[[opt_out]]` and no\n`[[not_applicable]]`.",
+  "properties": {
+    "adopt": {
+      "description": "Each adopted file, whose rules join the repository's.",
+      "items": {
+        "$ref": "#/$defs/Adopt"
+      },
+      "type": "array"
+    },
+    "group": {
+      "description": "Each group whose rules a results file supplies with their own text.",
+      "items": {
+        "$ref": "#/$defs/GroupEntry"
+      },
+      "type": "array"
+    },
+    "layout": {
+      "$ref": "#/$defs/LayoutEntry",
+      "description": "Where the repository keeps its plans, ADRs and docs."
+    },
+    "not_applicable": {
+      "description": "Each rule of an adopted profile that does not apply to the\nrepository, where trew cannot tell by itself, with why. The report\ngives it the result `not_applicable`.",
+      "items": {
+        "$ref": "#/$defs/DeclarationEntry"
+      },
+      "type": "array"
+    },
+    "opt_out": {
+      "description": "Each rule of an adopted profile that the repository decided not to\nmeet, with why. The report gives it the result `opted_out`.",
+      "items": {
+        "$ref": "#/$defs/DeclarationEntry"
+      },
+      "type": "array"
+    },
+    "repository": {
+      "description": "The repository's name on the compliance page, an owner and a name\nin lowercase, such as `acme/widgets`.",
+      "type": "string"
+    },
+    "review": {
+      "description": "Each review of a declared rule.",
+      "items": {
+        "$ref": "#/$defs/ReviewEntry"
+      },
+      "type": "array"
+    },
+    "rule": {
+      "description": "Each rule the repository writes itself, in the group `local`.",
+      "items": {
+        "$ref": "#/$defs/RuleEntry"
+      },
+      "type": "array"
+    },
+    "schema": {
+      "description": "`trew/standards/v2`, or `trew/standards/v1` for a file without\n`[[opt_out]]` and `[[not_applicable]]`.",
+      "enum": [
+        "trew/standards/v1",
+        "trew/standards/v2"
+      ],
+      "type": "string"
+    },
+    "set": {
+      "description": "The standards set the compliance page compares against, such as\n`acme/standards`. The report writes it as `board.rules_from`.",
+      "type": "string"
+    },
+    "suite": {
+      "description": "Each suite, whose cases a results file judges.",
+      "items": {
+        "$ref": "#/$defs/SuiteEntry"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema",
+    "repository",
+    "set"
+  ],
+  "title": "trew/standards/v2",
+  "type": "object"
+}

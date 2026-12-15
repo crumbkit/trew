@@ -1,5 +1,5 @@
 #!/bin/sh
-# Prints one standard's index (trew/index/v2), the file a repository
+# Prints one standard's index (trew/index/v3), the file a repository
 # commits and names in standards.toml's `[[adopt]] index`:
 #
 #   scripts/write-index [<dir>] standards=<commit> <standard>=<commit> \
@@ -18,7 +18,8 @@
 #
 #   - each rule id of the standard's profiles with its concern group, as
 #     crumbkit/standards' bin/rule-groups prints them at the standards
-#     commit;
+#     commit, and its profile: the name of the file in profiles/ whose
+#     table holds it, without .md;
 #   - the title of each of those groups, from crumbkit/standards'
 #     groups.toml at the same commit, under [groups];
 #   - each pin of the standard's profiles/pins.toml, when the standard has
@@ -34,7 +35,9 @@
 # It stops with 2 and prints nothing on standard output when an argument
 # is missing, repeated or unknown, a clone fails, a commit or any object
 # of its tree cannot be read, the standards commit lacks groups.toml or
-# bin/rule-groups, rule-groups fails, a group has no title,
+# bin/rule-groups, the standard has no profiles/*.md, a profile's name is
+# not a word, rule-groups fails, a rule is in two profiles, a group has no
+# title,
 # or pins.toml or limits.toml is not TOML, holds no table, or holds a key
 # other than `pin` or `limit`.
 set -eu
@@ -129,8 +132,30 @@ for file in groups.toml bin/rule-groups; do
     refuse "standards at $standards_commit has no $file; name a crumbkit/standards commit that has one"
 done
 extract "$standard" "$commit"
-sh "$work/standards/bin/rule-groups" "$work/$standard" "$work/standards/groups.toml" >"$work/groups" ||
-  refuse "rule-groups refused $standard at $commit"
+
+# Each rule as "<id> <group> <profile>". rule-groups reads every profile of
+# the folder it is given, so it runs once per profile on a folder that holds
+# that profile alone, and each rule it prints is that profile's.
+set -- "$work/$standard"/profiles/*.md
+[ -f "$1" ] ||
+  refuse "$standard at $commit has no profiles/*.md; name a commit of $standard that has profiles"
+: >"$work/groups"
+for file in "$@"; do
+  profile=$(basename "$file" .md)
+  case $profile in
+    "" | [!A-Za-z0-9]* | *[!A-Za-z0-9._-]*)
+      refuse "profiles/$profile.md in $standard at $commit does not name a profile: a letter or digit, then letters, digits, ., _ and -"
+      ;;
+  esac
+  mkdir -p "$work/profile/$profile/profiles"
+  cp "$file" "$work/profile/$profile/profiles/"
+  sh "$work/standards/bin/rule-groups" "$work/profile/$profile" "$work/standards/groups.toml" >"$work/profile/$profile.groups" ||
+    refuse "rule-groups refused $standard at $commit"
+  awk -v profile="$profile" '{ print $1, $2, profile }' "$work/profile/$profile.groups" >>"$work/groups"
+done
+twice=$(awk '{ print $1 }' "$work/groups" | sort | uniq -d | head -n 1)
+[ -z "$twice" ] ||
+  refuse "$twice is in two profiles of $standard at $commit, and an index gives each rule one profile"
 
 # The title of each group, as "<id> <title>", from groups.toml's
 # single-line id = "..." and title = "..." keys, the subset of TOML that
@@ -150,11 +175,11 @@ limits_comment=
 {
   echo "# Written by crumbkit/trew's scripts/write-index from $source at"
   echo "# \`commit\`, with crumbkit/standards at \`groups_commit\`. Each rule id"
-  echo "# of the standard's profiles names its concern group, [groups] gives"
-  echo "# each group's title, and each [[pin]] is read from the standard's"
-  echo "# profiles/pins.toml. Do not edit; run the script."
+  echo "# of the standard's profiles names its concern group and its profile,"
+  echo "# [groups] gives each group's title, and each [[pin]] is read from the"
+  echo "# standard's profiles/pins.toml. Do not edit; run the script."
   [ -z "$limits_comment" ] || echo "$limits_comment"
-  echo "schema = \"trew/index/v2\""
+  echo "schema = \"trew/index/v3\""
   echo "standard = \"$standard\""
   echo "source = \"$source\""
   echo "commit = \"$commit\""
@@ -171,7 +196,7 @@ done <"$work/named"
 {
   echo
   echo "[rules]"
-  awk '{ printf "\"%s\" = \"%s\"\n", $1, $2 }' "$work/groups"
+  awk '{ printf "\"%s\" = { group = \"%s\", profile = \"%s\" }\n", $1, $2, $3 }' "$work/groups"
 } >>"$work/index.toml"
 # copy_tables <table> adds each [[<table>]] of the standard's
 # profiles/<table>s.toml to the index, written again as a plain table.

@@ -12,7 +12,7 @@ the report.
 The sections below explain this file, which uses every part:
 
 ```toml
-schema = "trew/standards/v1"
+schema = "trew/standards/v2"
 repository = "acme/widgets"
 set = "acme/standards"
 
@@ -72,7 +72,7 @@ says how to write it. The smallest index names the standard and its
 commits:
 
 ```toml
-schema = "trew/index/v2"
+schema = "trew/index/v3"
 standard = "acme-standards"
 source = "acme/acme-standards"
 commit = "1111111111111111111111111111111111111111"

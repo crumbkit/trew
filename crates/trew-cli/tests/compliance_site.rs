@@ -26,7 +26,7 @@ use support::{assert_exit, fixture_repository, json_file, trew};
 
 /// The compliance-site config the test builds with: the fixture
 /// repository, compared with the set its standards.toml names.
-const CONFIG: &str = r#"schema = "flightdeck/compliance-config/v1"
+const CONFIG: &str = r#"schema = "compliance-site/config/v1"
 title = "Compliance"
 
 [source]
@@ -113,7 +113,10 @@ fn an_adopted_rule_and_a_supplied_rule_in_one_concern_group_draw_in_one_row() {
             "[groups]\n",
             "[groups]\n\"language-version\" = \"Language version\"\n",
         )
-        .replace("[rules]\n", "[rules]\n\"BASE-58\" = \"language-version\"\n");
+        .replace(
+            "[rules]\n",
+            "[rules]\n\"BASE-58\" = { group = \"language-version\", profile = \"base\" }\n",
+        );
     std::fs::write(dir.path().join("example-index.toml"), index).unwrap();
     append(
         dir.path(),
@@ -216,6 +219,8 @@ fn compliance_site_builds_the_page_from_the_report_with_the_expected_cell_states
         ("/rules/local/slow", "not_readable"),
         ("/rules/local/threat-model", "stale"),
         ("/rules/example-standards/BASE-50", "current"),
+        ("/rules/example-standards/BASE-5", "opted_out"),
+        ("/rules/example-standards/CLI-3", "not_applicable"),
         ("/rules/scan/secrets", "current"),
     ];
     let suites = [

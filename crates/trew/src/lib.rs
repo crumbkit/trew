@@ -2,7 +2,7 @@
 //! lints that document, and turns the results a team's own scripts write
 //! into a compliance report.
 //!
-//! standards.toml (`trew/standards/v1`) names the repository and the
+//! standards.toml (`trew/standards/v2`) names the repository and the
 //! standards set, adopts files such as `acme-standards.toml` with the
 //! index of their standard, writes rules
 //! of its own, records reviews, declares the groups whose rules a results
@@ -19,12 +19,15 @@
 //!   the repository's files, and gives its result. [`judge_limits`] does
 //!   the same for each rule that has a word [`Limit`].
 //! - [`judge`] gives each rule its [`Verdict`]: from a result when one
-//!   names it, and otherwise from its newest review.
+//!   names it, otherwise from its newest review, and for a rule of an
+//!   adopted standard that no binding measures ([`Unbound`]) from what
+//!   accounts for it.
 //! - [`judge_suites`] gives each suite its [`SuiteOutcome`] from its cases'
 //!   results.
-//! - [`rules_report_v3`] writes the `rules/report/v3` document that
+//! - [`trew_compliance_report_v1`] writes the `trew/compliance-report/v1` document that
 //!   compliance-site builds its page from, and [`write_report`] replaces a
-//!   file with it in one rename.
+//!   file with it in one rename. The deprecated [`rules_report_v3`] writes
+//!   the earlier `rules/report/v3`.
 //! - [`standards_schema`], [`index_schema`] and [`results_schema`]
 //!   describe the files trew reads.
 //!
@@ -33,13 +36,13 @@
 //!
 //! # The report is bytes
 //!
-//! [`rules_report_v3`] returns the report as JSON bytes, and those bytes
-//! are the API: their shape is the `rules/report/v3` schema, which
-//! `schemas/rules-report-v3.schema.json` copies at a pinned commit. trew
-//! keeps no typed report, because the schema belongs to the program that
-//! defines `rules/report/v3`, and a reader that wants types parses the
-//! bytes into its own. [`Judged`] is the typed result before the report:
-//! sorting by [`Verdict`] puts the worst rules first.
+//! [`trew_compliance_report_v1`] returns the report as JSON bytes, and those bytes
+//! are the API: their shape is `schemas/trew-compliance-report-v1.schema.json`, which
+//! is Board's `rules/report/v3` schema, copied at a pinned commit, with the
+//! results and fields trew adds. trew keeps no typed report, and a reader
+//! that wants types parses the bytes into its own. [`Judged`] is the typed result before the report:
+//! sorting by [`Verdict`] puts the worst measured rules first, and the
+//! rules that no binding measures after them.
 
 mod code;
 mod files;
@@ -58,12 +61,17 @@ pub use self::code::{Code, InvalidCode};
 pub use self::judge::{Basis, Judged, REVIEW_WARN_DAYS, Verdict, judge};
 pub use self::limit::{Counted, CountedFile, Limit, Uncounted, judge_limits};
 pub use self::pin::{Pin, judge_pins};
-pub use self::report::{About, SourceRun, rules_report_v3};
+#[expect(deprecated, reason = "the library still offers rules/report/v3")]
+pub use self::report::rules_report_v3;
+pub use self::report::{About, SourceRun, trew_compliance_report_v1};
 pub use self::results::{
     Found, LargeFile, Outcome, RESULTS_MAX_BYTES, RESULTS_SCHEMA, RESULTS_WARN_BYTES, ResultsError,
     Supplied, read_results,
 };
-pub use self::rule::{DEFAULT_MAX_AGE_DAYS, Group, MAX_AGE_DAYS_CAP, Reviewed, Rule};
+pub use self::rule::{
+    DEFAULT_MAX_AGE_DAYS, Declaration, DeclaredBy, Group, MAX_AGE_DAYS_CAP, Reviewed, Rule, Stance,
+    Unbound,
+};
 pub use self::schemas::{index_schema, results_schema, standards_schema};
 pub use self::standards::{
     LAYOUT_WARN_PERCENT, LOCAL_GROUP, Layout, STANDARDS_FILE, STANDARDS_SCHEMA, STARTER,

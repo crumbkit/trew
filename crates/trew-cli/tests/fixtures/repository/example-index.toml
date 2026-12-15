@@ -1,7 +1,10 @@
 # The index of the made-up example-standards, as scripts/write-index writes
-# one: BASE-50 is in the concern group `concurrency`, and BASE-20, which the
-# map does not bind, in `testing`, which only the suites name.
-schema = "trew/index/v2"
+# one. The map adopts the profiles base and cli, so: BASE-50 is bound, in
+# the concern group `concurrency`; BASE-5 is opted out and CLI-3 not
+# applicable in standards.toml; BASE-20, in `testing`, which only the
+# suites name besides it, is not reported; and SVC-1 is not applicable,
+# because the map adopts no service profile.
+schema = "trew/index/v3"
 standard = "example-standards"
 source = "acme/example-standards"
 commit = "375a165a6da33aef97c8ead85f52dfe2756947bf"
@@ -9,8 +12,13 @@ groups_commit = "6d822f58355cab131b73bda9e203ab07e2214675"
 
 [groups]
 "concurrency" = "Concurrency and deadlines"
+"effects" = "Effects and configuration"
+"interface" = "Interfaces and compatibility"
 "testing" = "Tests"
 
 [rules]
-"BASE-20" = "testing"
-"BASE-50" = "concurrency"
+"BASE-5" = { group = "effects", profile = "base" }
+"BASE-20" = { group = "testing", profile = "base" }
+"BASE-50" = { group = "concurrency", profile = "base" }
+"CLI-3" = { group = "interface", profile = "cli" }
+"SVC-1" = { group = "interface", profile = "service" }

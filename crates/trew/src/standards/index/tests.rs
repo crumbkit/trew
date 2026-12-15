@@ -1,7 +1,7 @@
 use super::{Index, Lookup, is_commit, parse};
 
 /// A valid index of `example-standards` with one rule and one pin.
-const VALID: &str = "schema = \"trew/index/v2\"\nstandard = \"example-standards\"\nsource = \"acme/example-standards\"\ncommit = \"1111111111111111111111111111111111111111\"\ngroups_commit = \"2222222222222222222222222222222222222222\"\n\n[groups]\n\"language-version\" = \"Language version\"\n\n[rules]\n\"EX-1\" = \"language-version\"\n\n[[pin]]\nrule = \"EX-1\"\nfile = \"tool.toml\"\nkey = \"tool.channel\"\nrelease = \"x.y.z\"\n";
+const VALID: &str = "schema = \"trew/index/v3\"\nstandard = \"example-standards\"\nsource = \"acme/example-standards\"\ncommit = \"1111111111111111111111111111111111111111\"\ngroups_commit = \"2222222222222222222222222222222222222222\"\n\n[groups]\n\"language-version\" = \"Language version\"\n\n[rules]\n\"EX-1\" = { group = \"language-version\", profile = \"base\" }\n\n[[pin]]\nrule = \"EX-1\"\nfile = \"tool.toml\"\nkey = \"tool.channel\"\nrelease = \"x.y.z\"\n";
 
 #[test]
 fn a_valid_index_is_read_with_its_rules_titles_and_pins_and_looks_up_each_rule() {
@@ -28,10 +28,10 @@ fn a_valid_index_is_read_with_its_rules_titles_and_pins_and_looks_up_each_rule()
 
 #[test]
 fn an_index_without_a_schema_is_refused_as_version_1_and_its_twin_with_one_is_read() {
-    let v1 = VALID.replace("schema = \"trew/index/v2\"\n", "");
+    let v1 = VALID.replace("schema = \"trew/index/v3\"\n", "");
     assert!(parse(&v1).unwrap_err().contains("trew/index/v1"));
-    let other = VALID.replace("trew/index/v2", "trew/index/v3");
-    assert!(parse(&other).unwrap_err().contains("trew/index/v3"));
+    let other = VALID.replace("trew/index/v3", "trew/index/v4");
+    assert!(parse(&other).unwrap_err().contains("trew/index/v4"));
     assert!(parse(VALID).is_ok());
 }
 
@@ -66,6 +66,7 @@ fn a_short_or_uppercase_commit_is_refused_and_its_twin_of_40_lowercase_digits_is
 fn a_rule_or_group_id_that_is_not_a_word_is_refused_and_its_word_twin_is_read() {
     for bad in [
         VALID.replace("\"EX-1\" =", "\"EX 1\" ="),
+        VALID.replace("profile = \"base\"", "profile = \"base profile\""),
         VALID.replace("\"language-version\"", "\"language version\""),
         VALID.replace("\"example-standards\"\nsource", "\"-example\"\nsource"),
     ] {
@@ -116,7 +117,10 @@ fn text_that_is_not_toml_is_refused() {
 fn a_limit_of_an_index_is_read_under_its_folder_and_a_malformed_one_is_refused() {
     let limit = "[[limit]]\nrule = \"EX-2\"\nfiles = \"NOTES.md\"\nmax_words = 200\n";
     let with = |limits: &str| {
-        VALID.replace("[rules]\n", "[rules]\n\"EX-2\" = \"language-version\"\n") + limits
+        VALID.replace(
+            "[rules]\n",
+            "[rules]\n\"EX-2\" = { group = \"language-version\", profile = \"base\" }\n",
+        ) + limits
     };
     let index = parse(&with(limit)).unwrap();
     let read = index.limit_of("EX-2", std::path::Path::new("ui")).unwrap();
@@ -135,4 +139,36 @@ fn a_limit_of_an_index_is_read_under_its_folder_and_a_malformed_one_is_refused()
         let refused = parse(&with(&bad)).unwrap_err();
         assert!(refused.contains(says), "{says}: {refused}");
     }
+}
+
+/// [`VALID`] as a `trew/index/v2` index, whose rules name no profile.
+fn version_2() -> String {
+    VALID.replace("trew/index/v3", "trew/index/v2").replace(
+        "{ group = \"language-version\", profile = \"base\" }",
+        "\"language-version\"",
+    )
+}
+
+#[test]
+fn a_version_3_index_gives_each_rule_its_profile_and_a_version_2_twin_gives_none() {
+    let index = parse(VALID).unwrap();
+    assert!(!index.v2);
+    assert_eq!(index.rules["EX-1"].profile.as_deref(), Some("base"));
+    let older = parse(&version_2()).unwrap();
+    assert!(older.v2);
+    assert_eq!(older.rules["EX-1"].group, "language-version");
+    assert_eq!(older.rules["EX-1"].profile, None);
+    assert_eq!(older.lookup("EX-1"), index.lookup("EX-1"));
+}
+
+#[test]
+fn a_version_3_rule_without_a_profile_or_a_version_2_rule_with_one_is_refused() {
+    let without = VALID.replace(", profile = \"base\"", "");
+    assert!(parse(&without).unwrap_err().contains("profile"));
+    let mixed = version_2().replace(
+        "\"EX-1\" = \"language-version\"",
+        "\"EX-1\" = { group = \"language-version\", profile = \"base\" }",
+    );
+    assert!(parse(&mixed).unwrap_err().starts_with("it is not an index"));
+    assert!(parse(&version_2()).is_ok());
 }

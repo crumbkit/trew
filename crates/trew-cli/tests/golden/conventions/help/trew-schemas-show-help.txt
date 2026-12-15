@@ -23,7 +23,7 @@ Options:
           Print help (see a summary with '-h')
 
 Examples:
-  trew schemas show trew/report/v1
+  trew schemas show trew/report/v2
           Print the JSON Schema of the rows that trew report prints
 
 Columns:
