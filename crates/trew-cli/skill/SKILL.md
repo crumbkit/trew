@@ -62,11 +62,9 @@ standard of each of the repository's groups before you write anything:
   crumbkit/rust-standards, crumbkit/typescript-standards and
   crumbkit/swift-standards hold the rules for each language.
   crumbkit/ruby-standards holds the rules for Ruby; it is a draft and has
-  no release yet. Each standard has an `adoption.md`, which says how a
-  repository adopts it, and a `profiles/` folder.
-- Shared rules for Python are planned. Until they exist, pin the Python
-  versions and tools that the repository uses locally, in standards.toml,
-  as step 5 says.
+  no release yet. crumbkit/python-standards holds the rules for Python; it
+  is a draft and has no release yet. Each standard has an `adoption.md`,
+  which says how a repository adopts it, and a `profiles/` folder.
 - Outside crumbkit, look in the organisation's own standards repositories
   first. You can adopt any standard the same way if it has an adoption
   map, `profiles/` tables with an `ID` and a `Group` column, and the
@@ -214,8 +212,8 @@ replaces it:
 name = "language-version"
 
 [[group.pin]]
-rule = "python-version"
-file = ".python-version"
+rule = "terraform-version"
+file = ".terraform-version"
 line = "first"
 release = "x.y.z"
 ```
