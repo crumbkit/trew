@@ -3,7 +3,8 @@
 //! standards.toml of step 3 out of crates/trew-cli/skill/SKILL.md, and
 //! names no standard itself: the standard's name comes from the adopted
 //! file and the pin's file from the binding. The index stands in for the
-//! one `scripts/write-index` writes, with one rule and its pin.
+//! one `scripts/write-index` writes, with one rule and its pin. Step 5's
+//! local pin, read the same way, is judged from standards.toml alone.
 
 use std::path::Path;
 
@@ -18,12 +19,12 @@ struct StepThree {
     standards: String,
 }
 
-/// Returns the fenced `toml` blocks of step 3 of SKILL.md, in order.
-fn step_three() -> StepThree {
+/// Returns the fenced `toml` blocks of SKILL.md's step `step`, in order.
+fn toml_blocks(step: u8) -> Vec<String> {
     let skill = Path::new(env!("CARGO_MANIFEST_DIR")).join("skill/SKILL.md");
     let text = std::fs::read_to_string(skill).unwrap();
-    let start = text.find("### 3. ").unwrap();
-    let end = text.find("### 4. ").unwrap();
+    let start = text.find(&format!("### {step}. ")).unwrap();
+    let end = text.find(&format!("### {}. ", step + 1)).unwrap();
     let mut blocks = Vec::new();
     let mut block: Option<String> = None;
     for line in text[start..end].lines() {
@@ -41,7 +42,12 @@ fn step_three() -> StepThree {
             (None, _) => {}
         }
     }
-    let [binding, standards]: [String; 2] = blocks
+    blocks
+}
+
+/// Returns the fenced `toml` blocks of step 3 of SKILL.md.
+fn step_three() -> StepThree {
+    let [binding, standards]: [String; 2] = toml_blocks(3)
         .try_into()
         .unwrap_or_else(|blocks| panic!("step 3 holds {blocks:?}, not two toml blocks"));
     StepThree { binding, standards }
@@ -124,4 +130,26 @@ fn without_the_skills_binding_the_pin_is_not_reported() {
     let (dir, rule) = adopter(false);
     let line = report_line(dir.path(), &rule);
     assert!(line.starts_with("not_reported"), "{line}");
+}
+
+#[test]
+fn the_skills_step_five_local_pin_is_current_from_standards_toml_alone() {
+    let [local]: [String; 1] = toml_blocks(5)
+        .try_into()
+        .unwrap_or_else(|blocks| panic!("step 5 holds {blocks:?}, not one toml block"));
+    let pin: toml::Table = toml::from_str(&local).unwrap();
+    let group = first(&pin, "group", "name");
+    let entry = &pin["group"].as_array().unwrap()[0]["pin"]
+        .as_array()
+        .unwrap()[0];
+    let rule = entry["rule"].as_str().unwrap();
+    let file = entry["file"].as_str().unwrap();
+    let standards = format!(
+        "schema = \"trew/standards/v2\"\nrepository = \"acme/widgets\"\nset = \"crumbkit/standards\"\n\n{local}"
+    );
+    let dir = repository(&[("standards.toml", &standards), (file, "1.0.0\n")]);
+    let validate = trew(dir.path(), &["validate"]);
+    assert_exit(&validate, 0);
+    let line = report_line(dir.path(), &format!("{group}/{rule}"));
+    assert!(line.starts_with("current"), "{line}");
 }
