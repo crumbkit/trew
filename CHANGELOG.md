@@ -9,6 +9,9 @@
   `reason`, `link` and `declared_by` (ADR 11). compliance-site 0.2 refuses
   it, so a repository moves both together.
   `schemas/trew-compliance-report-v1.schema.json` is its schema.
+- The written report follows Board 0.1.12's `rules/report/v3` schema: each
+  rule has `lacking: []`, each rule's `omitted` and each group's `counts`
+  have `lacking: 0`. trew has no contains checker, so they stay empty.
 - `trew report --json` prints its rows as `trew/report/v2`, because they
   gain the states `not_reported`, `opted_out` and `not_applicable` and a row
   for each rule that no binding measures. `trew schemas show trew/report/v2`

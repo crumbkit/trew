@@ -119,16 +119,23 @@ pub(crate) fn normalized(mut report: Value) -> Value {
 
 /// Fails with every place where `report` breaks the trew/compliance-report/v1 schema.
 pub(crate) fn assert_valid_report(report: &Value) {
-    let schema = json_file(Path::new(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../schemas/trew-compliance-report-v1.schema.json"
-    )));
+    assert_valid("trew-compliance-report-v1.schema.json", report);
+}
+
+/// Fails with every place where `document` breaks the schema in the file
+/// `name` of the repository's `schemas/` directory.
+pub(crate) fn assert_valid(name: &str, document: &Value) {
+    let schema = json_file(
+        &Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../schemas")
+            .join(name),
+    );
     let validator = jsonschema::validator_for(&schema).unwrap();
     let problems: Vec<String> = validator
-        .iter_errors(report)
+        .iter_errors(document)
         .map(|error| format!("{error} at {}", error.instance_path()))
         .collect();
-    assert!(problems.is_empty(), "{problems:#?}");
+    assert!(problems.is_empty(), "{name}: {problems:#?}");
 }
 
 /// Compares `actual` with the file at `relative`, or rewrites it when

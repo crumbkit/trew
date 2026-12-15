@@ -111,7 +111,8 @@ fn each_group_counts_its_members_and_rolls_up_their_state() {
     assert_eq!(local["counts"]["over"], 1);
     assert_eq!(local["counts"]["unreadable"], 1);
     assert_eq!(local["counts"]["no_run"], 1);
-    assert_eq!(local["counts"].as_object().unwrap().len(), 17);
+    assert_eq!(local["counts"].as_object().unwrap().len(), 18);
+    assert_eq!(local["counts"]["lacking"], 0);
     assert_eq!(local["counts"]["not_reported"], 0);
     assert_eq!(local["suites"], json!({"pass": 0, "fail": 0, "no_run": 0}));
 }
@@ -443,7 +444,7 @@ fn rules_report_v3_leaves_out_each_rule_no_binding_measures_and_its_v1_twin_list
         .iter()
         .find(|group| group["id"] == "/rules/groups/local")
         .unwrap();
-    assert_eq!(local["counts"].as_object().unwrap().len(), 14);
+    assert_eq!(local["counts"].as_object().unwrap().len(), 15);
     assert!(old["rules"][0].get("reason").is_none(), "{old:#}");
     let new = document_with_unbound_rules(v1);
     assert_eq!(

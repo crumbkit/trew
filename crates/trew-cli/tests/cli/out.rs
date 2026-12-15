@@ -6,8 +6,8 @@ use std::os::unix::fs::PermissionsExt as _;
 use std::process::Stdio;
 
 use crate::support::{
-    HEAD, assert_exit, assert_valid_report, command, fixture_repository, golden, json_file,
-    json_of, normalized, repository, results, rule, standards, trew,
+    HEAD, assert_exit, assert_valid, assert_valid_report, command, fixture_repository, golden,
+    json_file, json_of, normalized, repository, results, rule, standards, trew,
 };
 
 #[test]
@@ -31,6 +31,38 @@ fn the_report_matches_the_trew_compliance_report_v1_schema() {
     assert_eq!(report["repository"]["name"], "acme/widgets");
     assert!(report["repository"]["commit"].is_string());
     assert_eq!(report["board"]["rules_from"], "crumbkit/standards");
+}
+
+/// Returns `report`, a `trew/compliance-report/v1` document, as the
+/// `rules/report/v3` document it extends: its own id, a numeric
+/// `board.version`, no rule with a result `rules/report/v3` lacks, no
+/// `reason`, `link` or `declared_by` field and no count of those results.
+fn as_rules_report_v3(mut report: serde_json::Value) -> serde_json::Value {
+    const ADDED: [&str; 3] = ["not_reported", "opted_out", "not_applicable"];
+    report["$type"] = serde_json::Value::from("rules/report/v3");
+    report["board"]["version"] = serde_json::Value::from("0.1.12");
+    let rules = report["rules"].as_array_mut().unwrap();
+    rules.retain(|rule| !ADDED.contains(&rule["result"].as_str().unwrap()));
+    for rule in rules {
+        let fields = rule.as_object_mut().unwrap();
+        for key in ["reason", "link", "declared_by"] {
+            fields.remove(key);
+        }
+    }
+    for group in report["groups"].as_array_mut().unwrap() {
+        let counts = group["counts"].as_object_mut().unwrap();
+        for word in ADDED {
+            counts.remove(word);
+        }
+    }
+    report
+}
+
+#[test]
+fn the_golden_report_meets_its_own_schema_and_board_s_rules_report_v3_schema() {
+    let golden = schema_file("tests/golden/report.json");
+    assert_valid("trew-compliance-report-v1.schema.json", &golden);
+    assert_valid("rules-report-v3.schema.json", &as_rules_report_v3(golden));
 }
 
 #[test]

@@ -24,8 +24,9 @@ pub(crate) const IMPOSED_ROOT: &str = "/rules";
 pub(crate) const TREW_COMPLIANCE_REPORT_V1: &str = "trew/compliance-report/v1";
 
 /// The words a group counts its members by in `rules/report/v3`, in the
-/// report's order.
-const RESULTS_V3: [&str; 14] = [
+/// report's order. trew has no contains checker, so no rule's result is
+/// `lacking` and its count is always 0.
+const RESULTS_V3: [&str; 15] = [
     "within",
     "over",
     "behind",
@@ -37,6 +38,7 @@ const RESULTS_V3: [&str; 14] = [
     "matched",
     "unlinked",
     "missing",
+    "lacking",
     "written",
     "unmeasured",
     "unreadable",
@@ -237,9 +239,12 @@ fn rule(format: Format, result: &Judged) -> Value {
         "unreached": [],
         "broken_links": [],
         "missing": [],
+        // trew has no contains checker, so no rule lists an expression its
+        // files lack, and none is left out.
+        "lacking": [],
         "omitted": {
             "files": budget.files.omitted, "over": budget.over.omitted, "behind": 0, "pins": 0, "findings": 0,
-            "over_level": 0, "too_deep": 0, "unreached": 0, "broken_links": 0,
+            "over_level": 0, "too_deep": 0, "unreached": 0, "broken_links": 0, "lacking": 0,
         },
         "zero": Value::Null,
     });
