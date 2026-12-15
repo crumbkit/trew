@@ -11,6 +11,15 @@
   entry of an ecosystem with security updates (ADR 12).
   `schemas/trew-index-v4.schema.json` is the index's schema, and
   `docs/standards-toml/dependabot.md` describes the checks.
+- A Dependabot check is `not_readable` with `trew::dependabot::unreadable`
+  when `.github/dependabot.yml` is not YAML that trew reads, such as a file
+  with a tab in its indentation, a key given twice or a value of the wrong
+  type.
+- A Dependabot ecosystems check is `not_readable` with
+  `trew::dependabot::unlisted` when git cannot list the repository's files,
+  as outside a git checkout.
+- A results file that gives a rule with a Dependabot check is refused with
+  `trew::results::duplicate_id`, because trew judges that rule itself.
 - An adoption map's `[[exception]]` with `paths` and no `max_words` leaves
   those paths out of a Dependabot ecosystems check, and needs a reason.
 - trew 0.5.0 refuses a `trew/index/v4` index, so a repository moves the
