@@ -43,15 +43,19 @@ of rules that every member of the group adopts. Look for the shared
 standard of each of the repository's groups before you write anything:
 
 - crumbkit's standards: crumbkit/standards holds `repo-standards`, the
-  rules for every repository whatever its language. It also holds
-  `groups.toml`, the list of concern groups. A concern group is a
-  category, such as `testing`, that groups related rules from every
-  standard together in reports. crumbkit/rust-standards,
-  crumbkit/typescript-standards and crumbkit/swift-standards hold the
-  rules for each language. Each standard has an `adoption.md`, which says
-  how a repository adopts it, and a `profiles/` folder.
-- Shared rules for Python, for Ruby and for Dependabot configs are
-  planned. Until one exists, pin the thing locally as step 5 says.
+  rules for every repository whatever its language. Its rules REPO-2 to
+  REPO-5 say how Dependabot keeps a repository's dependencies current.
+  trew 0.6.0 or newer judges REPO-2, REPO-3 and the file part of REPO-4
+  from `.github/dependabot.yml`, and a review checks the rest.
+  crumbkit/standards also holds `groups.toml`, the list of concern
+  groups. A concern group is a category, such as `testing`, that groups
+  related rules from every standard together in reports.
+  crumbkit/rust-standards, crumbkit/typescript-standards and
+  crumbkit/swift-standards hold the rules for each language. Each
+  standard has an `adoption.md`, which says how a repository adopts it,
+  and a `profiles/` folder.
+- Shared rules for Python and for Ruby are planned. Until one exists,
+  pin the thing locally as step 5 says.
 - Outside crumbkit, look in the organisation's own standards repositories
   first. You can adopt any standard the same way if it has an adoption
   map, `profiles/` tables with an `ID` and a `Group` column, and the
@@ -73,10 +77,14 @@ When a shared rule covers the pin:
 1. Write or update the adoption map that the standard's `adoption.md`
    describes, such as `rust-standards.toml` at the root. It names the
    standard's commit and the adopted `profiles`, and a `[[binding]]` says
-   where the repository meets a rule. Add a `[[binding]]` whose `rule` is
-   the ID of the rule that covers the pin and whose `owners` names the
-   file that holds the pin, because trew judges a rule's version pin or
-   word limit only when a binding names that rule:
+   where the repository meets a rule. Add a `[[binding]]` for the rule
+   that covers the pin, because trew judges a rule's version pin or word
+   limit only when a binding names that rule. Its `rule` is the rule's ID
+   from step 2. A version pin's ID is also the `rule` of the `[[pin]]`
+   entry in the standard's `profiles/pins.toml` whose `file` is the pinned
+   file, and a word limit's ID is the `rule` of the `[[limit]]` entry in
+   `profiles/limits.toml` whose `files` names the limited files. Its
+   `owners` lists the files that hold the pin:
 
    ```toml
    [[binding]]
@@ -103,12 +111,14 @@ When a shared rule covers the pin:
    The script writes to `/tmp/index.toml` first. The final two commands
    run only if it succeeds, so a failed run cannot replace the index with
    incomplete output.
-3. Name both files in standards.toml. A new standards.toml also needs
-   `schema`, `repository` and `set`, once at the top of the file:
-   `repository` is the repository's name on the compliance page, such as
-   `acme/widgets`, and `set` is the standards set the compliance page
-   compares it against, which is `crumbkit/standards` for crumbkit's
-   standards.
+3. Name the adoption map from item 1 and the index from item 2 in an
+   `[[adopt]]` table of standards.toml: `file` is the adoption map and
+   `index` is the index. A new standards.toml also needs three keys, once
+   at the top of the file. `schema` names the format of standards.toml
+   that trew reads, which is `trew/standards/v2`. `repository` is the
+   repository's name on the compliance page, such as `acme/widgets`.
+   `set` is the standards set the compliance page compares the repository
+   against, which is `crumbkit/standards` for crumbkit's standards.
 
    ```toml
    schema = "trew/standards/v2"
@@ -120,10 +130,14 @@ When a shared rule covers the pin:
    index = "standards/rust-standards.toml"
    ```
 
-The index carries the standard's version pins and word limits, so trew
-judges each of those rules that a binding names with no script. The step
-is done when `trew validate` prints no `index_absent` or `not_indexed`
-warning and `trew list` shows the rule.
+The index is the file that the `write-index` script wrote in item 2,
+`standards/rust-standards.toml`. It holds a copy of the standard's rules,
+version pins and word limits. A binding says where the repository meets
+a rule, and trew judges the version pin or word limit of each rule that
+a binding names by reading it from the index, so the repository needs no
+script of its own for that rule. The step is done when `trew validate`
+prints no `index_absent` or `not_indexed` warning and `trew list` shows
+the rule.
 
 ### 4. Record where a shared rule does not fit
 
