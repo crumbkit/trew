@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.0
 
 - A standard's index (`trew/index/v4`) can declare Dependabot checks and a
   list of package ecosystems, which scripts/write-index copies from the
@@ -14,9 +14,12 @@
 - An adoption map's `[[exception]]` with `paths` and no `max_words` leaves
   those paths out of a Dependabot ecosystems check, and needs a reason.
 - trew 0.5.0 refuses a `trew/index/v4` index, so a repository moves the
-  commit it calls compliance.yml at in the pull request that writes its
-  index again. trew still reads `trew/index/v3` and `v2`.
+  commit it calls compliance.yml at to that of the tag v0.6.0 or a newer
+  one in the pull request that writes its index again. trew still reads
+  `trew/index/v3` and `v2`.
 - trew reads YAML with serde-saphyr 3.1.0.
+- The reusable workflow `.github/workflows/compliance.yml` runs trew
+  v0.6.0.
 
 ## 0.5.0
 
