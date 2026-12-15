@@ -1,6 +1,7 @@
 //! The adoption map of any standard (`<standard>/adoption/v1`), read into
-//! one rule per `[[binding]]`, and the word limits that an `[[exception]]`
-//! replaces (ADR 10). Every standard's map shares the shape of both; trew
+//! one rule per `[[binding]]`, the word limits that an `[[exception]]`
+//! replaces (ADR 10), and the paths that an `[[exception]]` with `paths`
+//! and no `max_words` leaves out of a Dependabot ecosystems check (ADR 12). Every standard's map shares the shape of both; trew
 //! names no standard of its own (ADR 7).
 
 use serde::Deserialize;
@@ -21,8 +22,9 @@ struct Map {
     /// Each binding of a rule to the files that meet it.
     #[serde(default)]
     binding: Vec<Binding>,
-    /// The map's departures, of which trew reads only those that set
-    /// `max_words`, so any other shape is left alone.
+    /// The map's departures, of which trew reads those that set
+    /// `max_words` and those that name `paths` of a rule with a Dependabot
+    /// ecosystems check, so any other shape is left alone.
     #[serde(default)]
     exception: Option<toml::Value>,
 }
@@ -51,6 +53,34 @@ pub(super) struct Adoption {
     pub(super) rules: Vec<Rule>,
     /// Each word limit an `[[exception]]` replaces, one per path.
     pub(super) raises: Vec<Raise>,
+    /// Each path an `[[exception]]` with no `max_words` names.
+    pub(super) leaves: Vec<Leave>,
+}
+
+/// A path that an `[[exception]]` with `paths` and no `max_words` names.
+/// trew reads it only for a rule with a Dependabot ecosystems check, which
+/// leaves the path out.
+#[derive(Debug, PartialEq, Eq)]
+pub(super) struct Leave {
+    /// The rule's id, such as `REPO-2`.
+    rule: String,
+    /// The file or folder, from the map's folder.
+    path: String,
+    /// Why.
+    reason: String,
+}
+
+/// One `[[exception]]` with `paths` and no `max_words`. Its other keys are
+/// not read.
+#[derive(Deserialize)]
+struct PathsException {
+    /// The rule's id.
+    rule: String,
+    /// The files or folders it names, from the map's folder.
+    paths: Vec<String>,
+    /// Why.
+    #[serde(default)]
+    reason: String,
 }
 
 /// The word limit that an exception sets for one file.
@@ -125,13 +155,14 @@ pub(super) fn read(standard: &str, text: &str) -> Result<Adoption, Invalid> {
             .into_iter()
             .map(|binding| rule(standard, binding))
             .collect::<Result<_, _>>()?,
-        raises: raises(map.exception)?,
+        raises: raises(map.exception.as_ref())?,
+        leaves: leaves(map.exception.as_ref()),
     })
 }
 
 /// Returns the word limits that `exceptions`, the map's `exception` key,
 /// replace, refusing one with no reason, no path or 0 words.
-fn raises(exceptions: Option<toml::Value>) -> Result<Vec<Raise>, Invalid> {
+fn raises(exceptions: Option<&toml::Value>) -> Result<Vec<Raise>, Invalid> {
     let Some(toml::Value::Array(exceptions)) = exceptions else {
         return Ok(Vec::new());
     };
@@ -145,7 +176,7 @@ fn raises(exceptions: Option<toml::Value>) -> Result<Vec<Raise>, Invalid> {
             paths,
             max_words,
             reason,
-        } = value.try_into().map_err(|error: toml::de::Error| {
+        } = value.clone().try_into().map_err(|error: toml::de::Error| {
             Invalid(format!(
                 "an exception that sets max_words cannot be read: {}",
                 error.message()
@@ -171,6 +202,53 @@ fn raises(exceptions: Option<toml::Value>) -> Result<Vec<Raise>, Invalid> {
         }));
     }
     Ok(raises)
+}
+
+/// Returns each path that `exceptions`, the map's `exception` key, names
+/// in an exception with `paths` and no `max_words`. An exception of any
+/// other shape is left alone.
+fn leaves(exceptions: Option<&toml::Value>) -> Vec<Leave> {
+    let Some(toml::Value::Array(exceptions)) = exceptions else {
+        return Vec::new();
+    };
+    exceptions
+        .iter()
+        .filter(|value| value.get("max_words").is_none())
+        .filter_map(|value| value.clone().try_into::<PathsException>().ok())
+        .flat_map(|exception| {
+            exception.paths.into_iter().map(move |path| Leave {
+                rule: exception.rule.clone(),
+                path,
+                reason: exception.reason.clone(),
+            })
+        })
+        .collect()
+}
+
+/// Leaves each path of `leaves` out of the Dependabot ecosystems check of
+/// its rule in `rules`, refusing one with no reason or a path the check
+/// cannot name. A path of a rule without that check is left alone.
+pub(super) fn leave_out(leaves: &[Leave], rules: &mut [Rule]) -> Result<(), Invalid> {
+    for leave in leaves {
+        let Some(check) = rules
+            .iter_mut()
+            .find(|rule| rule.id == leave.rule)
+            .and_then(|rule| rule.dependabot.as_mut())
+            .filter(|check| check.checks_ecosystems())
+        else {
+            continue;
+        };
+        if leave.reason.trim().is_empty() {
+            return Err(Invalid(format!(
+                "the exception of {} leaves {} out without a reason; say why in `reason`",
+                leave.rule, leave.path
+            )));
+        }
+        check
+            .leave_out(&leave.path, &leave.reason)
+            .map_err(Invalid)?;
+    }
+    Ok(())
 }
 
 /// Replaces the word limit that each of `raises` names in `rules`, refusing

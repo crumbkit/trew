@@ -30,8 +30,8 @@ fn a_valid_index_is_read_with_its_rules_titles_and_pins_and_looks_up_each_rule()
 fn an_index_without_a_schema_is_refused_as_version_1_and_its_twin_with_one_is_read() {
     let v1 = VALID.replace("schema = \"trew/index/v3\"\n", "");
     assert!(parse(&v1).unwrap_err().contains("trew/index/v1"));
-    let other = VALID.replace("trew/index/v3", "trew/index/v4");
-    assert!(parse(&other).unwrap_err().contains("trew/index/v4"));
+    let other = VALID.replace("trew/index/v3", "trew/index/v5");
+    assert!(parse(&other).unwrap_err().contains("trew/index/v5"));
     assert!(parse(VALID).is_ok());
 }
 
@@ -171,4 +171,84 @@ fn a_version_3_rule_without_a_profile_or_a_version_2_rule_with_one_is_refused() 
     );
     assert!(parse(&mixed).unwrap_err().starts_with("it is not an index"));
     assert!(parse(&version_2()).is_ok());
+}
+
+/// [`VALID`] as version 4, with R-2 to R-4 checked against two ecosystems.
+fn with_dependabot(checks: &str, ecosystems: &str) -> String {
+    let rules = "\"R-2\" = { group = \"language-version\", profile = \"repo\" }\n\"R-3\" = { group = \"language-version\", profile = \"repo\" }\n\"R-4\" = { group = \"language-version\", profile = \"repo\" }\n\n[[pin]]";
+    format!(
+        "{}\n{checks}\n{ecosystems}",
+        VALID
+            .replace("trew/index/v3", "trew/index/v4")
+            .replace("\n[[pin]]", rules)
+    )
+}
+
+/// The three checks, one of each kind.
+const CHECKS: &str = "[[dependabot]]\nrule = \"R-2\"\ncheck = \"ecosystems\"\n\n[[dependabot]]\nrule = \"R-3\"\ncheck = \"version-updates\"\ninterval = \"weekly\"\ncooldown_days = 7\n\n[[dependabot]]\nrule = \"R-4\"\ncheck = \"security-updates\"\n";
+
+/// Two ecosystems.
+const ECOSYSTEMS: &str = "[[ecosystem]]\nname = \"cargo\"\nfiles = [\"Cargo.toml\"]\nroots = [\"Cargo.lock\"]\nsecurity = true\n\n[[ecosystem]]\nname = \"docker\"\nfiles = [\"Dockerfile\"]\nsecurity = false\n";
+
+#[test]
+fn a_version_4_index_is_read_with_its_dependabot_checks_and_ecosystems() {
+    let index = parse(&with_dependabot(CHECKS, ECOSYSTEMS)).unwrap();
+    assert_eq!(index.dependabot.len(), 3);
+    assert_eq!(index.ecosystem.len(), 2);
+    let check = index
+        .dependabot_of("R-2", std::path::Path::new(""))
+        .unwrap();
+    assert_eq!(check.rule(), "R-2");
+    assert!(
+        index
+            .dependabot_of("EX-1", std::path::Path::new(""))
+            .is_none()
+    );
+}
+
+#[test]
+fn a_version_3_index_with_dependabot_checks_is_refused_and_its_version_4_twin_is_read() {
+    let v3 = with_dependabot(CHECKS, ECOSYSTEMS).replace("trew/index/v4", "trew/index/v3");
+    assert!(parse(&v3).unwrap_err().contains("only trew/index/v4"));
+    assert!(parse(&with_dependabot(CHECKS, ECOSYSTEMS)).is_ok());
+}
+
+#[test]
+fn a_dependabot_check_that_breaks_the_index_is_refused() {
+    for (checks, ecosystems, says) in [
+        (
+            CHECKS.replace("rule = \"R-4\"", "rule = \"R-9\""),
+            ECOSYSTEMS.to_owned(),
+            "R-9",
+        ),
+        (
+            CHECKS.replace("rule = \"R-4\"", "rule = \"R-3\""),
+            ECOSYSTEMS.to_owned(),
+            "two dependabot checks",
+        ),
+        (
+            CHECKS.replace("check = \"security-updates\"", "check = \"ecosystems\""),
+            ECOSYSTEMS.to_owned(),
+            "two dependabot checks",
+        ),
+        (
+            CHECKS.replace("cooldown_days = 7\n", ""),
+            ECOSYSTEMS.to_owned(),
+            "cooldown_days",
+        ),
+        (CHECKS.to_owned(), String::new(), "no [[ecosystem]]"),
+        (
+            CHECKS.to_owned(),
+            ECOSYSTEMS.replace("\"docker\"", "\"cargo\""),
+            "listed twice",
+        ),
+        (
+            CHECKS.to_owned(),
+            ECOSYSTEMS.replace("[\"Dockerfile\"]", "[\"deploy/Dockerfile\"]"),
+            "starts with `/`",
+        ),
+    ] {
+        let refused = parse(&with_dependabot(&checks, &ecosystems)).unwrap_err();
+        assert!(refused.contains(says), "{says}: {refused}");
+    }
 }

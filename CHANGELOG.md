@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased
+
+- A standard's index (`trew/index/v4`) can declare Dependabot checks and a
+  list of package ecosystems, which scripts/write-index copies from the
+  standard's `profiles/dependabot.toml`. `trew report` judges each check
+  against `.github/dependabot.yml` and the files git tracks: an entry for
+  every implied ecosystem and folder, the declared schedule, cooldown and
+  one version group in every entry, and a security-updates group in every
+  entry of an ecosystem with security updates (ADR 12).
+  `schemas/trew-index-v4.schema.json` is the index's schema, and
+  `docs/standards-toml/dependabot.md` describes the checks.
+- An adoption map's `[[exception]]` with `paths` and no `max_words` leaves
+  those paths out of a Dependabot ecosystems check, and needs a reason.
+- trew 0.5.0 refuses a `trew/index/v4` index, so a repository moves the
+  commit it calls compliance.yml at in the pull request that writes its
+  index again. trew still reads `trew/index/v3` and `v2`.
+- trew reads YAML with serde-saphyr 3.1.0.
+
 ## 0.5.0
 
 - `trew report --out` writes `trew/compliance-report/v1`, which

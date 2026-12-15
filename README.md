@@ -103,6 +103,9 @@ Every command takes `--json`.
   of `max_words`; the next step is a folder of the same name with an
   `index.md`. These sizes never fail a run.
 - A declared [word limit](docs/standards-toml/limits.md) fails its rule.
+- A declared [Dependabot check](docs/standards-toml/dependabot.md) fails
+  its rule when `.github/dependabot.yml` lacks an entry or a key it asks
+  for.
 
 ## In CI
 

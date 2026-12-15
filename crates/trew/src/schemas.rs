@@ -62,8 +62,9 @@ pub fn standards_schema() -> Value {
         .to_value()
 }
 
-/// Returns the JSON Schema of a standard's index, `trew/index/v3`, which
+/// Returns the JSON Schema of a standard's index, `trew/index/v4`, which
 /// a repository commits and names in `[[adopt]] index`. trew still reads a
+/// `trew/index/v3` index, which has no Dependabot checks, and a
 /// `trew/index/v2` index, whose rules name no profile.
 #[must_use]
 pub fn index_schema() -> Value {

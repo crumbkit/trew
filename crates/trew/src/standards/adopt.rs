@@ -242,15 +242,18 @@ fn read_one(
         profiles,
         mut rules,
         raises,
+        leaves,
     } = adoption::read(standard, &text).map_err(invalid)?;
     if let Some((index, _)) = &index {
         let folder = path.parent().unwrap_or_else(|| Path::new(""));
         for rule in &mut rules {
             rule.pins = index.pins_of(&rule.id, folder);
             rule.limit = index.limit_of(&rule.id, folder);
+            rule.dependabot = index.dependabot_of(&rule.id, folder);
         }
     }
     adoption::apply(&raises, &mut rules).map_err(invalid)?;
+    adoption::leave_out(&leaves, &mut rules).map_err(invalid)?;
     Ok(Map {
         standard: standard.to_owned(),
         rules,

@@ -58,7 +58,7 @@ pub struct Standards {
     /// Every rule of an adopted standard that no binding measures, in the
     /// order of the standards and then of their indexes' rule ids: each
     /// that `[[opt_out]]` or `[[not_applicable]]` declares and, from a
-    /// `trew/index/v3` index, each of a profile that no map adopts and each
+    /// `trew/index/v3` or `v4` index, each of a profile that no map adopts and each
     /// of an adopted profile that nothing accounts for.
     pub unbound: Vec<Unbound>,
     /// Every group: each adopted standard, each concern group that an

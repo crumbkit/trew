@@ -13,6 +13,8 @@ mod ci_results;
 mod commands;
 #[path = "cli/declarations.rs"]
 mod declarations;
+#[path = "cli/dependabot.rs"]
+mod dependabot;
 #[path = "cli/gate.rs"]
 mod gate;
 #[path = "cli/guide.rs"]

@@ -17,7 +17,8 @@
 //!   [`Supplied::new`] build results a caller already holds.
 //! - [`judge_pins`] judges each rule that has a version [`Pin`] against
 //!   the repository's files, and gives its result. [`judge_limits`] does
-//!   the same for each rule that has a word [`Limit`].
+//!   the same for each rule that has a word [`Limit`], and
+//!   [`judge_dependabot`] for each rule that has a [`Dependabot`] check.
 //! - [`judge`] gives each rule its [`Verdict`]: from a result when one
 //!   names it, otherwise from its newest review, and for a rule of an
 //!   adopted standard that no binding measures ([`Unbound`]) from what
@@ -45,6 +46,7 @@
 //! rules that no binding measures after them.
 
 mod code;
+mod dependabot;
 mod files;
 mod git;
 mod judge;
@@ -58,6 +60,7 @@ mod standards;
 mod suites;
 
 pub use self::code::{Code, InvalidCode};
+pub use self::dependabot::{Dependabot, judge_dependabot};
 pub use self::judge::{Basis, Judged, REVIEW_WARN_DAYS, Verdict, judge};
 pub use self::limit::{Counted, CountedFile, Limit, Uncounted, judge_limits};
 pub use self::pin::{Pin, judge_pins};

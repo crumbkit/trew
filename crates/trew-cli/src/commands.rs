@@ -243,6 +243,9 @@ pub(super) fn report(
     supplied
         .found
         .extend(trew::judge_limits(&environment.dir, &standards));
+    supplied
+        .found
+        .extend(trew::judge_dependabot(&environment.dir, &standards));
     let today = environment.now.to_zoned_datetime(TimeZone::UTC).date();
     let judged = trew::judge(&standards, &supplied, today);
     let mut notes: Vec<String> = supplied

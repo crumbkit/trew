@@ -1,14 +1,16 @@
-//! A standard's index (`trew/index/v3` in its JSON Schema,
-//! `schemas/trew-index-v3.schema.json`): each rule id with the concern
+//! A standard's index (`trew/index/v4` in its JSON Schema,
+//! `schemas/trew-index-v4.schema.json`): each rule id with the concern
 //! group crumbkit/standards' bin/rule-groups gives it and the profile
 //! whose table holds it, the title of each of those groups, each version
 //! pin the standard's `profiles/pins.toml` declares, each word limit its
-//! `profiles/limits.toml` declares, and the commits it was written from. A
-//! repository that adopts a standard commits one and names it in
-//! `[[adopt]] index` (ADR 6, ADR 7). scripts/write-index writes it.
+//! `profiles/limits.toml` declares, each Dependabot check and ecosystem its
+//! `profiles/dependabot.toml` declares, and the commits it was written
+//! from. A repository that adopts a standard commits one and names it in
+//! `[[adopt]] index` (ADR 6, ADR 7, ADR 12). scripts/write-index writes it.
 //!
-//! trew still reads a `trew/index/v2` index, whose rules name no profile,
-//! so it cannot tell which rules a map's profiles adopt (ADR 11).
+//! trew still reads a `trew/index/v3` index, which has no Dependabot
+//! checks, and a `trew/index/v2` index, whose rules name no profile, so it
+//! cannot tell which rules a map's profiles adopt (ADR 11).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::io;
@@ -18,6 +20,7 @@ use schemars::JsonSchema;
 use serde::Deserialize;
 
 use super::{Inside, LOCAL_GROUP, RESERVED_GROUP, StandardsError, inside};
+use crate::dependabot::{self, Dependabot, DependabotEntry, EcosystemEntry};
 use crate::limit::{Limit, LimitEntry};
 use crate::pin::{Pin, PinEntry};
 use crate::rule::is_word;
@@ -26,7 +29,10 @@ use crate::rule::is_word;
 mod tests;
 
 /// The `schema` an index holds.
-pub(crate) const INDEX_SCHEMA: &str = "trew/index/v3";
+pub(crate) const INDEX_SCHEMA: &str = "trew/index/v4";
+
+/// The `schema` of the earlier index, which has no Dependabot checks.
+pub(crate) const INDEX_SCHEMA_V3: &str = "trew/index/v3";
 
 /// The `schema` of the earlier index, whose rules name no profile.
 pub(crate) const INDEX_SCHEMA_V2: &str = "trew/index/v2";
@@ -37,15 +43,16 @@ pub(crate) const INDEX_SCHEMA_V2: &str = "trew/index/v2";
 pub(crate) const GROUPS_REPOSITORY: &str = "crumbkit/standards";
 
 /// A standard's index as its file holds it: each rule id with `R`, which
-/// is its concern group and profile in version 3 and its concern group
-/// alone in version 2, each group's title, each pin, each word limit, and
-/// the commits it was written from.
+/// is its concern group and profile in versions 4 and 3 and its concern
+/// group alone in version 2, each group's title, each pin, each word limit,
+/// each Dependabot check and ecosystem, and the commits it was written
+/// from.
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields, bound(deserialize = "R: Deserialize<'de>"))]
-#[schemars(title = "trew/index/v3")]
+#[schemars(title = "trew/index/v4")]
 pub(crate) struct IndexFile<R> {
-    /// `trew/index/v3`.
-    #[schemars(extend("const" = "trew/index/v3"))]
+    /// `trew/index/v4`.
+    #[schemars(extend("const" = "trew/index/v4"))]
     #[expect(
         dead_code,
         reason = "parse reads `schema` from the TOML table before it reads the index"
@@ -83,9 +90,17 @@ pub(crate) struct IndexFile<R> {
     /// Each word limit, as the standard's profiles/limits.toml declares it.
     #[serde(default)]
     pub(crate) limit: Vec<LimitEntry>,
+    /// Each Dependabot check, as the standard's profiles/dependabot.toml
+    /// declares it.
+    #[serde(default)]
+    pub(crate) dependabot: Vec<DependabotEntry>,
+    /// Each Dependabot `package-ecosystem` with the files that imply it,
+    /// as the standard's profiles/dependabot.toml lists them.
+    #[serde(default)]
+    pub(crate) ecosystem: Vec<EcosystemEntry>,
 }
 
-/// One rule of a version 3 index.
+/// One rule of a version 4 or 3 index.
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct IndexedRule {
@@ -116,6 +131,10 @@ pub(crate) struct Index {
     pub(crate) pin: Vec<PinEntry>,
     /// Each word limit.
     pub(crate) limit: Vec<LimitEntry>,
+    /// Each Dependabot check.
+    pub(crate) dependabot: Vec<DependabotEntry>,
+    /// Each Dependabot ecosystem.
+    pub(crate) ecosystem: Vec<EcosystemEntry>,
     /// True for a `trew/index/v2` index, whose rules name no profile.
     pub(crate) v2: bool,
 }
@@ -147,6 +166,8 @@ impl<R> IndexFile<R> {
                 .collect(),
             pin: self.pin,
             limit: self.limit,
+            dependabot: self.dependabot,
+            ecosystem: self.ecosystem,
             v2,
         }
     }
@@ -185,6 +206,16 @@ impl Index {
             .collect()
     }
 
+    /// Returns the Dependabot check of the rule `id`, which finds
+    /// ecosystems in files under `folder`. [`parse`] has already refused a
+    /// check that does not read.
+    pub(super) fn dependabot_of(&self, id: &str, folder: &Path) -> Option<Dependabot> {
+        self.dependabot
+            .iter()
+            .find(|entry| entry.rule == id)
+            .and_then(|entry| Dependabot::from_entry(entry, &self.ecosystem, folder).ok())
+    }
+
     /// Returns the word limit of the rule `id`, which covers files under
     /// `folder`. [`parse`] has already refused a limit that does not read.
     pub(super) fn limit_of(&self, id: &str, folder: &Path) -> Option<Limit> {
@@ -195,41 +226,60 @@ impl Index {
     }
 }
 
-/// Parses `text`, an index a repository commits, of version 3 or 2,
+/// Parses `text`, an index a repository commits, of version 4, 3 or 2,
 /// refusing what its schema refuses: text that is not TOML, an index of
 /// version 1, an unknown or missing key, a commit that is not 40 lowercase
 /// hex digits, a standard, rule id, group id or profile that is not a word,
 /// a group named `local` or `groups`, a rule whose group has no title, a
 /// malformed pin, a pin of a
 /// rule the index lacks, two pins of one rule and file, a malformed limit, a
-/// limit of a rule the index lacks, two limits of one rule, and a rule with a
-/// pin and a limit.
+/// limit of a rule the index lacks, two limits of one rule, a rule with a
+/// pin and a limit, and the Dependabot checks and ecosystems that
+/// [`check_dependabot`] refuses or that an index before version 4 holds.
 pub(super) fn parse(text: &str) -> Result<Index, String> {
     let table: toml::Table = text
         .parse()
         .map_err(|error: toml::de::Error| format!("it is not an index: {}", error.message()))?;
     let not_an_index = |error: toml::de::Error| format!("it is not an index: {}", error.message());
     let index = match table.get("schema").and_then(toml::Value::as_str) {
-        Some(INDEX_SCHEMA) => toml::from_str::<IndexFile<IndexedRule>>(text)
-            .map_err(not_an_index)?
-            .into_index(false, |rule| Indexed {
-                group: rule.group,
-                profile: Some(rule.profile),
-            }),
-        Some(INDEX_SCHEMA_V2) => toml::from_str::<IndexFile<String>>(text)
-            .map_err(not_an_index)?
-            .into_index(true, |group| Indexed {
-                group,
-                profile: None,
-            }),
+        Some(schema @ (INDEX_SCHEMA | INDEX_SCHEMA_V3)) => {
+            let index = toml::from_str::<IndexFile<IndexedRule>>(text)
+                .map_err(not_an_index)?
+                .into_index(false, |rule| Indexed {
+                    group: rule.group,
+                    profile: Some(rule.profile),
+                });
+            if schema == INDEX_SCHEMA_V3
+                && !(index.dependabot.is_empty() && index.ecosystem.is_empty())
+            {
+                return Err(format!(
+                    "it is {INDEX_SCHEMA_V3} and holds [[dependabot]] or [[ecosystem]], which only {INDEX_SCHEMA} holds"
+                ));
+            }
+            index
+        }
+        Some(INDEX_SCHEMA_V2) => {
+            let index = toml::from_str::<IndexFile<String>>(text)
+                .map_err(not_an_index)?
+                .into_index(true, |group| Indexed {
+                    group,
+                    profile: None,
+                });
+            if !(index.dependabot.is_empty() && index.ecosystem.is_empty()) {
+                return Err(format!(
+                    "it is {INDEX_SCHEMA_V2} and holds [[dependabot]] or [[ecosystem]], which only {INDEX_SCHEMA} holds"
+                ));
+            }
+            index
+        }
         Some(other) => {
             return Err(format!(
-                "`schema` is {other:?}, and trew reads {INDEX_SCHEMA} and {INDEX_SCHEMA_V2}"
+                "`schema` is {other:?}, and trew reads {INDEX_SCHEMA}, {INDEX_SCHEMA_V3} and {INDEX_SCHEMA_V2}"
             ));
         }
         None => {
             return Err(format!(
-                "it has no `schema`, so it is a trew/index/v1 index, and trew reads {INDEX_SCHEMA} and {INDEX_SCHEMA_V2}"
+                "it has no `schema`, so it is a trew/index/v1 index, and trew reads {INDEX_SCHEMA}, {INDEX_SCHEMA_V3} and {INDEX_SCHEMA_V2}"
             ));
         }
     };
@@ -310,7 +360,46 @@ pub(super) fn parse(text: &str) -> Result<Index, String> {
             return Err(format!("the rule {rule} has both a pin and a limit"));
         }
     }
+    check_dependabot(&index)?;
     Ok(index)
+}
+
+/// Refuses the Dependabot checks and ecosystems of `index`: an ecosystem
+/// that [`dependabot::check_ecosystems`] refuses, a check that does not
+/// read, a check of a rule the index lacks or that has a pin or a limit,
+/// two checks of one rule or of one kind, and checks without ecosystems.
+fn check_dependabot(index: &Index) -> Result<(), String> {
+    dependabot::check_ecosystems(&index.ecosystem)?;
+    let mut rules = BTreeSet::new();
+    let mut kinds = BTreeSet::new();
+    for entry in &index.dependabot {
+        let rule = entry.rule.as_str();
+        Dependabot::from_entry(entry, &index.ecosystem, Path::new(""))?;
+        if !index.rules.contains_key(rule) {
+            return Err(format!(
+                "a dependabot check names the rule {rule}, which `[rules]` lacks"
+            ));
+        }
+        if !rules.insert(rule) {
+            return Err(format!("two dependabot checks name the rule {rule}"));
+        }
+        if !kinds.insert(entry.check) {
+            return Err(format!(
+                "two dependabot checks are of the kind that {rule} checks; keep one of each kind"
+            ));
+        }
+        if index.pin.iter().any(|pin| pin.rule == rule)
+            || index.limit.iter().any(|limit| limit.rule == rule)
+        {
+            return Err(format!(
+                "the rule {rule} has a dependabot check and a pin or a limit"
+            ));
+        }
+    }
+    if !index.dependabot.is_empty() && index.ecosystem.is_empty() {
+        return Err("it has dependabot checks and no [[ecosystem]]".to_owned());
+    }
+    Ok(())
 }
 
 /// Resolves, reads and parses the index at `path` under `root`. `at`

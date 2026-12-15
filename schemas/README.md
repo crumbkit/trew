@@ -6,10 +6,13 @@
   `[[opt_out]]` and `[[not_applicable]]`, kept as trew 0.4.0 generated it.
 - `trew-results-v1.schema.json`: a results file, generated from the
   library's types.
-- `trew-index-v3.schema.json`: a standard's index (`trew/index/v3`), with
+- `trew-index-v4.schema.json`: a standard's index (`trew/index/v4`), with
   each rule's concern group and profile, each group's title, each version
-  pin and each word limit, which a repository commits and names in
-  `[[adopt]] index`, generated from the library's types.
+  pin, each word limit, and each Dependabot check and ecosystem, which a
+  repository commits and names in `[[adopt]] index`, generated from the
+  library's types.
+- `trew-index-v3.schema.json`: the earlier index, without Dependabot
+  checks, kept as trew 0.5.0 generated it. trew still reads it.
 - `trew-index-v2.schema.json`: the earlier index, whose rules name no
   profile, kept as trew 0.4.0 generated it. trew still reads it.
 - `trew-compliance-report-v1.schema.json`: the report `trew report --out`

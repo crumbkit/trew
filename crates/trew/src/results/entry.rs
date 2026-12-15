@@ -163,6 +163,15 @@ fn check_declared(
                 ),
             ));
         }
+        if rule.dependabot.is_some() {
+            return Err((
+                "duplicate_id",
+                format!(
+                    "the rule {} has a Dependabot check, which trew report judges itself; remove the rule from the results file",
+                    entry.id
+                ),
+            ));
+        }
         if entry.text.is_some() {
             return Err((
                 "invalid",
