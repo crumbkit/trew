@@ -110,16 +110,20 @@ When a shared rule covers the pin:
    GitHub.
 
    ```sh
-   <trew>/scripts/write-index standards=<crumbkit/standards-commit> \
-     rust-standards=<rust-standards-commit> \
-     source=crumbkit/rust-standards >/tmp/index.toml &&
-     mkdir -p standards &&
-     mv /tmp/index.toml standards/rust-standards.toml
+   mkdir -p standards &&
+     index=$(mktemp standards/index.XXXXXX) &&
+     <trew>/scripts/write-index standards=<crumbkit/standards-commit> \
+       rust-standards=<rust-standards-commit> \
+       source=crumbkit/rust-standards >"$index" &&
+     mv "$index" standards/rust-standards.toml
    ```
 
-   The script writes to `/tmp/index.toml` first. The final two commands
-   run only if it succeeds, so a failed run cannot replace the index with
-   incomplete output.
+   The script writes to a new file in `standards/` first. `mktemp` gives
+   that file a name no other run uses, so two runs at the same time never
+   share it. `mv` replaces the index only if the script succeeds, so a
+   failed run cannot replace the index with incomplete output. A failed
+   run leaves the new file in `standards/`; delete it before you run the
+   command again.
 3. Name the adoption map from item 1 and the index from item 2 in an
    `[[adopt]]` table of standards.toml: `file` is the adoption map and
    `index` is the index. A new standards.toml also needs three keys, once
