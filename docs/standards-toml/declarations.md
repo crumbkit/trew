@@ -64,6 +64,11 @@ and its closing note says once what to do: "Bind each not_reported rule in
 its adoption map, or name it in [[opt_out]] or [[not_applicable]] in
 standards.toml with a reason."
 
+trew v0.4.0 and older refuse a `trew/standards/v2` file and a
+`trew/index/v3` index. A repository that calls trew's compliance.yml moves
+the workflow's commit to that of the tag v0.5.0 or a newer one in the pull
+request that adds its first declaration or writes its indexes again.
+
 A `trew/index/v2` index names no profile, so trew warns
 `trew::standards::index_v2` and reports only the declared rules of that
 standard. Write the index again with `scripts/write-index`.
