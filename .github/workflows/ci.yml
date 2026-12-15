@@ -73,6 +73,30 @@ jobs:
           TREW_COMPLIANCE_SITE="$RUNNER_TEMP/compliance-site/bin/compliance-site" \
             cargo nextest run --locked -p trew-cli --test compliance_site --ignore-default-filter
 
+  # Every trew command line in crates/trew-cli/skill/SKILL.md must parse
+  # against trew's command tree, so a change that renames a command or a
+  # flag fails here until the skill changes with it. install-action offers
+  # no cargo-crumbkit binary, so cargo builds the pinned release, the one
+  # crumbkit-standards.toml adopts. Nothing waits for it on main.
+  skill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read # actions/checkout reads the repository.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install
+      # Only a run on main saves the cache.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: install cargo-crumbkit
+        run: cargo install cargo-crumbkit --version 0.6.5 --locked
+      - name: skill check
+        run: cargo crumbkit tool-skill check --bin trew
+
   # Other tools build on the library, so each pull request compares its
   # public API with the newest published release, the highest
   # v<major>.<minor>.<patch> tag. Until trew has a release, the API may
