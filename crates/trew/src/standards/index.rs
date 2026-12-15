@@ -1,11 +1,14 @@
-//! A standard's index (`trew/index/v2` in its JSON Schema,
-//! `schemas/trew-index-v2.schema.json`): each rule id with the concern
-//! group crumbkit/standards' bin/rule-groups gives it, the title of each
-//! of those groups, each version pin the standard's `profiles/pins.toml`
-//! declares, each word limit its `profiles/limits.toml` declares, and the
-//! commits it was written from. A repository that adopts
-//! a standard commits one and names it in `[[adopt]] index` (ADR 6,
-//! ADR 7). scripts/write-index writes it.
+//! A standard's index (`trew/index/v3` in its JSON Schema,
+//! `schemas/trew-index-v3.schema.json`): each rule id with the concern
+//! group crumbkit/standards' bin/rule-groups gives it and the profile
+//! whose table holds it, the title of each of those groups, each version
+//! pin the standard's `profiles/pins.toml` declares, each word limit its
+//! `profiles/limits.toml` declares, and the commits it was written from. A
+//! repository that adopts a standard commits one and names it in
+//! `[[adopt]] index` (ADR 6, ADR 7). scripts/write-index writes it.
+//!
+//! trew still reads a `trew/index/v2` index, whose rules name no profile,
+//! so it cannot tell which rules a map's profiles adopt (ADR 11).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::io;
@@ -23,21 +26,30 @@ use crate::rule::is_word;
 mod tests;
 
 /// The `schema` an index holds.
-pub(crate) const INDEX_SCHEMA: &str = "trew/index/v2";
+pub(crate) const INDEX_SCHEMA: &str = "trew/index/v3";
+
+/// The `schema` of the earlier index, whose rules name no profile.
+pub(crate) const INDEX_SCHEMA_V2: &str = "trew/index/v2";
 
 /// The repository whose commit each index's `groups_commit` is. The index
 /// format fixes it, because crumbkit/standards holds the concern groups, so
 /// a standards set of this name takes its commit from the indexes (ADR 9).
 pub(crate) const GROUPS_REPOSITORY: &str = "crumbkit/standards";
 
-/// A standard's index: each rule id with its concern group, each group's
-/// title, each pin, each word limit, and the commits it was written from.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-#[schemars(title = "trew/index/v2")]
-pub(crate) struct Index {
-    /// `trew/index/v2`.
-    #[schemars(extend("const" = "trew/index/v2"))]
+/// A standard's index as its file holds it: each rule id with `R`, which
+/// is its concern group and profile in version 3 and its concern group
+/// alone in version 2, each group's title, each pin, each word limit, and
+/// the commits it was written from.
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields, bound(deserialize = "R: Deserialize<'de>"))]
+#[schemars(title = "trew/index/v3")]
+pub(crate) struct IndexFile<R> {
+    /// `trew/index/v3`.
+    #[schemars(extend("const" = "trew/index/v3"))]
+    #[expect(
+        dead_code,
+        reason = "parse reads `schema` from the TOML table before it reads the index"
+    )]
     pub(crate) schema: String,
     /// The standard, such as `acme-standards`, which its rules' group is
     /// and its adoption map's `schema` starts with.
@@ -60,15 +72,84 @@ pub(crate) struct Index {
     /// as `"language-version" = "Language version"`.
     #[serde(default)]
     pub(crate) groups: BTreeMap<String, String>,
-    /// Each rule id with its concern group's id.
+    /// Each rule id with its concern group's id and the profile whose
+    /// table holds it, such as
+    /// `"BASE-58" = { group = "language-version", profile = "base" }`.
     #[serde(default)]
-    pub(crate) rules: BTreeMap<String, String>,
+    pub(crate) rules: BTreeMap<String, R>,
     /// Each version pin, as the standard's profiles/pins.toml declares it.
     #[serde(default)]
     pub(crate) pin: Vec<PinEntry>,
     /// Each word limit, as the standard's profiles/limits.toml declares it.
     #[serde(default)]
     pub(crate) limit: Vec<LimitEntry>,
+}
+
+/// One rule of a version 3 index.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct IndexedRule {
+    /// The concern group's id, such as `language-version`.
+    pub(crate) group: String,
+    /// The profile whose table holds the rule, the name of its file in the
+    /// standard's `profiles/` without `.md`, such as `base`.
+    pub(crate) profile: String,
+}
+
+/// A standard's index as trew reads it, of either version.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Index {
+    /// The standard, such as `acme-standards`.
+    pub(crate) standard: String,
+    /// The repository the standard was read from.
+    pub(crate) source: String,
+    /// The standard's commit that the index was written from.
+    pub(crate) commit: String,
+    /// The commit of crumbkit/standards that wrote the concern groups.
+    pub(crate) groups_commit: String,
+    /// The title of each concern group.
+    pub(crate) groups: BTreeMap<String, String>,
+    /// Each rule id with its concern group and, from a version 3 index, its
+    /// profile.
+    pub(crate) rules: BTreeMap<String, Indexed>,
+    /// Each version pin.
+    pub(crate) pin: Vec<PinEntry>,
+    /// Each word limit.
+    pub(crate) limit: Vec<LimitEntry>,
+    /// True for a `trew/index/v2` index, whose rules name no profile.
+    pub(crate) v2: bool,
+}
+
+/// What an index says of one rule: its concern group and, from a version 3
+/// index, its profile.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Indexed {
+    /// The concern group's id.
+    pub(crate) group: String,
+    /// The profile whose table holds the rule, or `None` in a version 2
+    /// index.
+    pub(crate) profile: Option<String>,
+}
+
+impl<R> IndexFile<R> {
+    /// Returns the index with each rule's entry made by `indexed`.
+    fn into_index(self, v2: bool, indexed: impl Fn(R) -> Indexed) -> Index {
+        Index {
+            standard: self.standard,
+            source: self.source,
+            commit: self.commit,
+            groups_commit: self.groups_commit,
+            groups: self.groups,
+            rules: self
+                .rules
+                .into_iter()
+                .map(|(id, rule)| (id, indexed(rule)))
+                .collect(),
+            pin: self.pin,
+            limit: self.limit,
+            v2,
+        }
+    }
 }
 
 /// What an index says about one rule of its standard.
@@ -90,7 +171,7 @@ impl Index {
             || Lookup::Missing {
                 commit: self.commit.clone(),
             },
-            |group| Lookup::Group(group.clone()),
+            |rule| Lookup::Group(rule.group.clone()),
         )
     }
 
@@ -114,11 +195,12 @@ impl Index {
     }
 }
 
-/// Parses `text`, an index a repository commits, refusing what its schema
-/// refuses: text that is not TOML, an index of version 1, an unknown or
-/// missing key, a commit that is not 40 lowercase hex digits, a standard,
-/// rule id or group id that is not a word, a group named `local` or
-/// `groups`, a rule whose group has no title, a malformed pin, a pin of a
+/// Parses `text`, an index a repository commits, of version 3 or 2,
+/// refusing what its schema refuses: text that is not TOML, an index of
+/// version 1, an unknown or missing key, a commit that is not 40 lowercase
+/// hex digits, a standard, rule id, group id or profile that is not a word,
+/// a group named `local` or `groups`, a rule whose group has no title, a
+/// malformed pin, a pin of a
 /// rule the index lacks, two pins of one rule and file, a malformed limit, a
 /// limit of a rule the index lacks, two limits of one rule, and a rule with a
 /// pin and a limit.
@@ -126,21 +208,31 @@ pub(super) fn parse(text: &str) -> Result<Index, String> {
     let table: toml::Table = text
         .parse()
         .map_err(|error: toml::de::Error| format!("it is not an index: {}", error.message()))?;
-    match table.get("schema").and_then(toml::Value::as_str) {
-        Some(INDEX_SCHEMA) => {}
+    let not_an_index = |error: toml::de::Error| format!("it is not an index: {}", error.message());
+    let index = match table.get("schema").and_then(toml::Value::as_str) {
+        Some(INDEX_SCHEMA) => toml::from_str::<IndexFile<IndexedRule>>(text)
+            .map_err(not_an_index)?
+            .into_index(false, |rule| Indexed {
+                group: rule.group,
+                profile: Some(rule.profile),
+            }),
+        Some(INDEX_SCHEMA_V2) => toml::from_str::<IndexFile<String>>(text)
+            .map_err(not_an_index)?
+            .into_index(true, |group| Indexed {
+                group,
+                profile: None,
+            }),
         Some(other) => {
             return Err(format!(
-                "`schema` is {other:?}, and trew reads {INDEX_SCHEMA}"
+                "`schema` is {other:?}, and trew reads {INDEX_SCHEMA} and {INDEX_SCHEMA_V2}"
             ));
         }
         None => {
             return Err(format!(
-                "it has no `schema`, so it is a trew/index/v1 index, and trew reads {INDEX_SCHEMA}"
+                "it has no `schema`, so it is a trew/index/v1 index, and trew reads {INDEX_SCHEMA} and {INDEX_SCHEMA_V2}"
             ));
         }
-    }
-    let index: Index =
-        toml::from_str(text).map_err(|error| format!("it is not an index: {}", error.message()))?;
+    };
     for (key, commit) in [
         ("commit", &index.commit),
         ("groups_commit", &index.groups_commit),
@@ -167,10 +259,17 @@ pub(super) fn parse(text: &str) -> Result<Index, String> {
             return Err(format!("`[groups]` gives {group} an empty title"));
         }
     }
-    for (id, group) in &index.rules {
+    for (id, Indexed { group, profile }) in &index.rules {
         if !is_word(id) || !is_word(group) {
             return Err(format!(
                 "it maps {id:?} to {group:?}, and a rule id and a group id are each letters, digits, `.`, `_` and `-`"
+            ));
+        }
+        if let Some(profile) = profile
+            && !is_word(profile)
+        {
+            return Err(format!(
+                "it puts {id} in the profile {profile:?}, and a profile is letters, digits, `.`, `_` and `-`"
             ));
         }
         if !index.groups.contains_key(group) {

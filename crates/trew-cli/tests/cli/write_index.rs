@@ -1,4 +1,4 @@
-//! scripts/write-index, which prints the `trew/index/v2` index of one
+//! scripts/write-index, which prints the `trew/index/v3` index of one
 //! standard from a clone of it and of crumbkit/standards at named commits,
 //! or from clones it makes itself. A repository commits the index and
 //! names it in `[[adopt]] index`. Each refusal stops with 2 and prints
@@ -70,8 +70,10 @@ fn clone_with(dir: &Path, files: &[(&str, &str)]) -> String {
 }
 
 /// A folder of two clones: `standards`, whose bin/rule-groups stands in
-/// for crumbkit/standards' and puts EX-1 in `language-version` and EX-2 in
-/// `testing`, and `example-standards`, whose profiles/pins.toml pins EX-1.
+/// for crumbkit/standards' and prints the lines of the profiles it is given,
+/// and `example-standards`, whose profile `base` puts EX-1 in
+/// `language-version`, whose profile `cli` puts EX-2 in `testing`, and
+/// whose profiles/pins.toml pins EX-1.
 struct Clones {
     /// The folder that holds both clones.
     dir: tempfile::TempDir,
@@ -92,15 +94,17 @@ impl Clones {
                     "groups.toml",
                     "# The shared groups.\n\n[[group]]\nid = \"language-version\"\ntitle = \"Language version\"\n\n[[group]]\nid = \"build\"\ntitle = \"Build and lints\"\n\n[[group]]\nid = \"testing\"\ntitle = \"Tests\"\n",
                 ),
-                (
-                    "bin/rule-groups",
-                    "echo EX-1 language-version\necho EX-2 testing\n",
-                ),
+                ("bin/rule-groups", "cat \"$1\"/profiles/*.md\n"),
             ],
         );
         let example = clone_with(
             &dir.path().join("example-standards"),
-            &[("README.md", "example\n"), ("profiles/pins.toml", PINS)],
+            &[
+                ("README.md", "example\n"),
+                ("profiles/base.md", "EX-1 language-version\n"),
+                ("profiles/cli.md", "EX-2 testing\n"),
+                ("profiles/pins.toml", PINS),
+            ],
         );
         Self {
             dir,
@@ -181,7 +185,8 @@ fn validate_with(index: &str) -> serde_json::Value {
 }
 
 #[test]
-fn readable_commits_print_a_version_2_index_that_trew_reads_with_each_rules_group_title_and_pin() {
+fn readable_commits_print_a_version_3_index_that_trew_reads_with_each_rules_group_profile_title_and_pin()
+ {
     let clones = Clones::new();
     let output = clones.run(&words(&clones.readable()));
     assert_exit(&output, 0);
@@ -202,9 +207,9 @@ fn readable_commits_print_a_version_2_index_that_trew_reads_with_each_rules_grou
         index.starts_with("# Written by crumbkit/trew's scripts/write-index"),
         "{index}"
     );
-    assert!(index.contains("schema = \"trew/index/v2\""), "{index}");
+    assert!(index.contains("schema = \"trew/index/v3\""), "{index}");
     assert!(
-        index.contains("[groups]\n\"language-version\" = \"Language version\"\n\"testing\" = \"Tests\"\n\n[rules]"),
+        index.contains("[groups]\n\"language-version\" = \"Language version\"\n\"testing\" = \"Tests\"\n\n[rules]\n\"EX-1\" = { group = \"language-version\", profile = \"base\" }\n\"EX-2\" = { group = \"testing\", profile = \"cli\" }\n"),
         "{index}"
     );
     assert!(!index.contains("Build and lints"), "{index}");
@@ -276,7 +281,7 @@ fn standards_without(clones: &Clones, file: &str) -> String {
 }
 
 // The twin of the next two tests is
-// readable_commits_print_a_version_2_index_that_trew_reads_with_each_rules_group_title_and_pin,
+// readable_commits_print_a_version_3_index_that_trew_reads_with_each_rules_group_profile_title_and_pin,
 // whose standards commit holds both files.
 #[test]
 fn a_standards_commit_without_groups_toml_stops_with_2_naming_the_commit() {
@@ -550,4 +555,56 @@ fn without_a_folder_it_clones_both_repositories_from_the_base_url() {
     missing.push("source=acme/none".to_owned());
     let stderr = assert_refused(&run(&missing));
     assert!(stderr.contains("cannot clone acme/none"), "{stderr}");
+}
+
+/// Commits `files` to the example standard and runs write-index on it.
+fn run_with_example(files: &[(&str, &str)]) -> (Output, String) {
+    let clones = Clones::new();
+    let folder = clones.dir.path().join("example-standards");
+    let example = clone_with(&folder, files);
+    let output = clones.run(&[
+        &format!("standards={}", clones.standards),
+        &format!("example-standards={example}"),
+    ]);
+    (output, example)
+}
+
+#[test]
+fn a_rule_in_two_profiles_stops_with_2_naming_it_and_its_twin_in_one_profile_is_read() {
+    let (output, example) = run_with_example(&[("profiles/library.md", "EX-1 language-version\n")]);
+    let stderr = assert_refused(&output);
+    assert_eq!(
+        stderr,
+        format!(
+            "write-index: EX-1 is in two profiles of example-standards at {example}, and an index gives each rule one profile\n"
+        )
+    );
+    let (output, _) = run_with_example(&[("profiles/library.md", "EX-3 testing\n")]);
+    assert_exit(&output, 0);
+    let index = String::from_utf8(output.stdout).unwrap();
+    assert!(
+        index.contains("\"EX-3\" = { group = \"testing\", profile = \"library\" }"),
+        "{index}"
+    );
+}
+
+#[test]
+fn a_standard_without_profiles_stops_with_2_naming_its_commit() {
+    let clones = Clones::new();
+    let folder = clones.dir.path().join("example-standards");
+    for profile in ["base", "cli"] {
+        std::fs::remove_file(folder.join(format!("profiles/{profile}.md"))).unwrap();
+    }
+    let example = clone_with(&folder, &[]);
+    let output = clones.run(&[
+        &format!("standards={}", clones.standards),
+        &format!("example-standards={example}"),
+    ]);
+    let stderr = assert_refused(&output);
+    assert_eq!(
+        stderr,
+        format!(
+            "write-index: example-standards at {example} has no profiles/*.md; name a commit of example-standards that has profiles\n"
+        )
+    );
 }

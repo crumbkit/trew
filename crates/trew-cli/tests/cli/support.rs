@@ -117,16 +117,12 @@ pub(crate) fn normalized(mut report: Value) -> Value {
     report
 }
 
-/// Fails with every place where `report` breaks the rules/report/v3 schema.
+/// Fails with every place where `report` breaks the trew/report/v1 schema.
 pub(crate) fn assert_valid_report(report: &Value) {
-    let mut schema = json_file(Path::new(concat!(
+    let schema = json_file(Path::new(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../schemas/rules-report-v3.schema.json"
+        "/../../schemas/trew-report-v1.schema.json"
     )));
-    // Board's schema asks for a bare version number; trew writes
-    // `trew <version>`, which compliance-site shows as it is.
-    schema["$defs"]["BoardRead"]["properties"]["version"]["pattern"] =
-        Value::from("^trew [0-9]+(\\.[0-9]+)*$");
     let validator = jsonschema::validator_for(&schema).unwrap();
     let problems: Vec<String> = validator
         .iter_errors(report)

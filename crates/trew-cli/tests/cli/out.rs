@@ -11,7 +11,7 @@ use crate::support::{
 };
 
 #[test]
-fn the_report_matches_boards_rules_report_v3_schema_but_for_the_program_name() {
+fn the_report_matches_the_trew_report_v1_schema() {
     let dir = fixture_repository();
     assert_exit(
         &trew(
@@ -57,7 +57,7 @@ fn a_write_that_fails_leaves_the_earlier_report_and_exits_with_1_and_its_writabl
     );
     assert_eq!(
         json_file(&out.join("report.json"))["$type"],
-        "rules/report/v3"
+        "trew/report/v1"
     );
 }
 

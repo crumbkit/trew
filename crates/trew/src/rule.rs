@@ -163,6 +163,81 @@ impl Group {
     }
 }
 
+/// A rule of an adopted standard that no binding measures: one that
+/// standards.toml declares opted out or not applicable, one of a profile
+/// that the map does not adopt, or one of an adopted profile that nothing
+/// accounts for. Only a standard whose index is `trew/index/v3` gives the
+/// last two, because only that index names each rule's profile.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct Unbound {
+    /// The rule's standard, such as `acme-standards`.
+    pub group: String,
+    /// The rule's id within its standard, such as `BASE-50`.
+    pub id: String,
+    /// The concern group that the standard's index names for it, if any.
+    pub concern: Option<String>,
+    /// What accounts for the rule, if anything.
+    pub stance: Stance,
+}
+
+/// What accounts for a rule that no binding measures.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum Stance {
+    /// standards.toml's `[[opt_out]]`: the repository decided not to meet
+    /// the rule.
+    OptedOut(Declaration),
+    /// standards.toml's `[[not_applicable]]`, or a profile that the map
+    /// does not adopt: the rule does not apply to the repository.
+    NotApplicable(Declaration),
+    /// Nothing: the rule is in a profile the map adopts, and no binding,
+    /// opt-out or not-applicable entry names it.
+    NotReported,
+}
+
+/// Why a rule is opted out or not applicable, and who said so.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct Declaration {
+    /// Why, as one or more sentences.
+    pub reason: String,
+    /// A decision or an issue that records it, as an https address.
+    pub link: Option<String>,
+    /// Who declared it.
+    pub by: DeclaredBy,
+}
+
+/// Who declared a rule opted out or not applicable.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum DeclaredBy {
+    /// An entry of standards.toml.
+    StandardsToml,
+    /// trew, because the map adopts no profile that holds the rule.
+    Profile,
+}
+
+impl Unbound {
+    /// Returns the rule's full name, `<group>/<id>`.
+    #[must_use]
+    pub fn name(&self) -> String {
+        format!("{}/{}", self.group, self.id)
+    }
+}
+
+impl DeclaredBy {
+    /// Returns the `declared_by` that a `trew/report/v1` rule holds:
+    /// `standards.toml` or `profile`.
+    #[must_use]
+    pub const fn word(self) -> &'static str {
+        match self {
+            Self::StandardsToml => "standards.toml",
+            Self::Profile => "profile",
+        }
+    }
+}
+
 /// Returns true when `text` can be a rule's id or a group's name: an ASCII
 /// letter or digit, then ASCII letters, digits, `.`, `_` and `-`.
 pub(crate) fn is_word(text: &str) -> bool {

@@ -1,9 +1,10 @@
 //! [`judge`], which gives each rule its [`Verdict`]: from a results file
-//! when one names the rule, and otherwise from the rule's newest review.
+//! when one names the rule, otherwise from the rule's newest review, and
+//! for a rule no binding measures from what accounts for it.
 
 use jiff::civil::Date;
 
-use crate::{Code, Counted, Outcome, Reviewed, Standards, Supplied};
+use crate::{Code, Counted, Declaration, Outcome, Reviewed, Stance, Standards, Supplied};
 
 #[cfg(test)]
 mod tests;
@@ -12,8 +13,8 @@ mod tests;
 /// review.
 pub const REVIEW_WARN_DAYS: i64 = 14;
 
-/// What the report says about one rule, worst first. rules/report/v3 has
-/// more results than trew gives, so a later release may add a verdict.
+/// What the report says about one rule, worst first. The report has more
+/// results than trew gives, so a later release may add a verdict.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[non_exhaustive]
 pub enum Verdict {
@@ -24,11 +25,19 @@ pub enum Verdict {
     /// No results file names the rule, and its newest review is older than
     /// its maximum age.
     Stale,
+    /// The rule is in a profile that the map adopts, and no binding, opt-out
+    /// or not-applicable entry names it.
+    NotReported,
     /// No results file names the rule, and nobody has reviewed it.
     NoRun,
     /// A results file says the rule passes, or its newest review is in
     /// date.
     Within,
+    /// standards.toml's `[[opt_out]]` names the rule.
+    OptedOut,
+    /// standards.toml's `[[not_applicable]]` names the rule, or it is in a
+    /// profile that the map does not adopt.
+    NotApplicable,
 }
 
 /// What a verdict rests on.
@@ -51,6 +60,11 @@ pub enum Basis {
         /// long. The rule is judged as the date says, and the row warns.
         after_today: bool,
     },
+    /// No binding measures the rule, and a declaration says why: an entry
+    /// of standards.toml, or a profile that the map does not adopt.
+    Declared(Declaration),
+    /// No binding measures the rule, and nothing accounts for it.
+    Unaccounted,
 }
 
 /// One rule with its verdict.
@@ -64,10 +78,11 @@ pub struct Judged {
     /// The concern group the rule also belongs to, as [`crate::Rule`]'s
     /// `concern` says; `None` for a rule a results file supplies.
     pub concern: Option<String>,
-    /// What the rule requires.
+    /// What the rule requires, or empty for a rule that no binding
+    /// measures, whose text trew does not hold.
     pub text: String,
     /// How the rule is checked, as standards.toml says, or `None` for a
-    /// rule of a `[[group]]`.
+    /// rule of a `[[group]]` and a rule that no binding measures.
     pub check: Option<String>,
     /// What the report says.
     pub verdict: Verdict,
@@ -79,16 +94,30 @@ pub struct Judged {
 }
 
 impl Verdict {
-    /// Returns the `result` that a `rules/report/v3` rule holds.
+    /// Returns the `result` that a `trew/report/v1` rule holds.
     #[must_use]
     pub const fn word(self) -> &'static str {
         match self {
             Self::Over => "over",
             Self::Unreadable => "unreadable",
             Self::Stale => "stale",
+            Self::NotReported => "not_reported",
             Self::NoRun => "no_run",
             Self::Within => "within",
+            Self::OptedOut => "opted_out",
+            Self::NotApplicable => "not_applicable",
         }
+    }
+
+    /// Returns true for a verdict of a rule that no binding measures:
+    /// `NotReported`, `OptedOut` and `NotApplicable`, which
+    /// `rules/report/v3` cannot write.
+    #[must_use]
+    pub const fn is_unbound(self) -> bool {
+        matches!(
+            self,
+            Self::NotReported | Self::OptedOut | Self::NotApplicable
+        )
     }
 }
 
@@ -104,7 +133,10 @@ impl Judged {
     pub const fn code(&self) -> Option<&Code> {
         match &self.basis {
             Basis::Result(Outcome::NotRun { code, .. }) => Some(code),
-            Basis::Result(Outcome::Pass | Outcome::Fail { .. }) | Basis::Review { .. } => None,
+            Basis::Result(Outcome::Pass | Outcome::Fail { .. })
+            | Basis::Review { .. }
+            | Basis::Declared(_)
+            | Basis::Unaccounted => None,
         }
     }
 
@@ -132,8 +164,10 @@ impl Judged {
     }
 }
 
-/// Returns each rule of `standards` and each rule that `supplied` adds to a
-/// `[[group]]`, with its verdict on `today`, in the order of the groups.
+/// Returns each rule of `standards`, each rule that `supplied` adds to a
+/// `[[group]]`, and each rule of `standards` that no binding measures, with
+/// its verdict on `today`, in the order of the groups. A results file that
+/// names a rule no binding measures does not change its verdict.
 #[must_use]
 pub fn judge(standards: &Standards, supplied: &Supplied, today: Date) -> Vec<Judged> {
     let mut judged = Vec::new();
@@ -169,6 +203,31 @@ pub fn judge(standards: &Standards, supplied: &Supplied, today: Date) -> Vec<Jud
                 id: found.id.clone(),
                 concern: None,
                 text: found.text.clone().unwrap_or_default(),
+                check: None,
+                verdict,
+                basis,
+                counted: None,
+            });
+        }
+        for rule in standards
+            .unbound
+            .iter()
+            .filter(|rule| rule.group == group.name)
+        {
+            let (verdict, basis) = match &rule.stance {
+                Stance::OptedOut(declaration) => {
+                    (Verdict::OptedOut, Basis::Declared(declaration.clone()))
+                }
+                Stance::NotApplicable(declaration) => {
+                    (Verdict::NotApplicable, Basis::Declared(declaration.clone()))
+                }
+                Stance::NotReported => (Verdict::NotReported, Basis::Unaccounted),
+            };
+            judged.push(Judged {
+                group: rule.group.clone(),
+                id: rule.id.clone(),
+                concern: rule.concern.clone(),
+                text: String::new(),
                 check: None,
                 verdict,
                 basis,

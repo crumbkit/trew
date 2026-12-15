@@ -1,14 +1,25 @@
 # Schemas
 
-- `trew-standards-v1.schema.json`: standards.toml, generated from the
+- `trew-standards-v2.schema.json`: standards.toml, generated from the
   library's types.
+- `trew-standards-v1.schema.json`: the earlier standards.toml, without
+  `[[opt_out]]` and `[[not_applicable]]`, kept as trew 0.4.0 generated it.
 - `trew-results-v1.schema.json`: a results file, generated from the
   library's types.
-- `trew-index-v2.schema.json`: a standard's index (`trew/index/v2`), with
-  each rule's concern group, each group's title, each version pin and each
-  word limit, which a repository commits and names in `[[adopt]] index`, generated
-  from the library's types.
-- `rules-report-v3.schema.json`: the report trew writes, copied from
+- `trew-index-v3.schema.json`: a standard's index (`trew/index/v3`), with
+  each rule's concern group and profile, each group's title, each version
+  pin and each word limit, which a repository commits and names in
+  `[[adopt]] index`, generated from the library's types.
+- `trew-index-v2.schema.json`: the earlier index, whose rules name no
+  profile, kept as trew 0.4.0 generated it. trew still reads it.
+- `trew-report-v1.schema.json`: the report trew writes (`trew/report/v1`):
+  the copy of `rules/report/v3` below with trew's id, `board.version` as
+  `trew <version>`, the results `not_reported`, `opted_out` and
+  `not_applicable`, each rule's `reason`, `link` and `declared_by`, and a
+  group's counts of the three results. `crates/trew/tests/schemas.rs`
+  writes it from that copy.
+- `rules-report-v3.schema.json`: the report trew wrote before 0.5.0,
+  which `trew-report-v1.schema.json` extends, copied from
   crates/board-plugin-rules/types/rules/report/v3.schema.json in
   crumbkit/board at commit ea6782a0908978e2e747b4d766fa9998a9203075. trew
   writes `board.version` as `trew <version>`, which this schema's pattern

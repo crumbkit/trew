@@ -24,7 +24,7 @@ const SIZE_1: &str = "/rules/size-standards/SIZE-1";
 /// Returns the index of `size-standards` with `limits` after its rules.
 fn index_with(limits: &str) -> String {
     format!(
-        "schema = \"trew/index/v2\"\nstandard = \"size-standards\"\nsource = \"acme/size-standards\"\ncommit = \"1111111111111111111111111111111111111111\"\ngroups_commit = \"2222222222222222222222222222222222222222\"\n\n[groups]\n\"size\" = \"Size limits\"\n\n[rules]\n\"SIZE-1\" = \"size\"\n\"SIZE-2\" = \"size\"\n\n{limits}"
+        "schema = \"trew/index/v3\"\nstandard = \"size-standards\"\nsource = \"acme/size-standards\"\ncommit = \"1111111111111111111111111111111111111111\"\ngroups_commit = \"2222222222222222222222222222222222222222\"\n\n[groups]\n\"size\" = \"Size limits\"\n\n[rules]\n\"SIZE-1\" = {{ group = \"size\", profile = \"base\" }}\n\"SIZE-2\" = {{ group = \"size\", profile = \"base\" }}\n\n{limits}"
     )
 }
 

@@ -11,6 +11,8 @@
 mod ci_results;
 #[path = "cli/commands.rs"]
 mod commands;
+#[path = "cli/declarations.rs"]
+mod declarations;
 #[path = "cli/gate.rs"]
 mod gate;
 #[path = "cli/guide.rs"]

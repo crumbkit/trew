@@ -50,7 +50,7 @@ fn guide_block(language: &str, first_line: &str) -> String {
 
 /// The guide's standards.toml example.
 fn guide_standards() -> String {
-    guide_block("toml", "schema = \"trew/standards/v1\"")
+    guide_block("toml", "schema = \"trew/standards/v2\"")
 }
 
 /// The smallest adoption map, as the guide shows it.
@@ -60,7 +60,7 @@ fn guide_adoption_map() -> String {
 
 /// The smallest index, as the guide shows it.
 fn guide_index() -> String {
-    guide_block("toml", "schema = \"trew/index/v2\"")
+    guide_block("toml", "schema = \"trew/index/v3\"")
 }
 
 /// The `[[adopt]]` table of the guide's example, which a team that adopts

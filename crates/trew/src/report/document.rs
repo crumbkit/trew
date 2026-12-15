@@ -1,13 +1,16 @@
-//! The `rules/report/v3` document: the subset of Board's rules report that
-//! compliance-site's build reads, so the compliance page builds from
-//! trew's output unchanged.
+//! The report documents: `trew/report/v1`, which `trew report --out` writes,
+//! and `rules/report/v3`, the subset of Board's rules report that
+//! compliance-site 0.2 reads. `trew/report/v1` is `rules/report/v3` with
+//! three more results, `not_reported`, `opted_out` and `not_applicable`,
+//! and each rule's `reason`, `link` and `declared_by`. Its id is trew's own
+//! because Board owns `rules/report/v3` (ADR 11).
 
 use jiff::Timestamp;
 use serde_json::{Map, Value, json};
 
 use self::budget::Budget;
 use self::suites::Counts;
-use crate::{About, Judged, JudgedSuite, Standards};
+use crate::{About, Basis, Judged, JudgedSuite, Standards};
 
 mod budget;
 mod suites;
@@ -17,8 +20,12 @@ mod tests;
 /// The root of the rule set every report names, `imposed.root`.
 pub(crate) const IMPOSED_ROOT: &str = "/rules";
 
-/// The words a group counts its members by, in the report's order.
-const RESULTS: [&str; 14] = [
+/// The `$type` of the report `trew report --out` writes.
+pub(crate) const TREW_REPORT_V1: &str = "trew/report/v1";
+
+/// The words a group counts its members by in `rules/report/v3`, in the
+/// report's order.
+const RESULTS_V3: [&str; 14] = [
     "within",
     "over",
     "behind",
@@ -35,9 +42,67 @@ const RESULTS: [&str; 14] = [
     "unreadable",
 ];
 
-/// Returns the `rules/report/v3` subset that compliance-site reads, as
+/// The words that `trew/report/v1` adds to [`RESULTS_V3`].
+const RESULTS_ADDED: [&str; 3] = ["not_reported", "opted_out", "not_applicable"];
+
+/// The two documents, which share every field but what `trew/report/v1`
+/// adds.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Format {
+    /// `rules/report/v3`, which leaves out each rule no binding measures.
+    RulesV3,
+    /// `trew/report/v1`.
+    TrewV1,
+}
+
+impl Format {
+    /// Returns the document's `$type`.
+    const fn type_id(self) -> &'static str {
+        match self {
+            Self::RulesV3 => "rules/report/v3",
+            Self::TrewV1 => TREW_REPORT_V1,
+        }
+    }
+
+    /// Returns the words a group counts its members by.
+    fn results(self) -> impl Iterator<Item = &'static str> {
+        let added: &[&str] = match self {
+            Self::RulesV3 => &[],
+            Self::TrewV1 => &RESULTS_ADDED,
+        };
+        RESULTS_V3.into_iter().chain(added.iter().copied())
+    }
+}
+
+/// Returns the `trew/report/v1` document that compliance-site 0.3 builds
+/// its page from, as JSON text ending in a newline, for the rules `judged`
+/// and the `suites` of `standards` and the facts `about` of the run.
+///
+/// It is the document [`rules_report_v3`] describes, with these changes.
+/// `$type` is `trew/report/v1`. A rule that no binding measures has the
+/// result `not_reported`, `opted_out` or `not_applicable`, a null
+/// `requirement`, and is in its standard's group and its concern group.
+/// Every rule has `reason`, `link` and `declared_by`: for an opted-out or
+/// not-applicable rule, the reason, the link or null, and
+/// `standards.toml` or `profile`; for any other rule, null. A group counts
+/// the three results too. A `not_reported` member makes the group `stale`
+/// unless something worse does, and a group whose rules are all opted out or
+/// not applicable, with no suite, is `not_reached`.
+#[must_use]
+pub fn trew_report_v1(
+    about: &About,
+    standards: &Standards,
+    judged: &[Judged],
+    suites: &[JudgedSuite],
+) -> Vec<u8> {
+    bytes(&document(Format::TrewV1, about, standards, judged, suites))
+}
+
+/// Returns the `rules/report/v3` subset that compliance-site 0.2 reads, as
 /// JSON text ending in a newline, for the rules `judged` and the `suites`
-/// of `standards` and the facts `about` of the run.
+/// of `standards` and the facts `about` of the run. It leaves out each rule
+/// that no binding measures, because `rules/report/v3` has no result for
+/// it; [`trew_report_v1`] writes them.
 ///
 /// Each rule is `/rules/<group>/<id>`, from the imposed set; its `result` is
 /// `within`, `over`, `unreadable`, `stale` or `no_run`. A rule with a word
@@ -63,28 +128,48 @@ const RESULTS: [&str; 14] = [
 /// `board.rules_commit` is [`Standards::set_commit`]. Every other field is
 /// empty, zero or null.
 #[must_use]
+#[deprecated(
+    since = "0.5.0",
+    note = "trew writes trew/report/v1, which trew_report_v1 returns; compliance-site 0.3 reads it"
+)]
 pub fn rules_report_v3(
     about: &About,
     standards: &Standards,
     judged: &[Judged],
     suites: &[JudgedSuite],
 ) -> Vec<u8> {
+    let measured: Vec<Judged> = judged
+        .iter()
+        .filter(|rule| !rule.verdict.is_unbound())
+        .cloned()
+        .collect();
+    bytes(&document(
+        Format::RulesV3,
+        about,
+        standards,
+        &measured,
+        suites,
+    ))
+}
+
+/// Returns `document` as pretty JSON text ending in a newline.
+fn bytes(document: &Value) -> Vec<u8> {
     // Serializing a `Value` cannot fail: every key is a string.
-    let mut bytes =
-        serde_json::to_vec_pretty(&document(about, standards, judged, suites)).unwrap_or_default();
+    let mut bytes = serde_json::to_vec_pretty(document).unwrap_or_default();
     bytes.push(b'\n');
     bytes
 }
 
-/// Returns the report's document.
+/// Returns the report's document in `format`.
 fn document(
+    format: Format,
     about: &About,
     standards: &Standards,
     judged: &[Judged],
     suites: &[JudgedSuite],
 ) -> Value {
     json!({
-        "$type": "rules/report/v3",
+        "$type": format.type_id(),
         "generated": time(about.generated),
         "repository": {
             "name": about.repository,
@@ -104,8 +189,8 @@ fn document(
             "commit": run.commit,
         })),
         "imposed": { "root": IMPOSED_ROOT },
-        "rules": judged.iter().map(rule).collect::<Vec<_>>(),
-        "groups": groups(standards, judged, suites),
+        "rules": judged.iter().map(|judged| rule(format, judged)).collect::<Vec<_>>(),
+        "groups": groups(format, standards, judged, suites),
         "suites": suites.iter().map(|judged| suites::suite(about, judged)).collect::<Vec<_>>(),
         "drift": { "extra": [], "differs": [], "not_reached": [] },
         "refused": [],
@@ -117,18 +202,19 @@ fn time(at: Timestamp) -> String {
     format!("{at:.0}")
 }
 
-/// Returns the report's row of `result`.
-fn rule(result: &Judged) -> Value {
+/// Returns the report's row of `result` in `format`.
+fn rule(format: Format, result: &Judged) -> Value {
     let code = result.code().map(|code| code.as_str().to_owned());
     let budget = Budget::of(result);
-    json!({
+    let requirement = (!result.verdict.is_unbound()).then_some(&result.text);
+    let mut row = json!({
         "id": format!("{IMPOSED_ROOT}/{}/{}", result.group, result.id),
         "source": "imposed",
         "groups": std::iter::once(&result.group)
             .chain(&result.concern)
             .map(|name| group_id(name))
             .collect::<Vec<_>>(),
-        "requirement": result.text,
+        "requirement": requirement,
         "purpose": Value::Null,
         "kind": "standing",
         "show": "failing",
@@ -155,7 +241,28 @@ fn rule(result: &Judged) -> Value {
             "over_level": 0, "too_deep": 0, "unreached": 0, "broken_links": 0,
         },
         "zero": Value::Null,
-    })
+    });
+    if format == Format::TrewV1
+        && let Value::Object(fields) = &mut row
+    {
+        let declaration = match &result.basis {
+            Basis::Declared(declaration) => Some(declaration),
+            Basis::Result(_) | Basis::Review { .. } | Basis::Unaccounted => None,
+        };
+        fields.insert(
+            "reason".to_owned(),
+            json!(declaration.map(|declared| &declared.reason)),
+        );
+        fields.insert(
+            "link".to_owned(),
+            json!(declaration.and_then(|declared| declared.link.as_ref())),
+        );
+        fields.insert(
+            "declared_by".to_owned(),
+            json!(declaration.map(|declared| declared.by.word())),
+        );
+    }
+    row
 }
 
 /// Returns the path of the group `name`.
@@ -163,15 +270,20 @@ fn group_id(name: &str) -> String {
     format!("{IMPOSED_ROOT}/groups/{name}")
 }
 
-/// Returns each group's row, with its counts and the state they roll up
-/// to.
-fn groups(standards: &Standards, judged: &[Judged], suites: &[JudgedSuite]) -> Vec<Value> {
+/// Returns each group's row in `format`, with its counts and the state
+/// they roll up to.
+fn groups(
+    format: Format,
+    standards: &Standards,
+    judged: &[Judged],
+    suites: &[JudgedSuite],
+) -> Vec<Value> {
     standards
         .groups
         .iter()
         .map(|group| {
             let mut counts = Map::new();
-            for word in RESULTS {
+            for word in format.results() {
                 let count = judged
                     .iter()
                     .filter(|rule| {
@@ -184,12 +296,20 @@ fn groups(standards: &Standards, judged: &[Judged], suites: &[JudgedSuite]) -> V
             }
             let count = |word: &str| counts.get(word).and_then(Value::as_u64).unwrap_or(0);
             let suites = Counts::of(&group.name, suites);
-            let members: u64 = RESULTS.iter().map(|word| count(word)).sum();
+            // An opted-out or not-applicable rule does not reach the
+            // repository, so it never makes a group passing.
+            let members: u64 = format
+                .results()
+                .filter(|word| !["opted_out", "not_applicable"].contains(word))
+                .map(count)
+                .sum();
             let state = if count("over") > 0 || suites.fail > 0 {
                 "failing"
             } else if count("unreadable") > 0 {
                 "unreadable"
-            } else if count("stale") + count("no_run") > 0 || suites.no_run > 0 {
+            } else if count("stale") + count("no_run") + count("not_reported") > 0
+                || suites.no_run > 0
+            {
                 "stale"
             } else if members > 0 || suites.pass > 0 {
                 "passing"

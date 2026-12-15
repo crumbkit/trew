@@ -3,7 +3,7 @@
 use jiff::civil::Date;
 use schemars::JsonSchema;
 use serde::Serialize;
-use trew::{Basis, Counted, Judged, Outcome, REVIEW_WARN_DAYS, Verdict};
+use trew::{Basis, Counted, DeclaredBy, Judged, Outcome, REVIEW_WARN_DAYS, Verdict};
 
 mod limit;
 #[cfg(test)]
@@ -23,18 +23,20 @@ pub(crate) const LINE_CHARS: usize = 200;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum State {
-    /// A results file, a version pin or a word limit says the rule fails:
-    /// `over` in the report.
+    /// A results file, a version pin or a word limit says the rule fails.
     Failing,
-    /// A results file says the rule could not be judged, or trew could not
-    /// count the files of its word limit: `unreadable`.
+    /// The rule could not be judged.
     NotReadable,
-    /// The rule's review is out of date, or nobody has reviewed it and no
-    /// results file names it: `stale` or `no_run`.
+    /// The rule's review is out of date, or it has none and no result.
     Stale,
-    /// A results file, a version pin or a word limit says the rule passes,
-    /// or its review is in date: `within`.
+    /// Nothing accounts for a rule of an adopted profile.
+    NotReported,
+    /// The rule passes, or its review is in date.
     Current,
+    /// `[[opt_out]]` names the rule.
+    OptedOut,
+    /// `[[not_applicable]]` names the rule, or no map adopts its profile.
+    NotApplicable,
 }
 
 /// One rule as `trew report` prints it. `--json` prints every field, so a
@@ -43,9 +45,8 @@ pub enum State {
 #[non_exhaustive]
 #[row(whole)]
 pub struct ReportRow {
-    /// `failing`, `not_readable`, `stale` or `current`. With --gate, a
-    /// `failing` or `not_readable` row makes the command exit with 1.
-    /// Without it, no state changes the exit code.
+    /// The rule's state. With --gate, a `failing` or `not_readable` row
+    /// exits with 1.
     #[row(column, problem_by = ReportRow::stops)]
     pub state: State,
     /// The rule's full name, such as `local/readme`.
@@ -159,7 +160,10 @@ fn row(rule: &Judged, today: Date, gated: bool) -> ReportRow {
         Verdict::Over => State::Failing,
         Verdict::Unreadable => State::NotReadable,
         Verdict::Stale | Verdict::NoRun => State::Stale,
+        Verdict::NotReported => State::NotReported,
         Verdict::Within => State::Current,
+        Verdict::OptedOut => State::OptedOut,
+        Verdict::NotApplicable => State::NotApplicable,
         // A verdict a later trew adds shows as stale until this match names
         // it, since stale asks the reader to look again.
         _ => State::Stale,
@@ -221,16 +225,39 @@ fn row(rule: &Judged, today: Date, gated: bool) -> ReportRow {
             };
             (detail, lines, *days_left)
         }
+        Basis::Declared(declaration) => {
+            let by = if declaration.by == DeclaredBy::Profile {
+                "trew"
+            } else {
+                "standards.toml"
+            };
+            let mut lines = vec![format!("Declared by {by}.")];
+            lines.extend(declaration.link.iter().map(|link| format!("Link: {link}")));
+            (declaration.reason.clone(), lines, None)
+        }
+        Basis::Unaccounted => (
+            "no binding, [[opt_out]] or [[not_applicable]] entry names it".to_owned(),
+            vec![
+                "Bind it in its adoption map, or add to standards.toml:".to_owned(),
+                "[[opt_out]]".to_owned(),
+                format!("rule = \"{}\"", rule.name()),
+                "reason = \"<why>\"".to_owned(),
+            ],
+            None,
+        ),
         _ => (String::new(), Vec::new(), None),
     };
     let warning = state == State::Current && (rule.review_ends_soon() || rule.review_after_today());
     ReportRow {
         state,
         rule: rule.name(),
-        check: rule
-            .check
-            .clone()
-            .unwrap_or_else(|| "supplied by a results file".to_owned()),
+        check: rule.check.clone().unwrap_or_else(|| {
+            if rule.verdict.is_unbound() {
+                "no binding measures it".to_owned()
+            } else {
+                "supplied by a results file".to_owned()
+            }
+        }),
         detail: cut(detail),
         lines: lines.into_iter().map(cut).collect(),
         days_left,

@@ -1,6 +1,6 @@
 //! The serde types of standards.toml, and the parse that names the line of
 //! the first thing it refuses. The types also describe the file's JSON
-//! Schema, `schemas/trew-standards-v1.schema.json`.
+//! Schema, `schemas/trew-standards-v2.schema.json`.
 
 use std::path::Path;
 
@@ -8,16 +8,22 @@ use schemars::JsonSchema;
 use serde::Deserialize;
 use toml::Spanned;
 
-use super::{STANDARDS_SCHEMA, StandardsError};
+use super::{STANDARDS_SCHEMA, STANDARDS_SCHEMA_V1, StandardsError};
 
-/// standards.toml (`trew/standards/v1`): the standards one repository
-/// declares. trew lints it and runs nothing it names.
+/// standards.toml (`trew/standards/v2`): the standards one repository
+/// declares. trew lints it and runs nothing it names. trew also reads
+/// `trew/standards/v1`, which has no `[[opt_out]]` and no
+/// `[[not_applicable]]`.
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
-#[schemars(title = "trew/standards/v1")]
+#[schemars(title = "trew/standards/v2")]
 pub(crate) struct File {
-    /// `trew/standards/v1`.
-    #[schemars(with = "String", extend("const" = "trew/standards/v1"))]
+    /// `trew/standards/v2`, or `trew/standards/v1` for a file without
+    /// `[[opt_out]]` and `[[not_applicable]]`.
+    #[schemars(
+        with = "String",
+        extend("enum" = ["trew/standards/v1", "trew/standards/v2"])
+    )]
     pub(super) schema: Spanned<String>,
     /// The repository's name on the compliance page, an owner and a name
     /// in lowercase, such as `acme/widgets`.
@@ -51,6 +57,34 @@ pub(crate) struct File {
     #[serde(default)]
     #[schemars(with = "Vec<SuiteEntry>")]
     pub(super) suite: Vec<Spanned<SuiteEntry>>,
+    /// Each rule of an adopted profile that the repository decided not to
+    /// meet, with why. The report gives it the result `opted_out`.
+    #[serde(default)]
+    #[schemars(with = "Vec<DeclarationEntry>")]
+    pub(super) opt_out: Vec<Spanned<DeclarationEntry>>,
+    /// Each rule of an adopted profile that does not apply to the
+    /// repository, where trew cannot tell by itself, with why. The report
+    /// gives it the result `not_applicable`.
+    #[serde(default)]
+    #[schemars(with = "Vec<DeclarationEntry>")]
+    pub(super) not_applicable: Vec<Spanned<DeclarationEntry>>,
+}
+
+/// One `[[opt_out]]` or `[[not_applicable]]` entry.
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub(super) struct DeclarationEntry {
+    /// The full name of a rule of a profile that an adopted map adopts,
+    /// such as `acme-standards/BASE-50`. A rule a map binds cannot also be
+    /// declared, and a rule is declared once.
+    pub(super) rule: String,
+    /// Why, from 1 to 1,000 characters. The compliance page shows it.
+    #[schemars(length(min = 1, max = 1000))]
+    pub(super) reason: String,
+    /// A decision or an issue that records it, as an https address.
+    #[serde(default)]
+    #[schemars(regex(pattern = r"^https://\S+$"))]
+    pub(super) link: Option<String>,
 }
 
 /// The `[layout]` table: where plans, ADRs and docs live, and the size at
@@ -201,14 +235,34 @@ pub(super) fn parse(text: &str, name: &Path) -> Result<File, StandardsError> {
         let line = error.span().map(|span| line_of(text, span.start));
         StandardsError::new("invalid", name, line, error.message().to_owned())
     })?;
-    if file.schema.get_ref() != STANDARDS_SCHEMA {
+    let schema = file.schema.get_ref();
+    if schema != STANDARDS_SCHEMA && schema != STANDARDS_SCHEMA_V1 {
         return Err(StandardsError::new(
             "invalid",
             name,
             Some(line_of(text, file.schema.span().start)),
             format!(
-                "`schema` is {:?}, and trew reads {STANDARDS_SCHEMA}",
-                file.schema.get_ref()
+                "`schema` is {schema:?}, and trew reads {STANDARDS_SCHEMA} and {STANDARDS_SCHEMA_V1}"
+            ),
+        ));
+    }
+    if schema == STANDARDS_SCHEMA_V1
+        && let Some((table, entry)) = file
+            .opt_out
+            .first()
+            .map(|entry| ("opt_out", entry))
+            .or_else(|| {
+                file.not_applicable
+                    .first()
+                    .map(|entry| ("not_applicable", entry))
+            })
+    {
+        return Err(StandardsError::new(
+            "invalid",
+            name,
+            Some(line_of(text, entry.span().start)),
+            format!(
+                "`[[{table}]]` needs `schema = \"{STANDARDS_SCHEMA}\"`; {STANDARDS_SCHEMA_V1} has no {table}"
             ),
         ));
     }

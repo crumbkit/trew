@@ -19,10 +19,10 @@ const GROUPS_COMMIT: &str = "2222222222222222222222222222222222222222";
 const INDEX_PATH: &str = "standards/example-standards.toml";
 
 /// Returns an index of `standard` whose `[rules]` are `rules`, each a rule
-/// id and its concern group.
+/// id and its concern group, all in the profile `base`.
 fn index_of(standard: &str, rules: &[(&str, &str)]) -> String {
     let mut text = format!(
-        "schema = \"trew/index/v2\"\nstandard = \"{standard}\"\nsource = \"acme/{standard}\"\ncommit = \"{COMMIT}\"\ngroups_commit = \"{GROUPS_COMMIT}\"\n\n[groups]\n"
+        "schema = \"trew/index/v3\"\nstandard = \"{standard}\"\nsource = \"acme/{standard}\"\ncommit = \"{COMMIT}\"\ngroups_commit = \"{GROUPS_COMMIT}\"\n\n[groups]\n"
     );
     let mut titled: Vec<&str> = Vec::new();
     for (_, group) in rules {
@@ -38,7 +38,9 @@ fn index_of(standard: &str, rules: &[(&str, &str)]) -> String {
     }
     text.push_str("\n[rules]\n");
     for (id, group) in rules {
-        text.push_str(&format!("\"{id}\" = \"{group}\"\n"));
+        text.push_str(&format!(
+            "\"{id}\" = {{ group = \"{group}\", profile = \"base\" }}\n"
+        ));
     }
     text
 }
@@ -240,7 +242,9 @@ fn a_malformed_index_is_refused_as_index_invalid_and_its_twin_validates() {
         valid.replace(COMMIT, "1111"),
         valid.replace(GROUPS_COMMIT, &"G".repeat(40)),
         valid.replace("\"EX-2\"", "\"EX 2\""),
-        valid.replace("\"EX-2\" = \"testing\"", "\"EX-2\" = \"not a group\""),
+        valid.replace("group = \"testing\"", "group = \"not a group\""),
+        valid.replace("profile = \"base\"", "profile = \"not a profile\""),
+        valid.replace(", profile = \"base\"", ""),
         valid.replace("source = \"acme/example-standards\"\n", ""),
     ];
     for case in &cases {

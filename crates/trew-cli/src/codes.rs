@@ -8,7 +8,8 @@ pub const STANDARDS_MISSING: Code<'static> = Code::from_spelling("trew::standard
 /// standards.toml, an adopted file, an index or a layout folder cannot be
 /// read.
 pub const STANDARDS_UNREADABLE: Code<'static> = Code::from_spelling("trew::standards::unreadable");
-/// standards.toml is not TOML, holds an unknown key or breaks its schema.
+/// standards.toml is not TOML, holds an unknown key or breaks its schema,
+/// such as a blank reason of an `[[opt_out]]`.
 pub const STANDARDS_INVALID: Code<'static> = Code::from_spelling("trew::standards::invalid");
 /// A rule id, group name or suite name is given twice.
 pub const STANDARDS_DUPLICATE_ID: Code<'static> =
@@ -35,9 +36,14 @@ pub const STANDARDS_INDEX_MISMATCH: Code<'static> =
 /// An adopted file breaks its schema.
 pub const STANDARDS_ADOPTED_INVALID: Code<'static> =
     Code::from_spelling("trew::standards::adopted_invalid");
-/// A review names a rule that nothing declares.
+/// A review names a rule that nothing declares, or an `[[opt_out]]` or
+/// `[[not_applicable]]` entry a rule outside the adopted profiles.
 pub const STANDARDS_UNKNOWN_RULE: Code<'static> =
     Code::from_spelling("trew::standards::unknown_rule");
+/// An `[[opt_out]]` or `[[not_applicable]]` entry names a rule that a map
+/// binds or that another entry names.
+pub const STANDARDS_DECLARED_TWICE: Code<'static> =
+    Code::from_spelling("trew::standards::declared_twice");
 /// A suite names a group that no index titles and no `[[group]]` declares.
 pub const STANDARDS_UNKNOWN_GROUP: Code<'static> =
     Code::from_spelling("trew::standards::unknown_group");
@@ -71,6 +77,7 @@ pub const CODES: &[Code<'static>] = &[
     STANDARDS_INDEX_MISMATCH,
     STANDARDS_ADOPTED_INVALID,
     STANDARDS_UNKNOWN_RULE,
+    STANDARDS_DECLARED_TWICE,
     STANDARDS_UNKNOWN_GROUP,
     STANDARDS_LAYOUT_MISSING,
     RESULTS_UNREADABLE,

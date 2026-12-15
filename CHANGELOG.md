@@ -1,5 +1,36 @@
 # Changelog
 
+## Unreleased
+
+- `trew report --out` writes `trew/report/v1`, which compliance-site 0.3
+  reads. It is `rules/report/v3` with three more results for a rule of an
+  adopted standard that no binding measures, `opted_out`, `not_applicable`
+  and `not_reported`, and each rule's `reason`, `link` and `declared_by`
+  (ADR 11). compliance-site 0.2 refuses it, so a repository moves both
+  together. `schemas/trew-report-v1.schema.json` is its schema.
+- standards.toml `trew/standards/v2` adds `[[opt_out]]` and
+  `[[not_applicable]]`, each with `rule`, `reason` and an optional `link`.
+  trew refuses a rule outside the adopted profiles with
+  `trew::standards::unknown_rule`, a blank or long reason or a link that is
+  not https with `trew::standards::invalid`, and a rule that a map binds or
+  that is declared twice with the new code
+  `trew::standards::declared_twice`. trew still reads
+  `trew/standards/v1`.
+- An index is `trew/index/v3`, whose rules give `{ group, profile }`, and
+  `scripts/write-index` writes it. trew reads an adoption map's `profiles`.
+  A rule of a profile the map does not adopt is `not_applicable`, and a rule
+  of an adopted profile that nothing accounts for is `not_reported`, which
+  makes its groups stale. trew still reads a `trew/index/v2` index, with the
+  warning `trew::standards::index_v2`, and reports no rule of it as
+  `not_reported`.
+- `trew report` prints the states `not_reported`, `opted_out` and
+  `not_applicable`. None of them changes the exit code of `--gate`.
+- In the library, `trew_report_v1` writes the report, and
+  `rules_report_v3` is deprecated: it leaves out each rule that no binding
+  measures. `Standards` holds `unbound`, the new `Unbound`, `Stance`,
+  `Declaration` and `DeclaredBy` describe those rules, and `Verdict` and
+  `Basis` have variants for them.
+
 ## 0.4.0
 
 - `trew report` judges word limits. A limit names a rule, one file name and

@@ -30,9 +30,9 @@ A report goes through four steps, each owned by one module:
    `Rule::newest_review` picks whatever order the reviews come in.
    `suites.rs`'s `judge_suites` gives each suite a `SuiteOutcome` from its
    cases' results.
-4. `report/v3.rs` writes the `Judged` rules and the `JudgedSuite`s, with
-   the `About` of the run (the repository, its git commit and the CI run),
-   as `rules/report/v3`,
+4. `report/document.rs` writes the `Judged` rules and the `JudgedSuite`s,
+   with the `About` of the run (the repository, its git commit and the CI
+   run), as `trew/report/v1`,
    and `write_report` replaces the earlier file in one rename. The JSON
    bytes are the library's report API; it keeps no typed report.
 
@@ -47,10 +47,12 @@ test keeps equal.
   names its line. A path that standards.toml names, an adopted file, an
   index or a layout folder, must resolve under the repository's root, links
   included. `standards/adoption.rs` reads any standard's adoption map,
-  `standards/index.rs` reads the `trew/index/v2` index a repository
-  commits for it (ADR 6, ADR 7), and `standards/adopt.rs` joins each
+  `standards/index.rs` reads the `trew/index/v3` index a repository
+  commits for it, or a v2 one (ADR 6, ADR 7), and `standards/adopt.rs` joins each
   adopted rule to its concern group, its version pins and its word limit
-  from that index. Of a map's exceptions, trew reads only those that change
+  from that index. `standards/declared.rs` gives each rule of the index
+  that no binding names its result: opted out, not applicable or not
+  reported (ADR 11). Of a map's exceptions, trew reads only those that change
   a word limit (ADR 10).
   `standards/set_commit.rs` takes the commit of the set
   `crumbkit/standards` from the indexes (ADR 9). trew names no standard,
@@ -93,14 +95,16 @@ are its text; the library's `Verdict` already sorts worst first.
 
 ## The report
 
-`rules/report/v3` is the document Board's rules plugin writes, and
-compliance-site reads only part of it. `report/v3.rs` fills that part:
+`trew/report/v1` is Board's `rules/report/v3`, the document Board's
+rules plugin writes, with three more results and three more fields for
+each rule (ADR 11); compliance-site reads only part of it.
+`report/document.rs` fills that part:
 the repository and its commit, `board.version` as `trew <version>`,
 `board.rules_from` and `board.rules_commit` as the standards set and its
 commit, each rule with its `result`, `code` and groups, each group with
-its fourteen counts and its suites' three, and each suite with its run,
-which `report/v3/suites.rs` writes. It leaves drift and `refused`
-empty. For a rule with a word limit, `report/v3/budget.rs` fills `checker`
+its seventeen counts and its suites' three, and each suite with its run,
+which `report/document/suites.rs` writes. It leaves drift and `refused`
+empty. For a rule with a word limit, `report/document/budget.rs` fills `checker`
 and the counted files, which puts it in the page's measured section. Every
 other rule has `checker: null`, which puts it in the written section.
 `crates/trew-cli/tests/compliance_site.rs` builds a page from the report

@@ -1,8 +1,9 @@
-//! Reading and linting `standards.toml` (`trew/standards/v1`) and the
+//! Reading and linting `standards.toml` (`trew/standards/v2`) and the
 //! files it adopts into [`Standards`]. Nothing here runs a rule's check.
 
 mod adopt;
 mod adoption;
+mod declared;
 mod entries;
 pub(crate) mod file;
 pub(crate) mod index;
@@ -17,7 +18,7 @@ use std::path::{Component, Path, PathBuf};
 
 pub use self::layout::{LAYOUT_WARN_PERCENT, Layout, SizeWarning, size_warnings};
 pub use self::starter::STARTER;
-use crate::{Code, Group, Rule, Suite};
+use crate::{Code, Group, Rule, Suite, Unbound};
 
 #[cfg(test)]
 mod tests;
@@ -26,7 +27,11 @@ mod tests;
 pub const STANDARDS_FILE: &str = "standards.toml";
 
 /// The `schema` standards.toml holds.
-pub const STANDARDS_SCHEMA: &str = "trew/standards/v1";
+pub const STANDARDS_SCHEMA: &str = "trew/standards/v2";
+
+/// The `schema` of the earlier standards.toml, which trew still reads and
+/// which has no `[[opt_out]]` and no `[[not_applicable]]`.
+pub(crate) const STANDARDS_SCHEMA_V1: &str = "trew/standards/v1";
 
 /// The group of the rules standards.toml writes itself.
 pub const LOCAL_GROUP: &str = "local";
@@ -50,6 +55,12 @@ pub struct Standards {
     /// the `[[rule]]` entries, then the rule of each `[[group]]` pin and
     /// limit.
     pub rules: Vec<Rule>,
+    /// Every rule of an adopted standard that no binding measures, in the
+    /// order of the standards and then of their indexes' rule ids: each
+    /// that `[[opt_out]]` or `[[not_applicable]]` declares and, from a
+    /// `trew/index/v3` index, each of a profile that no map adopts and each
+    /// of an adopted profile that nothing accounts for.
+    pub unbound: Vec<Unbound>,
     /// Every group: each adopted standard, each concern group that an
     /// adopted rule or a suite names and no `[[group]]` declares, each
     /// `[[group]]`, then `local`.
@@ -242,16 +253,32 @@ pub fn parse(root: &Path, text: &str) -> Result<Standards, StandardsError> {
         entries::groups(&file, text, &adopted.groups, &adopted.titles, &mut warnings)?;
     let suites = suites::suites(&file, text, &adopted.standards, &adopted.titles, &supplied)?;
     let set_commit = set_commit::set_commit(file.set.get_ref(), &adopted.indexes, &mut warnings);
+    let unbound = declared::unbound(&file, text, &adopted.catalogues, &adopted.rules)?;
     let mut rules = adopted.rules;
     rules.extend(local);
     rules.extend(judged);
     entries::apply_reviews(&file, text, &mut rules)?;
-    let mut groups: Vec<Group> = adopted
-        .groups
+    let mut standards = adopted.groups;
+    for rule in &unbound {
+        if !standards.contains(&rule.group) {
+            standards.push(rule.group.clone());
+        }
+    }
+    let mut groups: Vec<Group> = standards
         .iter()
         .map(|group| Group::new(group.clone(), group.clone(), false))
         .collect();
-    groups.extend(concern_groups(&rules, &suites, &supplied, &adopted.titles));
+    let concerns = rules
+        .iter()
+        .map(|rule| &rule.concern)
+        .chain(unbound.iter().map(|rule| &rule.concern))
+        .filter_map(Option::as_deref);
+    groups.extend(concern_groups(
+        concerns,
+        &suites,
+        &supplied,
+        &adopted.titles,
+    ));
     groups.extend(supplied);
     groups.push(Group::new(LOCAL_GROUP, "Local rules", false));
     Ok(Standards {
@@ -263,6 +290,7 @@ pub fn parse(root: &Path, text: &str) -> Result<Standards, StandardsError> {
             .map(|entry| PathBuf::from(&entry.get_ref().file))
             .collect(),
         rules,
+        unbound,
         groups,
         suites,
         set_commit,
@@ -271,19 +299,18 @@ pub fn parse(root: &Path, text: &str) -> Result<Standards, StandardsError> {
     })
 }
 
-/// Returns each concern group that a rule of `rules` or a suite of `suites`
-/// names and no group of `declared` is, in the order of the first rule, and
-/// then the first suite, that names it, with its title from `titles`. A
-/// concern group that neither names is left out, so the report lists no
-/// empty row.
-fn concern_groups(
-    rules: &[Rule],
-    suites: &[Suite],
+/// Returns each concern group of `named`, the concern groups of the rules,
+/// or that a suite of `suites` names, that no group of `declared` is, in
+/// the order of the first rule, and then the first suite, that names it,
+/// with its title from `titles`. A concern group that neither names is left
+/// out, so the report lists no empty row.
+fn concern_groups<'a>(
+    named: impl Iterator<Item = &'a str>,
+    suites: &'a [Suite],
     declared: &[Group],
     titles: &std::collections::BTreeMap<String, String>,
 ) -> Vec<Group> {
     let mut groups: Vec<Group> = Vec::new();
-    let named = rules.iter().filter_map(|rule| rule.concern.as_deref());
     let by_suites = suites.iter().flat_map(|suite| &suite.groups);
     for concern in named.chain(by_suites.map(String::as_str)) {
         if groups.iter().any(|group| group.name == concern)

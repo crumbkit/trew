@@ -146,7 +146,7 @@ fn an_adopted_file_whose_schema_is_not_a_version_1_adoption_map_is_refused() {
 fn another_schema_is_refused_at_its_line() {
     let error = read_files(&[(
         "standards.toml",
-        "schema = \"trew/standards/v2\"\nrepository = \"acme/widgets\"\nset = \"acme/standards\"\n",
+        "schema = \"trew/standards/v3\"\nrepository = \"acme/widgets\"\nset = \"acme/standards\"\n",
     )])
     .unwrap_err();
     assert_eq!(error.code.as_str(), "trew::standards::invalid");
@@ -239,6 +239,8 @@ fn a_group_is_read_between_the_adopted_and_concern_groups_and_local_with_its_tit
         [
             ("example-standards", "example-standards", false),
             ("security", "Secrets and safety", false),
+            ("language-version", "Language version", false),
+            ("testing", "Tests", false),
             ("scan", "Secret scan", true),
             ("audit", "audit", true),
             ("local", "Local rules", false),
@@ -631,7 +633,7 @@ fn read_adopting(map: &str, body: &str) -> Standards {
 
 /// The index of example-standards: BASE-3 in `security`, BASE-58 and
 /// LIB-4 in `language-version`, and BASE-7 in `testing`.
-const INDEX: &str = "schema = \"trew/index/v2\"\nstandard = \"example-standards\"\nsource = \"acme/example-standards\"\ncommit = \"3ecc7f5764b4cb3b0be4a3327b21512e0a1c1361\"\ngroups_commit = \"6d822f58355cab131b73bda9e203ab07e2214675\"\n\n[groups]\n\"language-version\" = \"Language version\"\n\"security\" = \"Secrets and safety\"\n\"testing\" = \"Tests\"\n\n[rules]\n\"BASE-3\" = \"security\"\n\"BASE-7\" = \"testing\"\n\"BASE-58\" = \"language-version\"\n\"LIB-4\" = \"language-version\"\n";
+const INDEX: &str = "schema = \"trew/index/v3\"\nstandard = \"example-standards\"\nsource = \"acme/example-standards\"\ncommit = \"3ecc7f5764b4cb3b0be4a3327b21512e0a1c1361\"\ngroups_commit = \"6d822f58355cab131b73bda9e203ab07e2214675\"\n\n[groups]\n\"language-version\" = \"Language version\"\n\"security\" = \"Secrets and safety\"\n\"testing\" = \"Tests\"\n\n[rules]\n\"BASE-3\" = { group = \"security\", profile = \"base\" }\n\"BASE-7\" = { group = \"testing\", profile = \"base\" }\n\"BASE-58\" = { group = \"language-version\", profile = \"base\" }\n\"LIB-4\" = { group = \"language-version\", profile = \"library\" }\n";
 
 /// Returns each group's name and title.
 fn groups_of(standards: &Standards) -> Vec<(&str, &str)> {
@@ -681,7 +683,7 @@ fn a_bound_adopted_rule_carries_its_concern_group_and_its_twin_missing_from_the_
 }
 
 #[test]
-fn a_concern_group_with_an_adopted_member_follows_the_standards_and_one_with_none_is_not_listed() {
+fn a_concern_group_follows_the_standards_in_the_order_of_its_first_bound_and_then_unbound_member() {
     let standards = read_adopting(
         &map_binding("example-standards/adoption/v1", &["BASE-58", "LIB-4"]),
         "",
@@ -691,17 +693,22 @@ fn a_concern_group_with_an_adopted_member_follows_the_standards_and_one_with_non
         [
             ("example-standards", "example-standards"),
             ("language-version", "Language version"),
+            ("security", "Secrets and safety"),
+            ("testing", "Tests"),
             ("local", "Local rules"),
         ]
     );
-    let none = read_adopting(
+    let unbound = read_adopting(
         &map_binding("example-standards/adoption/v1", &["BASE-9999"]),
         "",
     );
     assert_eq!(
-        groups_of(&none),
+        groups_of(&unbound),
         [
             ("example-standards", "example-standards"),
+            ("security", "Secrets and safety"),
+            ("language-version", "Language version"),
+            ("testing", "Tests"),
             ("local", "Local rules")
         ]
     );
@@ -719,6 +726,8 @@ fn a_group_named_with_an_indexed_concern_group_is_that_group_with_the_index_titl
             groups_of(&standards),
             [
                 ("example-standards", "example-standards"),
+                ("security", "Secrets and safety"),
+                ("testing", "Tests"),
                 ("language-version", "Language version"),
                 ("local", "Local rules"),
             ],

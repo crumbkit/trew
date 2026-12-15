@@ -23,10 +23,12 @@ const BOTH_PASS: &str =
     r#"{"id": "gates/lane", "result": "pass"}, {"id": "gates/contract", "result": "pass"}"#;
 
 /// Returns an index of `standard` written from the crumbkit/standards
-/// commit `groups_commit`, with EX-1 in `errors` and EX-2 in `testing`.
+/// commit `groups_commit`, with EX-1 in `errors`, which the map binds, and
+/// the title of `testing`, which only the suites name, so no rule of the
+/// index is unbound.
 fn index(standard: &str, groups_commit: &str) -> String {
     format!(
-        "schema = \"trew/index/v2\"\nstandard = \"{standard}\"\nsource = \"acme/{standard}\"\ncommit = \"1111111111111111111111111111111111111111\"\ngroups_commit = \"{groups_commit}\"\n\n[groups]\n\"errors\" = \"Errors and failures\"\n\"testing\" = \"Tests\"\n\n[rules]\n\"EX-1\" = \"errors\"\n\"EX-2\" = \"testing\"\n"
+        "schema = \"trew/index/v3\"\nstandard = \"{standard}\"\nsource = \"acme/{standard}\"\ncommit = \"1111111111111111111111111111111111111111\"\ngroups_commit = \"{groups_commit}\"\n\n[groups]\n\"errors\" = \"Errors and failures\"\n\"testing\" = \"Tests\"\n\n[rules]\n\"EX-1\" = {{ group = \"errors\", profile = \"base\" }}\n"
     )
 }
 
@@ -70,7 +72,7 @@ const REPORT: [&str; 5] = [
 ];
 
 /// Returns the report written in `dir`, after checking it against the
-/// rules/report/v3 schema.
+/// trew/report/v1 schema.
 fn report(dir: &Path) -> Value {
     assert_exit(&trew(dir, &REPORT), 0);
     let report = json_file(&dir.join("report.json"));

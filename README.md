@@ -2,9 +2,9 @@
 
 trew documents the standards a repository declares in `standards.toml`,
 lints it, and turns the results its scripts write into a
-compliance report. The report is the `rules/report/v3` document
-that [compliance-site](https://github.com/crumbkit/compliance-site) builds
-its page from.
+compliance report. The report is the `trew/report/v1` document
+that [compliance-site](https://github.com/crumbkit/compliance-site) 0.3
+builds its page from.
 
 trew runs nothing that standards.toml names. A rule's `check` says in
 words how the rule is checked; the team's script does the checking and
@@ -21,7 +21,7 @@ cargo install --locked --git https://github.com/crumbkit/trew trew-cli
 Write `standards.toml` at the repository's root:
 
 ```toml
-schema = "trew/standards/v1"
+schema = "trew/standards/v2"
 repository = "acme/widgets"        # its name on the compliance page
 set = "acme/standards"             # the standards set the page compares against
 

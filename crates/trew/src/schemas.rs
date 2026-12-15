@@ -52,7 +52,7 @@ fn without_null(schema: &mut Schema) {
     }
 }
 
-/// Returns the JSON Schema of standards.toml, `trew/standards/v1`, as an
+/// Returns the JSON Schema of standards.toml, `trew/standards/v2`, as an
 /// editor that reads TOML through JSON Schema reads it.
 #[must_use]
 pub fn standards_schema() -> Value {
@@ -62,13 +62,14 @@ pub fn standards_schema() -> Value {
         .to_value()
 }
 
-/// Returns the JSON Schema of a standard's index, `trew/index/v2`, which
-/// a repository commits and names in `[[adopt]] index`.
+/// Returns the JSON Schema of a standard's index, `trew/index/v3`, which
+/// a repository commits and names in `[[adopt]] index`. trew still reads a
+/// `trew/index/v2` index, whose rules name no profile.
 #[must_use]
 pub fn index_schema() -> Value {
     settings()
         .into_generator()
-        .into_root_schema_for::<crate::standards::index::Index>()
+        .into_root_schema_for::<crate::standards::index::IndexFile<crate::standards::index::IndexedRule>>()
         .to_value()
 }
 

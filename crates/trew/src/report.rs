@@ -1,14 +1,17 @@
-//! The `rules/report/v3` document that compliance-site builds its page
-//! from, and [`About`], the facts about the run that it carries.
+//! The `trew/report/v1` document that compliance-site builds its page
+//! from, the earlier `rules/report/v3`, and [`About`], the facts about the
+//! run that they carry.
 
-mod v3;
+mod document;
 
 #[cfg(test)]
 pub(crate) mod fixtures;
 
 use jiff::Timestamp;
 
-pub use self::v3::rules_report_v3;
+#[expect(deprecated, reason = "the library still offers rules/report/v3")]
+pub use self::document::rules_report_v3;
+pub use self::document::trew_report_v1;
 
 /// The facts about a run that a report carries besides its results.
 #[derive(Clone, Debug, PartialEq, Eq)]

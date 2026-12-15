@@ -202,7 +202,7 @@ fn a_review_built_in_code_carries_its_own_maximum_age() {
 }
 
 #[test]
-fn the_report_bytes_are_rules_report_v3_json() {
+fn the_report_bytes_are_trew_report_v1_json_and_the_deprecated_twin_writes_rules_report_v3() {
     let dir = repository();
     let standards = trew::parse(dir.path(), STANDARDS).unwrap();
     let today = date(2026, 11, 10);
@@ -214,10 +214,14 @@ fn the_report_bytes_are_rules_report_v3_json() {
         "trew test",
     );
     let suites = trew::judge_suites(&standards, &Supplied::default());
+    let bytes = trew::trew_report_v1(&about, &standards, &judged, &suites);
+    let report: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(report["$type"], "trew/report/v1");
+    assert_eq!(report["suites"], serde_json::json!([]));
+    #[expect(deprecated, reason = "the test checks the deprecated writer")]
     let bytes = trew::rules_report_v3(&about, &standards, &judged, &suites);
     let report: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
     assert_eq!(report["$type"], "rules/report/v3");
-    assert_eq!(report["suites"], serde_json::json!([]));
 }
 
 #[test]

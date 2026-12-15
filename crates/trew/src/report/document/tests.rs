@@ -1,14 +1,14 @@
 use serde_json::{Value, json};
 
-use super::rules_report_v3;
-use crate::judge;
+use super::trew_report_v1;
 use crate::report::fixtures::{about, standards, supplied};
+use crate::{Declaration, DeclaredBy, Group, Judged, Stance, Standards, Unbound, judge};
 
 /// Returns the document written for the fixture run on 3 December 2026.
 fn document() -> Value {
     let standards = standards();
     let judged = judge(&standards, &supplied(), jiff::civil::date(2026, 12, 3));
-    let bytes = rules_report_v3(&about(), &standards, &judged, &[]);
+    let bytes = trew_report_v1(&about(), &standards, &judged, &[]);
     assert_eq!(bytes.last(), Some(&b'\n'));
     serde_json::from_slice(&bytes).unwrap()
 }
@@ -26,7 +26,7 @@ fn rule<'a>(document: &'a Value, id: &str) -> &'a Value {
 #[test]
 fn the_report_carries_the_run_facts_compliance_site_reads() {
     let document = document();
-    assert_eq!(document["$type"], "rules/report/v3");
+    assert_eq!(document["$type"], "trew/report/v1");
     assert_eq!(document["generated"], "2026-12-03T10:00:00Z");
     assert_eq!(
         document["repository"],
@@ -111,7 +111,8 @@ fn each_group_counts_its_members_and_rolls_up_their_state() {
     assert_eq!(local["counts"]["over"], 1);
     assert_eq!(local["counts"]["unreadable"], 1);
     assert_eq!(local["counts"]["no_run"], 1);
-    assert_eq!(local["counts"].as_object().unwrap().len(), 14);
+    assert_eq!(local["counts"].as_object().unwrap().len(), 17);
+    assert_eq!(local["counts"]["not_reported"], 0);
     assert_eq!(local["suites"], json!({"pass": 0, "fail": 0, "no_run": 0}));
 }
 
@@ -137,7 +138,7 @@ fn document_with_a_suite(commit: Option<&str>) -> Value {
     let suites = crate::judge_suites(&standards, &supplied);
     let mut about = about();
     about.commit = commit.map(str::to_owned);
-    serde_json::from_slice(&rules_report_v3(&about, &standards, &judged, &suites)).unwrap()
+    serde_json::from_slice(&trew_report_v1(&about, &standards, &judged, &suites)).unwrap()
 }
 
 #[test]
@@ -205,7 +206,7 @@ fn document_with_a_concern_group() -> Value {
         crate::Outcome::Pass,
     ));
     let judged = judge(&standards, &supplied, jiff::civil::date(2026, 12, 3));
-    serde_json::from_slice(&rules_report_v3(&about(), &standards, &judged, &[])).unwrap()
+    serde_json::from_slice(&trew_report_v1(&about(), &standards, &judged, &[])).unwrap()
 }
 
 #[test]
@@ -241,4 +242,169 @@ fn a_concern_group_counts_its_adopted_and_supplied_members() {
     assert_eq!(standard["id"], "/rules/groups/example-standards");
     assert_eq!(standard["counts"]["stale"], 1);
     assert_eq!(standard["counts"]["within"], 0);
+}
+
+/// Returns the document of the fixture run with three rules of
+/// example-standards that no binding measures: BASE-5, opted out in
+/// standards.toml with a link; SVC-1, not applicable because the map adopts
+/// no service profile; and BASE-21, which nothing accounts for. BASE-21 is
+/// the one member of the concern group `size`, and SVC-1 of `interface`.
+fn document_with_unbound_rules(format: fn(&[Judged], &Standards) -> Vec<u8>) -> Value {
+    let mut standards = standards();
+    let declared = |reason: &str, link: Option<&str>, by| Declaration {
+        reason: reason.to_owned(),
+        link: link.map(str::to_owned),
+        by,
+    };
+    standards.unbound = vec![
+        Unbound {
+            group: "example-standards".to_owned(),
+            id: "BASE-21".to_owned(),
+            concern: Some("size".to_owned()),
+            stance: Stance::NotReported,
+        },
+        Unbound {
+            group: "example-standards".to_owned(),
+            id: "BASE-5".to_owned(),
+            concern: None,
+            stance: Stance::OptedOut(declared(
+                "The tool reads no configuration.",
+                Some("https://github.com/acme/widgets/issues/7"),
+                DeclaredBy::StandardsToml,
+            )),
+        },
+        Unbound {
+            group: "example-standards".to_owned(),
+            id: "SVC-1".to_owned(),
+            concern: Some("interface".to_owned()),
+            stance: Stance::NotApplicable(declared(
+                "The map adopts no service profile.",
+                None,
+                DeclaredBy::Profile,
+            )),
+        },
+    ];
+    standards
+        .groups
+        .push(Group::new("size", "Size limits", false));
+    standards.groups.push(Group::new(
+        "interface",
+        "Interfaces and compatibility",
+        false,
+    ));
+    let judged = judge(&standards, &supplied(), jiff::civil::date(2026, 12, 3));
+    serde_json::from_slice(&format(&judged, &standards)).unwrap()
+}
+
+/// Writes `judged` as `trew/report/v1`.
+fn v1(judged: &[Judged], standards: &Standards) -> Vec<u8> {
+    trew_report_v1(&about(), standards, judged, &[])
+}
+
+#[test]
+fn a_rule_no_binding_measures_writes_its_result_and_why_with_no_requirement() {
+    let document = document_with_unbound_rules(v1);
+    for (id, result, reason, link, by) in [
+        (
+            "/rules/example-standards/BASE-5",
+            "opted_out",
+            json!("The tool reads no configuration."),
+            json!("https://github.com/acme/widgets/issues/7"),
+            json!("standards.toml"),
+        ),
+        (
+            "/rules/example-standards/SVC-1",
+            "not_applicable",
+            json!("The map adopts no service profile."),
+            Value::Null,
+            json!("profile"),
+        ),
+        (
+            "/rules/example-standards/BASE-21",
+            "not_reported",
+            Value::Null,
+            Value::Null,
+            Value::Null,
+        ),
+    ] {
+        let rule = rule(&document, id);
+        assert_eq!(rule["result"], result, "{id}");
+        assert_eq!(rule["reason"], reason, "{id}");
+        assert_eq!(rule["link"], link, "{id}");
+        assert_eq!(rule["declared_by"], by, "{id}");
+        assert_eq!(rule["requirement"], Value::Null, "{id}");
+        assert_eq!(rule["code"], Value::Null, "{id}");
+    }
+    let measured = rule(&document, "/rules/example-standards/BASE-50");
+    assert_eq!(measured["requirement"], "BASE-50 holds.");
+    for key in ["reason", "link", "declared_by"] {
+        assert_eq!(measured[key], Value::Null, "{key}");
+    }
+    assert_eq!(
+        rule(&document, "/rules/example-standards/BASE-21")["groups"],
+        json!(["/rules/groups/example-standards", "/rules/groups/size"])
+    );
+}
+
+#[test]
+fn a_not_reported_member_makes_its_group_stale_and_a_group_of_only_not_applicable_rules_is_not_reached()
+ {
+    let document = document_with_unbound_rules(v1);
+    let group = |id: &str| {
+        document["groups"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|group| group["id"] == id)
+            .unwrap()
+            .clone()
+    };
+    let size = group("/rules/groups/size");
+    assert_eq!(size["state"], "stale");
+    assert_eq!(size["counts"]["not_reported"], 1);
+    let interface = group("/rules/groups/interface");
+    assert_eq!(interface["state"], "not_reached");
+    assert_eq!(interface["counts"]["not_applicable"], 1);
+    let standard = group("/rules/groups/example-standards");
+    assert_eq!(standard["counts"]["opted_out"], 1);
+    assert_eq!(standard["counts"]["not_applicable"], 1);
+    assert_eq!(standard["counts"]["not_reported"], 1);
+    assert_eq!(standard["counts"]["stale"], 1);
+}
+
+#[test]
+fn rules_report_v3_leaves_out_each_rule_no_binding_measures_and_its_v1_twin_lists_it() {
+    #[expect(deprecated, reason = "the test checks the deprecated writer")]
+    fn v3(judged: &[Judged], standards: &Standards) -> Vec<u8> {
+        super::rules_report_v3(&about(), standards, judged, &[])
+    }
+    let old = document_with_unbound_rules(v3);
+    assert_eq!(old["$type"], "rules/report/v3");
+    let ids: Vec<&Value> = old["rules"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|rule| &rule["id"])
+        .collect();
+    assert!(
+        !ids.contains(&&json!("/rules/example-standards/BASE-21")),
+        "{ids:?}"
+    );
+    assert!(
+        ids.contains(&&json!("/rules/example-standards/BASE-50")),
+        "{ids:?}"
+    );
+    let local = old["groups"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|group| group["id"] == "/rules/groups/local")
+        .unwrap();
+    assert_eq!(local["counts"].as_object().unwrap().len(), 14);
+    assert!(old["rules"][0].get("reason").is_none(), "{old:#}");
+    let new = document_with_unbound_rules(v1);
+    assert_eq!(
+        new["rules"].as_array().unwrap().len(),
+        old["rules"].as_array().unwrap().len() + 3
+    );
 }

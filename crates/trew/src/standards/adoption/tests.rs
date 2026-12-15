@@ -55,3 +55,20 @@ fn a_rule_id_that_is_not_a_word_is_refused_and_its_twin_is_read() {
     assert!(matches!(refused, Err(Invalid(_))), "{refused:?}");
     assert!(read("example-standards", "[[binding]]\nrule = \"BASE-1\"\n").is_ok());
 }
+
+#[test]
+fn a_maps_profiles_are_read_and_a_map_without_them_names_none() {
+    let text = "profiles = [\"base\", \"cli\"]\n";
+    assert_eq!(
+        read("example-standards", text).unwrap().profiles,
+        Some(vec!["base".to_owned(), "cli".to_owned()])
+    );
+    assert_eq!(read("example-standards", "").unwrap().profiles, None);
+}
+
+#[test]
+fn a_profile_that_is_not_a_word_is_refused_and_its_twin_is_read() {
+    let refused = read("example-standards", "profiles = [\"child process\"]\n");
+    assert!(matches!(refused, Err(Invalid(_))), "{refused:?}");
+    assert!(read("example-standards", "profiles = [\"child-process\"]\n").is_ok());
+}

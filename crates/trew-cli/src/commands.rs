@@ -72,8 +72,9 @@ pub struct SizeLine {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 #[non_exhaustive]
 pub struct GroupWarning {
-    /// Why: `trew::standards::index_absent`, `trew::standards::not_indexed`,
-    /// `trew::standards::group_title` or `trew::standards::mixed_commits`.
+    /// Why: `trew::standards::index_absent`, `trew::standards::index_v2`,
+    /// `trew::standards::not_indexed`, `trew::standards::group_title` or
+    /// `trew::standards::mixed_commits`.
     pub code: String,
     /// The file, from the repository's root.
     pub file: String,
@@ -276,12 +277,12 @@ pub(super) fn report(
             environment.var("GITHUB_SHA"),
         );
         let suites = trew::judge_suites(&standards, &supplied);
-        let bytes = trew::rules_report_v3(&about, &standards, &judged, &suites);
+        let bytes = trew::trew_report_v1(&about, &standards, &judged, &suites);
         trew::write_report(&environment.dir.join(out), &bytes).map_err(|error| CliError::Out {
             path: out.clone(),
             error,
         })?;
-        notes.push(format!("Wrote rules/report/v3 to {}.", out.display()));
+        notes.push(format!("Wrote trew/report/v1 to {}.", out.display()));
     }
     let rows = rows(&judged, today, args.gate);
     if let Some(note) = states_note(&rows, args.gate) {
@@ -304,6 +305,7 @@ fn states_note(rows: &[ReportRow], gated: bool) -> Option<String> {
         (State::Failing, "failing"),
         (State::NotReadable, "not_readable"),
         (State::Stale, "stale"),
+        (State::NotReported, "not_reported"),
     ]
     .into_iter()
     .map(|(state, word)| (rows.iter().filter(|row| row.state == state).count(), word))

@@ -28,6 +28,7 @@ fn standards(on: Option<Date>) -> Standards {
             Group::new("scan", "scan", true),
             Group::new("local", "Local rules", false),
         ],
+        unbound: Vec::new(),
         suites: Vec::new(),
         set_commit: None,
         layout: None,
@@ -202,11 +203,20 @@ fn every_verdict_is_named_where_trew_cli_maps_verdicts_to_states() {
         Verdict::Over,
         Verdict::Unreadable,
         Verdict::Stale,
+        Verdict::NotReported,
         Verdict::NoRun,
         Verdict::Within,
+        Verdict::OptedOut,
+        Verdict::NotApplicable,
     ] {
         let current = match verdict {
-            Verdict::Over | Verdict::Unreadable | Verdict::Stale | Verdict::NoRun => false,
+            Verdict::Over
+            | Verdict::Unreadable
+            | Verdict::Stale
+            | Verdict::NotReported
+            | Verdict::NoRun
+            | Verdict::OptedOut
+            | Verdict::NotApplicable => false,
             Verdict::Within => true,
         };
         assert_eq!(current, verdict == Verdict::Within);

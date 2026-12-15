@@ -39,6 +39,7 @@ pub(crate) fn standards() -> Standards {
             crate::Group::new("scan", "Secret scan", true),
             crate::Group::new("local", "Local rules", false),
         ],
+        unbound: Vec::new(),
         suites: Vec::new(),
         set_commit: None,
         layout: None,
