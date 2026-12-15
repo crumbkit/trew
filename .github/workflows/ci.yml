@@ -26,10 +26,10 @@ env:
   CARGO_BUILD_WARNINGS: deny
   CARGO_TERM_COLOR: always
   # The compliance-site commit whose `build` the contract job runs on trew's
-  # report. Moving it is a pull request of its own, which also refreshes
+  # report. The change that moves it also refreshes
   # schemas/rules-report-v3.schema.json to the schema this commit reads, as
   # schemas/README.md says.
-  COMPLIANCE_SITE_REV: 471c6977412d24ff8d2db28d634e9e8e2e97067a
+  COMPLIANCE_SITE_REV: acbc8f01210b7a7fd0e7ef08c83562d2ef569a21
 
 jobs:
   lane:

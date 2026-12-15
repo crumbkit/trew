@@ -28,16 +28,18 @@
 - `rules-report-v3.schema.json`: the report trew wrote before 0.5.0,
   which `trew-compliance-report-v1.schema.json` extends, copied from
   crates/board-plugin-rules/types/rules/report/v3.schema.json in
-  crumbkit/board at commit ea6782a0908978e2e747b4d766fa9998a9203075. trew
+  crumbkit/board at commit dd1a2401c50e985ccf9ce45bd78dd3081849257c (the
+  tag v0.1.12). trew
   writes `board.version` as `trew <version>`, which this schema's pattern
   does not accept.
 
-## Why the report schema is pinned at ea6782a0
+## Why the report schema is pinned at dd1a2401
 
 The copy is the schema that the pinned compliance-site reads: the commit
 that `COMPLIANCE_SITE_REV` names in `.github/workflows/ci.yml`
-(471c6977) builds against a crumbkit/board commit whose
-`rules/report/v3` schema is byte-identical to the one at ea6782a0. Newer
+(acbc8f01) holds this file, byte for byte, at
+tests/fixtures/board/rules-report-v3.schema.json, and that file is
+crumbkit/board's schema at dd1a2401. Newer
 crumbkit/board schemas add results that trew never writes, so the copy
 follows compliance-site rather than crumbkit/board's main. When
 `COMPLIANCE_SITE_REV` moves, the same pull request copies the schema that
