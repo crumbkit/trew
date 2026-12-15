@@ -45,17 +45,26 @@ standard of each of the repository's groups before you write anything:
 - crumbkit's standards: crumbkit/standards holds `repo-standards`, the
   rules for every repository whatever its language. Its rules REPO-2 to
   REPO-5 say how Dependabot keeps a repository's dependencies current.
-  trew 0.6.0 or newer judges REPO-2, REPO-3 and the file part of REPO-4
-  from `.github/dependabot.yml`, and a review checks the rest.
-  crumbkit/standards also holds `groups.toml`, the list of concern
-  groups. A concern group is a category, such as `testing`, that groups
+  trew 0.6.0 or newer judges REPO-2 and REPO-3 from
+  `.github/dependabot.yml` and the files git tracks, and it judges
+  REPO-4's requirement that each entry of that file whose ecosystem
+  GitHub offers security updates for has one group with
+  `applies-to: security-updates`. A review checks REPO-4's other
+  requirement, that Dependabot alerts and Dependabot security updates are
+  turned on in the repository's settings, and REPO-5, that a
+  security-update pull request is merged only once the release it moves
+  to has been published for at least 24 hours. crumbkit/standards also
+  holds `groups.toml`. Each rule names one concern group, such as
+  `dependencies`, in the Group column of its profile table, and
+  `groups.toml` lists those groups. A concern group is a category, such as `testing`, that groups
   related rules from every standard together in reports.
   crumbkit/rust-standards, crumbkit/typescript-standards and
   crumbkit/swift-standards hold the rules for each language. Each
   standard has an `adoption.md`, which says how a repository adopts it,
   and a `profiles/` folder.
-- Shared rules for Python and for Ruby are planned. Until one exists,
-  pin the thing locally as step 5 says.
+- Shared rules for Python and for Ruby are planned. Until they exist,
+  pin the Python or Ruby versions and tools that the repository uses
+  locally, in standards.toml, as step 5 says.
 - Outside crumbkit, look in the organisation's own standards repositories
   first. You can adopt any standard the same way if it has an adoption
   map, `profiles/` tables with an `ID` and a `Group` column, and the
