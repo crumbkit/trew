@@ -107,17 +107,17 @@ fn committed(name: &str) -> Value {
     serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
 }
 
-/// Returns the schema of `trew/report/v1`: the pinned copy of
+/// Returns the schema of `trew/compliance-report/v1`: the pinned copy of
 /// `rules/report/v3` with trew's own id, the results `not_reported`,
 /// `opted_out` and `not_applicable`, each rule's `reason`, `link` and
 /// `declared_by`, and a group's counts of the three results.
-fn trew_report_v1_schema() -> Value {
+fn trew_compliance_report_v1_schema() -> Value {
     let mut schema = committed("rules-report-v3.schema.json");
-    schema["title"] = Value::from("trew/report/v1");
+    schema["title"] = Value::from("trew/compliance-report/v1");
     schema["description"] = Value::from(
-        "`trew/report/v1`: what `trew report --out` writes for one repository. It is Board's `rules/report/v3`, which schemas/rules-report-v3.schema.json copies, with three more results for a rule of an adopted standard that no binding measures: `not_reported` for a rule of an adopted profile that nothing accounts for, `opted_out` for one that standards.toml's `[[opt_out]]` names, and `not_applicable` for one that `[[not_applicable]]` names or whose profile the map does not adopt. Each rule also has `reason`, `link` and `declared_by`, and a group counts the three results. `board.version` is `trew <version>`.",
+        "`trew/compliance-report/v1`: what `trew report --out` writes for one repository. It is Board's `rules/report/v3`, which schemas/rules-report-v3.schema.json copies, with three more results for a rule of an adopted standard that no binding measures: `not_reported` for a rule of an adopted profile that nothing accounts for, `opted_out` for one that standards.toml's `[[opt_out]]` names, and `not_applicable` for one that `[[not_applicable]]` names or whose profile the map does not adopt. Each rule also has `reason`, `link` and `declared_by`, and a group counts the three results. `board.version` is `trew <version>`.",
     );
-    schema["properties"]["$type"]["const"] = Value::from("trew/report/v1");
+    schema["properties"]["$type"]["const"] = Value::from("trew/compliance-report/v1");
     schema["$defs"]["BoardRead"]["properties"]["version"]["pattern"] =
         Value::from("^trew [0-9]+(\\.[0-9]+)*$");
     let added = [
@@ -183,5 +183,8 @@ fn trew_report_v1_schema() -> Value {
 
 #[test]
 fn the_committed_trew_report_schema_is_the_rules_report_v3_copy_with_what_trew_adds() {
-    assert_committed("trew-report-v1.schema.json", &trew_report_v1_schema());
+    assert_committed(
+        "trew-compliance-report-v1.schema.json",
+        &trew_compliance_report_v1_schema(),
+    );
 }

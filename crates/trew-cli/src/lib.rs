@@ -84,7 +84,7 @@ struct ReportArgs {
     #[arg(long = "results", value_name = "FILE", value_delimiter = ',', action = ArgAction::Append)]
     results: Vec<PathBuf>,
 
-    /// Also write the trew/report/v1 document to this file, replacing it
+    /// Also write the trew/compliance-report/v1 document to this file, replacing it
     /// only once the whole report is ready.
     #[arg(long, value_name = "FILE")]
     out: Option<PathBuf>,
@@ -138,7 +138,7 @@ pub const TOOL: Tool = Tool::new().help(
                     ),
                     Example::new(
                         &["--results", "results.json", "--out", "compliance.json"],
-                        "Also write the trew/report/v1 document that compliance-site builds its page from",
+                        "Also write the trew/compliance-report/v1 document that compliance-site builds its page from",
                     ),
                     Example::new(
                         &["--results", "results.json", "--gate"],

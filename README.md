@@ -2,7 +2,7 @@
 
 trew documents the standards a repository declares in `standards.toml`,
 lints it, and turns the results its scripts write into a
-compliance report. The report is the `trew/report/v1` document
+compliance report. The report is the `trew/compliance-report/v1` document
 that [compliance-site](https://github.com/crumbkit/compliance-site) 0.3
 builds its page from.
 

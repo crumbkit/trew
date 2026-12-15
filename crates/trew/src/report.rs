@@ -1,4 +1,4 @@
-//! The `trew/report/v1` document that compliance-site builds its page
+//! The `trew/compliance-report/v1` document that compliance-site builds its page
 //! from, the earlier `rules/report/v3`, and [`About`], the facts about the
 //! run that they carry.
 
@@ -11,7 +11,7 @@ use jiff::Timestamp;
 
 #[expect(deprecated, reason = "the library still offers rules/report/v3")]
 pub use self::document::rules_report_v3;
-pub use self::document::trew_report_v1;
+pub use self::document::trew_compliance_report_v1;
 
 /// The facts about a run that a report carries besides its results.
 #[derive(Clone, Debug, PartialEq, Eq)]

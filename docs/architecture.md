@@ -32,7 +32,7 @@ A report goes through four steps, each owned by one module:
    cases' results.
 4. `report/document.rs` writes the `Judged` rules and the `JudgedSuite`s,
    with the `About` of the run (the repository, its git commit and the CI
-   run), as `trew/report/v1`,
+   run), as `trew/compliance-report/v1`,
    and `write_report` replaces the earlier file in one rename. The JSON
    bytes are the library's report API; it keeps no typed report.
 
@@ -95,7 +95,7 @@ are its text; the library's `Verdict` already sorts worst first.
 
 ## The report
 
-`trew/report/v1` is Board's `rules/report/v3`, the document Board's
+`trew/compliance-report/v1` is Board's `rules/report/v3`, the document Board's
 rules plugin writes, with three more results and three more fields for
 each rule (ADR 11); compliance-site reads only part of it.
 `report/document.rs` fills that part:

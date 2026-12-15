@@ -7,11 +7,11 @@ use std::process::Stdio;
 
 use crate::support::{
     HEAD, assert_exit, assert_valid_report, command, fixture_repository, golden, json_file,
-    normalized, repository, results, rule, standards, trew,
+    json_of, normalized, repository, results, rule, standards, trew,
 };
 
 #[test]
-fn the_report_matches_the_trew_report_v1_schema() {
+fn the_report_matches_the_trew_compliance_report_v1_schema() {
     let dir = fixture_repository();
     assert_exit(
         &trew(
@@ -31,6 +31,28 @@ fn the_report_matches_the_trew_report_v1_schema() {
     assert_eq!(report["repository"]["name"], "acme/widgets");
     assert!(report["repository"]["commit"].is_string());
     assert_eq!(report["board"]["rules_from"], "crumbkit/standards");
+}
+
+#[test]
+fn the_written_report_and_the_printed_rows_carry_different_ids() {
+    let dir = fixture_repository();
+    let output = trew(
+        dir.path(),
+        &[
+            "report",
+            "--results",
+            "results.json",
+            "--json",
+            "--out",
+            "report.json",
+        ],
+    );
+    assert_exit(&output, 0);
+    let printed = json_of(&output);
+    let written = json_file(&dir.path().join("report.json"));
+    assert_eq!(printed["schema"], "trew/report/v1");
+    assert_eq!(written["$type"], "trew/compliance-report/v1");
+    assert_ne!(printed["schema"], written["$type"]);
 }
 
 #[test]
@@ -57,7 +79,7 @@ fn a_write_that_fails_leaves_the_earlier_report_and_exits_with_1_and_its_writabl
     );
     assert_eq!(
         json_file(&out.join("report.json"))["$type"],
-        "trew/report/v1"
+        "trew/compliance-report/v1"
     );
 }
 

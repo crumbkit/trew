@@ -24,7 +24,7 @@
 //!   accounts for it.
 //! - [`judge_suites`] gives each suite its [`SuiteOutcome`] from its cases'
 //!   results.
-//! - [`trew_report_v1`] writes the `trew/report/v1` document that
+//! - [`trew_compliance_report_v1`] writes the `trew/compliance-report/v1` document that
 //!   compliance-site builds its page from, and [`write_report`] replaces a
 //!   file with it in one rename. The deprecated [`rules_report_v3`] writes
 //!   the earlier `rules/report/v3`.
@@ -36,8 +36,8 @@
 //!
 //! # The report is bytes
 //!
-//! [`trew_report_v1`] returns the report as JSON bytes, and those bytes
-//! are the API: their shape is `schemas/trew-report-v1.schema.json`, which
+//! [`trew_compliance_report_v1`] returns the report as JSON bytes, and those bytes
+//! are the API: their shape is `schemas/trew-compliance-report-v1.schema.json`, which
 //! is Board's `rules/report/v3` schema, copied at a pinned commit, with the
 //! results and fields trew adds. trew keeps no typed report, and a reader
 //! that wants types parses the bytes into its own. [`Judged`] is the typed result before the report:
@@ -63,7 +63,7 @@ pub use self::limit::{Counted, CountedFile, Limit, Uncounted, judge_limits};
 pub use self::pin::{Pin, judge_pins};
 #[expect(deprecated, reason = "the library still offers rules/report/v3")]
 pub use self::report::rules_report_v3;
-pub use self::report::{About, SourceRun, trew_report_v1};
+pub use self::report::{About, SourceRun, trew_compliance_report_v1};
 pub use self::results::{
     Found, LargeFile, Outcome, RESULTS_MAX_BYTES, RESULTS_SCHEMA, RESULTS_WARN_BYTES, ResultsError,
     Supplied, read_results,

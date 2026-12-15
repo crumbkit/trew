@@ -1,6 +1,6 @@
-//! The report documents: `trew/report/v1`, which `trew report --out` writes,
+//! The report documents: `trew/compliance-report/v1`, which `trew report --out` writes,
 //! and `rules/report/v3`, the subset of Board's rules report that
-//! compliance-site 0.2 reads. `trew/report/v1` is `rules/report/v3` with
+//! compliance-site 0.2 reads. `trew/compliance-report/v1` is `rules/report/v3` with
 //! three more results, `not_reported`, `opted_out` and `not_applicable`,
 //! and each rule's `reason`, `link` and `declared_by`. Its id is trew's own
 //! because Board owns `rules/report/v3` (ADR 11).
@@ -21,7 +21,7 @@ mod tests;
 pub(crate) const IMPOSED_ROOT: &str = "/rules";
 
 /// The `$type` of the report `trew report --out` writes.
-pub(crate) const TREW_REPORT_V1: &str = "trew/report/v1";
+pub(crate) const TREW_COMPLIANCE_REPORT_V1: &str = "trew/compliance-report/v1";
 
 /// The words a group counts its members by in `rules/report/v3`, in the
 /// report's order.
@@ -42,16 +42,16 @@ const RESULTS_V3: [&str; 14] = [
     "unreadable",
 ];
 
-/// The words that `trew/report/v1` adds to [`RESULTS_V3`].
+/// The words that `trew/compliance-report/v1` adds to [`RESULTS_V3`].
 const RESULTS_ADDED: [&str; 3] = ["not_reported", "opted_out", "not_applicable"];
 
-/// The two documents, which share every field but what `trew/report/v1`
+/// The two documents, which share every field but what `trew/compliance-report/v1`
 /// adds.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Format {
     /// `rules/report/v3`, which leaves out each rule no binding measures.
     RulesV3,
-    /// `trew/report/v1`.
+    /// `trew/compliance-report/v1`.
     TrewV1,
 }
 
@@ -60,7 +60,7 @@ impl Format {
     const fn type_id(self) -> &'static str {
         match self {
             Self::RulesV3 => "rules/report/v3",
-            Self::TrewV1 => TREW_REPORT_V1,
+            Self::TrewV1 => TREW_COMPLIANCE_REPORT_V1,
         }
     }
 
@@ -74,12 +74,12 @@ impl Format {
     }
 }
 
-/// Returns the `trew/report/v1` document that compliance-site 0.3 builds
+/// Returns the `trew/compliance-report/v1` document that compliance-site 0.3 builds
 /// its page from, as JSON text ending in a newline, for the rules `judged`
 /// and the `suites` of `standards` and the facts `about` of the run.
 ///
 /// It is the document [`rules_report_v3`] describes, with these changes.
-/// `$type` is `trew/report/v1`. A rule that no binding measures has the
+/// `$type` is `trew/compliance-report/v1`. A rule that no binding measures has the
 /// result `not_reported`, `opted_out` or `not_applicable`, a null
 /// `requirement`, and is in its standard's group and its concern group.
 /// Every rule has `reason`, `link` and `declared_by`: for an opted-out or
@@ -89,7 +89,7 @@ impl Format {
 /// unless something worse does, and a group whose rules are all opted out or
 /// not applicable, with no suite, is `not_reached`.
 #[must_use]
-pub fn trew_report_v1(
+pub fn trew_compliance_report_v1(
     about: &About,
     standards: &Standards,
     judged: &[Judged],
@@ -102,7 +102,7 @@ pub fn trew_report_v1(
 /// JSON text ending in a newline, for the rules `judged` and the `suites`
 /// of `standards` and the facts `about` of the run. It leaves out each rule
 /// that no binding measures, because `rules/report/v3` has no result for
-/// it; [`trew_report_v1`] writes them.
+/// it; [`trew_compliance_report_v1`] writes them.
 ///
 /// Each rule is `/rules/<group>/<id>`, from the imposed set; its `result` is
 /// `within`, `over`, `unreadable`, `stale` or `no_run`. A rule with a word
@@ -130,7 +130,7 @@ pub fn trew_report_v1(
 #[must_use]
 #[deprecated(
     since = "0.5.0",
-    note = "trew writes trew/report/v1, which trew_report_v1 returns; compliance-site 0.3 reads it"
+    note = "trew writes trew/compliance-report/v1, which trew_compliance_report_v1 returns; compliance-site 0.3 reads it"
 )]
 pub fn rules_report_v3(
     about: &About,

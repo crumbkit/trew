@@ -1,5 +1,5 @@
 {
-  "$type": "trew/report/v1",
+  "$type": "trew/compliance-report/v1",
   "board": {
     "rules_commit": "6d822f58355cab131b73bda9e203ab07e2214675",
     "rules_from": "crumbkit/standards",

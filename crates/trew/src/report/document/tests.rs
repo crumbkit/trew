@@ -1,6 +1,6 @@
 use serde_json::{Value, json};
 
-use super::trew_report_v1;
+use super::trew_compliance_report_v1;
 use crate::report::fixtures::{about, standards, supplied};
 use crate::{Declaration, DeclaredBy, Group, Judged, Stance, Standards, Unbound, judge};
 
@@ -8,7 +8,7 @@ use crate::{Declaration, DeclaredBy, Group, Judged, Stance, Standards, Unbound, 
 fn document() -> Value {
     let standards = standards();
     let judged = judge(&standards, &supplied(), jiff::civil::date(2026, 12, 3));
-    let bytes = trew_report_v1(&about(), &standards, &judged, &[]);
+    let bytes = trew_compliance_report_v1(&about(), &standards, &judged, &[]);
     assert_eq!(bytes.last(), Some(&b'\n'));
     serde_json::from_slice(&bytes).unwrap()
 }
@@ -26,7 +26,7 @@ fn rule<'a>(document: &'a Value, id: &str) -> &'a Value {
 #[test]
 fn the_report_carries_the_run_facts_compliance_site_reads() {
     let document = document();
-    assert_eq!(document["$type"], "trew/report/v1");
+    assert_eq!(document["$type"], "trew/compliance-report/v1");
     assert_eq!(document["generated"], "2026-12-03T10:00:00Z");
     assert_eq!(
         document["repository"],
@@ -138,7 +138,10 @@ fn document_with_a_suite(commit: Option<&str>) -> Value {
     let suites = crate::judge_suites(&standards, &supplied);
     let mut about = about();
     about.commit = commit.map(str::to_owned);
-    serde_json::from_slice(&trew_report_v1(&about, &standards, &judged, &suites)).unwrap()
+    serde_json::from_slice(&trew_compliance_report_v1(
+        &about, &standards, &judged, &suites,
+    ))
+    .unwrap()
 }
 
 #[test]
@@ -206,7 +209,13 @@ fn document_with_a_concern_group() -> Value {
         crate::Outcome::Pass,
     ));
     let judged = judge(&standards, &supplied, jiff::civil::date(2026, 12, 3));
-    serde_json::from_slice(&trew_report_v1(&about(), &standards, &judged, &[])).unwrap()
+    serde_json::from_slice(&trew_compliance_report_v1(
+        &about(),
+        &standards,
+        &judged,
+        &[],
+    ))
+    .unwrap()
 }
 
 #[test]
@@ -296,9 +305,9 @@ fn document_with_unbound_rules(format: fn(&[Judged], &Standards) -> Vec<u8>) -> 
     serde_json::from_slice(&format(&judged, &standards)).unwrap()
 }
 
-/// Writes `judged` as `trew/report/v1`.
+/// Writes `judged` as `trew/compliance-report/v1`.
 fn v1(judged: &[Judged], standards: &Standards) -> Vec<u8> {
-    trew_report_v1(&about(), standards, judged, &[])
+    trew_compliance_report_v1(&about(), standards, judged, &[])
 }
 
 #[test]

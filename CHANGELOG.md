@@ -2,12 +2,14 @@
 
 ## Unreleased
 
-- `trew report --out` writes `trew/report/v1`, which compliance-site 0.3
-  reads. It is `rules/report/v3` with three more results for a rule of an
-  adopted standard that no binding measures, `opted_out`, `not_applicable`
-  and `not_reported`, and each rule's `reason`, `link` and `declared_by`
-  (ADR 11). compliance-site 0.2 refuses it, so a repository moves both
-  together. `schemas/trew-report-v1.schema.json` is its schema.
+- `trew report --out` writes `trew/compliance-report/v1`, which
+  compliance-site 0.3 reads. It is `rules/report/v3` with three more
+  results for a rule of an adopted standard that no binding measures,
+  `opted_out`, `not_applicable` and `not_reported`, and each rule's
+  `reason`, `link` and `declared_by` (ADR 11). compliance-site 0.2 refuses
+  it, so a repository moves both together.
+  `schemas/trew-compliance-report-v1.schema.json` is its schema. The rows
+  that `trew report --json` prints keep the id `trew/report/v1`.
 - standards.toml `trew/standards/v2` adds `[[opt_out]]` and
   `[[not_applicable]]`, each with `rule`, `reason` and an optional `link`.
   trew refuses a rule outside the adopted profiles with
@@ -25,7 +27,7 @@
   `not_reported`.
 - `trew report` prints the states `not_reported`, `opted_out` and
   `not_applicable`. None of them changes the exit code of `--gate`.
-- In the library, `trew_report_v1` writes the report, and
+- In the library, `trew_compliance_report_v1` writes the report, and
   `rules_report_v3` is deprecated: it leaves out each rule that no binding
   measures. `Standards` holds `unbound`, the new `Unbound`, `Stance`,
   `Declaration` and `DeclaredBy` describe those rules, and `Verdict` and

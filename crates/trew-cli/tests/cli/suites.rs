@@ -72,7 +72,7 @@ const REPORT: [&str; 5] = [
 ];
 
 /// Returns the report written in `dir`, after checking it against the
-/// trew/report/v1 schema.
+/// trew/compliance-report/v1 schema.
 fn report(dir: &Path) -> Value {
     assert_exit(&trew(dir, &REPORT), 0);
     let report = json_file(&dir.join("report.json"));

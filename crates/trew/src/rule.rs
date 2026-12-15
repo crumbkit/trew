@@ -227,7 +227,7 @@ impl Unbound {
 }
 
 impl DeclaredBy {
-    /// Returns the `declared_by` that a `trew/report/v1` rule holds:
+    /// Returns the `declared_by` that a `trew/compliance-report/v1` rule holds:
     /// `standards.toml` or `profile`.
     #[must_use]
     pub const fn word(self) -> &'static str {

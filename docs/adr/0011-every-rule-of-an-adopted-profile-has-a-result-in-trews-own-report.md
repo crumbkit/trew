@@ -16,8 +16,9 @@ repository as a stale rule does.
 The index gives each rule its profile, and the map's `profiles` say which
 profiles it adopts. A map without `profiles` adopts every rule.
 
-The report is `trew/report/v1`: Board's `rules/report/v3` with the three
-results and each rule's `reason`, `link` and `declared_by`.
+The report is `trew/compliance-report/v1`: Board's `rules/report/v3` with
+the three results and each rule's `reason`, `link` and `declared_by`. The
+rows that `trew report --json` prints keep their own id, `trew/report/v1`.
 
 ## Why
 
@@ -30,7 +31,9 @@ trew knows no standard (ADR 7), so the profiles come from the index and
 the map, both committed in the repository.
 
 Board owns `rules/report/v3`. A changed shape takes a new id, and the id is
-trew's own so that Board's schema does not change under it.
+trew's own so that Board's schema does not change under it. Two shapes never
+share one id, so the report does not take `trew/report/v1`, which already
+names the rows `trew report --json` prints.
 
 ## What it rules out
 

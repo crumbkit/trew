@@ -96,7 +96,7 @@ pub struct Judged {
 }
 
 impl Verdict {
-    /// Returns the `result` that a `trew/report/v1` rule holds.
+    /// Returns the `result` that a `trew/compliance-report/v1` rule holds.
     #[must_use]
     pub const fn word(self) -> &'static str {
         match self {

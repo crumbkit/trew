@@ -1625,10 +1625,10 @@
     }
   },
   "additionalProperties": false,
-  "description": "`trew/report/v1`: what `trew report --out` writes for one repository. It is Board's `rules/report/v3`, which schemas/rules-report-v3.schema.json copies, with three more results for a rule of an adopted standard that no binding measures: `not_reported` for a rule of an adopted profile that nothing accounts for, `opted_out` for one that standards.toml's `[[opt_out]]` names, and `not_applicable` for one that `[[not_applicable]]` names or whose profile the map does not adopt. Each rule also has `reason`, `link` and `declared_by`, and a group counts the three results. `board.version` is `trew <version>`.",
+  "description": "`trew/compliance-report/v1`: what `trew report --out` writes for one repository. It is Board's `rules/report/v3`, which schemas/rules-report-v3.schema.json copies, with three more results for a rule of an adopted standard that no binding measures: `not_reported` for a rule of an adopted profile that nothing accounts for, `opted_out` for one that standards.toml's `[[opt_out]]` names, and `not_applicable` for one that `[[not_applicable]]` names or whose profile the map does not adopt. Each rule also has `reason`, `link` and `declared_by`, and a group counts the three results. `board.version` is `trew <version>`.",
   "properties": {
     "$type": {
-      "const": "trew/report/v1",
+      "const": "trew/compliance-report/v1",
       "description": "The record's type.",
       "type": "string"
     },
@@ -1707,6 +1707,6 @@
     "drift",
     "refused"
   ],
-  "title": "trew/report/v1",
+  "title": "trew/compliance-report/v1",
   "type": "object"
 }

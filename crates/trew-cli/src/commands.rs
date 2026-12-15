@@ -277,12 +277,15 @@ pub(super) fn report(
             environment.var("GITHUB_SHA"),
         );
         let suites = trew::judge_suites(&standards, &supplied);
-        let bytes = trew::trew_report_v1(&about, &standards, &judged, &suites);
+        let bytes = trew::trew_compliance_report_v1(&about, &standards, &judged, &suites);
         trew::write_report(&environment.dir.join(out), &bytes).map_err(|error| CliError::Out {
             path: out.clone(),
             error,
         })?;
-        notes.push(format!("Wrote trew/report/v1 to {}.", out.display()));
+        notes.push(format!(
+            "Wrote trew/compliance-report/v1 to {}.",
+            out.display()
+        ));
     }
     let rows = rows(&judged, today, args.gate);
     if let Some(note) = states_note(&rows, args.gate) {

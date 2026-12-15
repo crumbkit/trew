@@ -117,11 +117,11 @@ pub(crate) fn normalized(mut report: Value) -> Value {
     report
 }
 
-/// Fails with every place where `report` breaks the trew/report/v1 schema.
+/// Fails with every place where `report` breaks the trew/compliance-report/v1 schema.
 pub(crate) fn assert_valid_report(report: &Value) {
     let schema = json_file(Path::new(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../schemas/trew-report-v1.schema.json"
+        "/../../schemas/trew-compliance-report-v1.schema.json"
     )));
     let validator = jsonschema::validator_for(&schema).unwrap();
     let problems: Vec<String> = validator

@@ -79,13 +79,14 @@ fn trew_report_prints_an_opted_out_a_not_applicable_and_a_not_reported_row_with_
 }
 
 #[test]
-fn the_report_gives_each_rule_of_the_index_a_result_and_passes_the_trew_report_v1_schema() {
+fn the_report_gives_each_rule_of_the_index_a_result_and_passes_the_trew_compliance_report_v1_schema()
+ {
     let dir = with(OPT_OUT);
     let output = trew(dir.path(), &["report", "--out", "report.json"]);
     assert_exit(&output, 0);
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(
-        stderr.contains("Wrote trew/report/v1 to report.json."),
+        stderr.contains("Wrote trew/compliance-report/v1 to report.json."),
         "{stderr}"
     );
     assert!(stderr.contains("1 is not_reported"), "{stderr}");

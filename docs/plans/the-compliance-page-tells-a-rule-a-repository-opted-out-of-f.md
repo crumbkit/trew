@@ -28,7 +28,7 @@ rules of adopted profiles are in no report.
   profiles (`unknown_rule`), a blank or long reason or a non-https link
   (`invalid`), and a rule that is bound and declared, or declared twice
   (`declared_twice`).
-- The report is `trew/report/v1`: the `rules/report/v3` shape plus results
+- The report is `trew/compliance-report/v1`: the `rules/report/v3` shape plus results
   `opted_out`, `not_applicable` and `not_reported`, and per rule `reason`,
   `link` and `declared_by` (`standards.toml` or `profile`). A rule of a
   profile the map does not adopt reads `not_applicable` with trew's reason

@@ -57,5 +57,5 @@ A `trew/index/v2` index names no profile, so trew warns
 `trew::standards::index_v2` and reports only the declared rules of that
 standard. Write the index again with `scripts/write-index`.
 
-The report is `trew/report/v1`, whose schema is
-`schemas/trew-report-v1.schema.json` (ADR 11).
+The report is `trew/compliance-report/v1`, whose schema is
+`schemas/trew-compliance-report-v1.schema.json` (ADR 11).
