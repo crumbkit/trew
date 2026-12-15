@@ -49,9 +49,20 @@ The map's `profiles` name the profiles it adopts. A map without
 | `not_applicable` | Its profile is not adopted. The reason is "The map adopts no `<profile>` profile." | `profile` |
 | `not_reported` | Nothing accounts for it. | null |
 
-A `not_reported` rule makes its groups stale, as a stale review does.
-`trew report` prints it with the lines that account for it. An opted-out
-or not-applicable rule never makes a group passing.
+A rule with one of these results is listed in its groups and counted by
+its result, but it does not change a group's state. A group whose measured
+rules all pass stays `passing` beside a `not_reported` rule, and a group
+with only such rules and no suite is `not_reached`.
+
+`trew report` prints each `not_reported` rule on one line:
+
+```text
+not_reported    example-standards/EX-3   no binding, [[opt_out]] or [[not_applicable]] entry names it
+```
+
+and its closing note says once what to do: "Bind each not_reported rule in
+its adoption map, or name it in [[opt_out]] or [[not_applicable]] in
+standards.toml with a reason."
 
 A `trew/index/v2` index names no profile, so trew warns
 `trew::standards::index_v2` and reports only the declared rules of that

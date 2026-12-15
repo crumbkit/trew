@@ -356,8 +356,42 @@ fn a_rule_no_binding_measures_writes_its_result_and_why_with_no_requirement() {
 }
 
 #[test]
-fn a_not_reported_member_makes_its_group_stale_and_a_group_of_only_not_applicable_rules_is_not_reached()
- {
+fn a_group_whose_measured_rules_pass_stays_passing_with_a_not_reported_member_which_it_still_lists()
+{
+    let mut standards = standards();
+    standards.unbound = vec![Unbound {
+        group: "example-standards".to_owned(),
+        id: "BASE-30".to_owned(),
+        concern: Some("scan".to_owned()),
+        stance: Stance::NotReported,
+    }];
+    let judged = judge(&standards, &supplied(), jiff::civil::date(2026, 12, 3));
+    let document: Value = serde_json::from_slice(&trew_compliance_report_v1(
+        &about(),
+        &standards,
+        &judged,
+        &[],
+    ))
+    .unwrap();
+    let scan = document["groups"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|group| group["id"] == "/rules/groups/scan")
+        .unwrap();
+    assert_eq!(scan["counts"]["within"], 1);
+    assert_eq!(scan["counts"]["not_reported"], 1);
+    assert_eq!(scan["state"], "passing");
+    let listed = rule(&document, "/rules/example-standards/BASE-30");
+    assert_eq!(listed["result"], "not_reported");
+    assert_eq!(
+        listed["groups"],
+        json!(["/rules/groups/example-standards", "/rules/groups/scan"])
+    );
+}
+
+#[test]
+fn a_group_of_only_not_reported_or_only_not_applicable_rules_is_not_reached() {
     let document = document_with_unbound_rules(v1);
     let group = |id: &str| {
         document["groups"]
@@ -369,7 +403,7 @@ fn a_not_reported_member_makes_its_group_stale_and_a_group_of_only_not_applicabl
             .clone()
     };
     let size = group("/rules/groups/size");
-    assert_eq!(size["state"], "stale");
+    assert_eq!(size["state"], "not_reached");
     assert_eq!(size["counts"]["not_reported"], 1);
     let interface = group("/rules/groups/interface");
     assert_eq!(interface["state"], "not_reached");

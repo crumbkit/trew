@@ -18,7 +18,13 @@
   `not_reported`, `opted_out` and `not_applicable`, each rule's `reason`, `link` and `declared_by`, and a
   group's counts of the three results. `crates/trew/tests/schemas.rs`
   writes it from that copy. The rows `trew report --json` prints are a
-  different document, `trew/report/v1`, which `trew schemas show` prints.
+  different document, `trew/report/v2`, which `trew schemas show` prints.
+- `trew-report-v2.schema.json`: the rows `trew report --json` prints
+  (`trew/report/v2`), with the states `not_reported`, `opted_out` and
+  `not_applicable`. It equals what `trew schemas show trew/report/v2`
+  prints; `crates/trew-cli/tests/cli/out.rs` checks both.
+- `trew-report-v1.schema.json`: the earlier rows, with four states, kept
+  as trew 0.4.0 printed them. trew no longer prints them.
 - `rules-report-v3.schema.json`: the report trew wrote before 0.5.0,
   which `trew-compliance-report-v1.schema.json` extends, copied from
   crates/board-plugin-rules/types/rules/report/v3.schema.json in

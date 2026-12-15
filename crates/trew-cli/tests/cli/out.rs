@@ -50,9 +50,49 @@ fn the_written_report_and_the_printed_rows_carry_different_ids() {
     assert_exit(&output, 0);
     let printed = json_of(&output);
     let written = json_file(&dir.path().join("report.json"));
-    assert_eq!(printed["schema"], "trew/report/v1");
+    assert_eq!(printed["schema"], "trew/report/v2");
     assert_eq!(written["$type"], "trew/compliance-report/v1");
     assert_ne!(printed["schema"], written["$type"]);
+}
+
+/// Reads the JSON file `path`, from trew-cli's directory.
+fn schema_file(path: &str) -> serde_json::Value {
+    json_file(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(path))
+}
+
+#[test]
+fn the_printed_rows_take_the_v2_schema_which_differs_from_the_kept_v1_schema() {
+    let v1 = schema_file("../../schemas/trew-report-v1.schema.json");
+    let v2 = schema_file("../../schemas/trew-report-v2.schema.json");
+    assert_eq!(
+        v2,
+        schema_file("tests/golden/conventions/schemas/trew-report-v2.json"),
+        "schemas/trew-report-v2.schema.json differs from what trew schemas show prints; copy the golden file over it"
+    );
+    assert_eq!(v1["title"], "trew/report/v1");
+    assert_eq!(v2["title"], "trew/report/v2");
+    assert_ne!(v1, v2);
+    let states = |schema: &serde_json::Value| -> Vec<String> {
+        schema["$defs"]["State"]["oneOf"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|state| state["const"].as_str().unwrap().to_owned())
+            .collect()
+    };
+    assert_eq!(states(&v1), ["failing", "not_readable", "stale", "current"]);
+    assert_eq!(
+        states(&v2),
+        [
+            "failing",
+            "not_readable",
+            "stale",
+            "not_reported",
+            "current",
+            "opted_out",
+            "not_applicable"
+        ]
+    );
 }
 
 #[test]

@@ -85,9 +85,10 @@ impl Format {
 /// Every rule has `reason`, `link` and `declared_by`: for an opted-out or
 /// not-applicable rule, the reason, the link or null, and
 /// `standards.toml` or `profile`; for any other rule, null. A group counts
-/// the three results too. A `not_reported` member makes the group `stale`
-/// unless something worse does, and a group whose rules are all opted out or
-/// not applicable, with no suite, is `not_reached`.
+/// the three results too. A member with one of the three results does not
+/// change the group's state, so a group whose measured rules all pass stays
+/// `passing` beside a `not_reported` member, and a group with only such
+/// members and no suite is `not_reached`.
 #[must_use]
 pub fn trew_compliance_report_v1(
     about: &About,
@@ -296,20 +297,21 @@ fn groups(
             }
             let count = |word: &str| counts.get(word).and_then(Value::as_u64).unwrap_or(0);
             let suites = Counts::of(&group.name, suites);
-            // An opted-out or not-applicable rule does not reach the
-            // repository, so it never makes a group passing.
+            // A rule that no binding measures is listed and counted by its
+            // result, but it neither makes a group stale nor passing: an
+            // opted-out or not-applicable rule does not reach the
+            // repository, and a not-reported one is listed, not counted
+            // against the group.
             let members: u64 = format
                 .results()
-                .filter(|word| !["opted_out", "not_applicable"].contains(word))
+                .filter(|word| !RESULTS_ADDED.contains(word))
                 .map(count)
                 .sum();
             let state = if count("over") > 0 || suites.fail > 0 {
                 "failing"
             } else if count("unreadable") > 0 {
                 "unreadable"
-            } else if count("stale") + count("no_run") + count("not_reported") > 0
-                || suites.no_run > 0
-            {
+            } else if count("stale") + count("no_run") > 0 || suites.no_run > 0 {
                 "stale"
             } else if members > 0 || suites.pass > 0 {
                 "passing"

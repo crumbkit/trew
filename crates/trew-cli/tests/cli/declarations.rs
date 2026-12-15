@@ -79,6 +79,42 @@ fn trew_report_prints_an_opted_out_a_not_applicable_and_a_not_reported_row_with_
 }
 
 #[test]
+fn trew_report_lists_each_not_reported_rule_on_one_line_and_says_once_how_to_account_for_them() {
+    let dir = with(OPT_OUT);
+    let output = trew(dir.path(), &["report"]);
+    assert_exit(&output, 0);
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let lines: Vec<&str> = stdout.lines().collect();
+    let at = lines
+        .iter()
+        .position(|line| line.contains("example-standards/EX-3"))
+        .unwrap_or_else(|| panic!("EX-3 is not listed in {stdout}"));
+    assert!(lines[at].starts_with("not_reported"), "{stdout}");
+    assert!(
+        lines[at].ends_with("no binding, [[opt_out]] or [[not_applicable]] entry names it"),
+        "{stdout}"
+    );
+    assert!(
+        !lines.get(at + 1).is_some_and(|next| next.starts_with(' ')),
+        "the not_reported row has lines under it: {stdout}"
+    );
+    let all = format!("{stdout}{}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        all.contains("Bind each not_reported rule in its adoption map, or name it in [[opt_out]] or [[not_applicable]] in standards.toml with a reason."),
+        "{all}"
+    );
+    let json = trew(dir.path(), &["report", "--json"]);
+    let row = json_of(&json)["data"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["rule"] == "example-standards/EX-3")
+        .unwrap()
+        .clone();
+    assert_eq!(row["lines"], serde_json::json!([]));
+}
+
+#[test]
 fn the_report_gives_each_rule_of_the_index_a_result_and_passes_the_trew_compliance_report_v1_schema()
  {
     let dir = with(OPT_OUT);

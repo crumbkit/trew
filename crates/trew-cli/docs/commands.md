@@ -193,7 +193,7 @@ Print the JSON Schema of each document
 Print the JSON Schema of the rows that trew report prints.
 
 ```sh
-trew schemas show trew/report/v1
+trew schemas show trew/report/v2
 ```
 
 ### Columns

@@ -32,7 +32,7 @@ pub(super) const TREW_LIST: Document<Listing<RuleLine>> = Document::new(
 pub(super) const TREW_REPORT: Document<Listing<ReportRow>> = Document::new(
     "trew",
     "report",
-    1,
+    2,
     "One row per rule with what the results files and reviews say, failing rows first.",
 );
 
@@ -291,6 +291,9 @@ pub(super) fn report(
     if let Some(note) = states_note(&rows, args.gate) {
         notes.push(note);
     }
+    if rows.iter().any(|row| row.state == State::NotReported) {
+        notes.push(NOT_REPORTED_HINT.to_owned());
+    }
     let listing = Listing::from_all(rows, None).described("rules");
     Ok(if notes.is_empty() {
         listing
@@ -298,6 +301,10 @@ pub(super) fn report(
         listing.note(notes.join(" "))
     })
 }
+
+/// What the note says once when some rule is `not_reported`, in place of
+/// lines under each such row.
+const NOT_REPORTED_HINT: &str = "Bind each not_reported rule in its adoption map, or name it in [[opt_out]] or [[not_applicable]] in standards.toml with a reason.";
 
 /// Returns the note that counts the rows that are not current by their
 /// state, such as `1 rule is failing and 2 are stale.`, or `None` when every

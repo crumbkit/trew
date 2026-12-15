@@ -33,7 +33,7 @@
         "zero": 0
       },
       "id": "/rules/groups/example-standards",
-      "state": "stale",
+      "state": "passing",
       "suites": {
         "fail": 0,
         "no_run": 0,

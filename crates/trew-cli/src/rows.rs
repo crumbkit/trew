@@ -235,14 +235,11 @@ fn row(rule: &Judged, today: Date, gated: bool) -> ReportRow {
             lines.extend(declaration.link.iter().map(|link| format!("Link: {link}")));
             (declaration.reason.clone(), lines, None)
         }
+        // A repository can have dozens of rules nothing accounts for, so
+        // each prints on one line and the note says once what to do.
         Basis::Unaccounted => (
             "no binding, [[opt_out]] or [[not_applicable]] entry names it".to_owned(),
-            vec![
-                "Bind it in its adoption map, or add to standards.toml:".to_owned(),
-                "[[opt_out]]".to_owned(),
-                format!("rule = \"{}\"", rule.name()),
-                "reason = \"<why>\"".to_owned(),
-            ],
+            Vec::new(),
             None,
         ),
         _ => (String::new(), Vec::new(), None),

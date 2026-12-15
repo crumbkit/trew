@@ -157,7 +157,7 @@ pub const TOOL: Tool = Tool::new().help(
                 .document(SCHEMAS_LIST),
             Leaf::new(&["schemas", "show"])
                 .examples(&[Example::new(
-                    &["trew/report/v1"],
+                    &["trew/report/v2"],
                     "Print the JSON Schema of the rows that trew report prints",
                 )])
                 .effects(Effects::read_only())
