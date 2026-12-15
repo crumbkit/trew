@@ -41,7 +41,8 @@
 //! is Board's `rules/report/v3` schema, copied at a pinned commit, with the
 //! results and fields trew adds. trew keeps no typed report, and a reader
 //! that wants types parses the bytes into its own. [`Judged`] is the typed result before the report:
-//! sorting by [`Verdict`] puts the worst rules first.
+//! sorting by [`Verdict`] puts the worst measured rules first, and the
+//! rules that no binding measures after them.
 
 mod code;
 mod files;

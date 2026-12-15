@@ -113,7 +113,10 @@ fn an_adopted_rule_and_a_supplied_rule_in_one_concern_group_draw_in_one_row() {
             "[groups]\n",
             "[groups]\n\"language-version\" = \"Language version\"\n",
         )
-        .replace("[rules]\n", "[rules]\n\"BASE-58\" = \"language-version\"\n");
+        .replace(
+            "[rules]\n",
+            "[rules]\n\"BASE-58\" = { group = \"language-version\", profile = \"base\" }\n",
+        );
     std::fs::write(dir.path().join("example-index.toml"), index).unwrap();
     append(
         dir.path(),

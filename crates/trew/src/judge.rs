@@ -13,8 +13,10 @@ mod tests;
 /// review.
 pub const REVIEW_WARN_DAYS: i64 = 14;
 
-/// What the report says about one rule, worst first. The report has more
-/// results than trew gives, so a later release may add a verdict.
+/// What the report says about one rule. The verdicts a results file or a
+/// review gives come first, worst first, and the verdicts of a rule that no
+/// binding measures come after them, in the order they were added. A later
+/// release may add a verdict at the end.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[non_exhaustive]
 pub enum Verdict {
@@ -25,9 +27,6 @@ pub enum Verdict {
     /// No results file names the rule, and its newest review is older than
     /// its maximum age.
     Stale,
-    /// The rule is in a profile that the map adopts, and no binding, opt-out
-    /// or not-applicable entry names it.
-    NotReported,
     /// No results file names the rule, and nobody has reviewed it.
     NoRun,
     /// A results file says the rule passes, or its newest review is in
@@ -38,6 +37,9 @@ pub enum Verdict {
     /// standards.toml's `[[not_applicable]]` names the rule, or it is in a
     /// profile that the map does not adopt.
     NotApplicable,
+    /// The rule is in a profile that the map adopts, and no binding, opt-out
+    /// or not-applicable entry names it.
+    NotReported,
 }
 
 /// What a verdict rests on.
