@@ -79,5 +79,5 @@ results file that gives a rule with a Dependabot check is refused with
 `trew::results::duplicate_id`.
 
 trew 0.5.0 and older refuse a `trew/index/v4` index. A repository moves
-the commit it calls compliance.yml at to that of the first release with
-these checks in the pull request that writes its index again.
+the commit it calls compliance.yml at to that of the tag v0.6.0 or a newer
+one in the pull request that writes its index again.
