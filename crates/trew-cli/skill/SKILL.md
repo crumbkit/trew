@@ -31,31 +31,39 @@ repository's own. Neither is a repository group.
 
 Write one sentence that says what must hold and where, such as
 "rust-toolchain.toml's `toolchain.channel` names an exact release".
-The step is done when the sentence names the file, and the key or line
-where a file holds the pin.
+The sentence should name the file and the setting or line that contains
+the value.
 
 ### 2. Find the group's shared standard
 
-List the repository's groups: every repository belongs to the group of all
-repositories, and to one group for each language it ships. For each group,
-look for the shared standard before writing anything:
+A repository belongs to the group of all repositories, and to one group
+for each language it uses: a Rust repository belongs to the Rust group,
+for example. Each group can have a shared standard, which is a repository
+of rules that every member of the group adopts. Look for the shared
+standard of each of the repository's groups before you write anything:
 
 - crumbkit's standards: crumbkit/standards holds `repo-standards`, the
-  rules for every repository whatever its language, and the concern groups
-  every standard shares (`groups.toml`). crumbkit/rust-standards,
+  rules for every repository whatever its language. It also holds
+  `groups.toml`, the list of concern groups. A concern group is a
+  category, such as `testing`, that groups related rules from every
+  standard together in reports. crumbkit/rust-standards,
   crumbkit/typescript-standards and crumbkit/swift-standards hold the
-  language rules. Each has an `adoption.md` and a `profiles/` folder.
+  rules for each language. Each standard has an `adoption.md`, which says
+  how a repository adopts it, and a `profiles/` folder.
 - Shared rules for Python, for Ruby and for Dependabot configs are
   planned. Until one exists, pin the thing locally as step 5 says.
 - Outside crumbkit, look in the organisation's own standards repositories
-  first. Any standard that ships an adoption map, `profiles/` tables with
-  an `ID` and a `Group` column, and the `profiles/pins.toml` or
-  `profiles/limits.toml` that trew's `scripts/write-index` reads can be
-  adopted the same way.
+  first. You can adopt any standard the same way if it has an adoption
+  map, `profiles/` tables with an `ID` and a `Group` column, and the
+  `profiles/pins.toml` or `profiles/limits.toml` file that trew's
+  `scripts/write-index` reads.
 
-Read the profile tables of each standard you find. The step is done when
-you have the rule ID that covers the pin, or have read every profile of
-every group's standard and found none.
+The profiles are the standard's rule files: each file in `profiles/`
+holds a table of rules, and each rule has an ID, which is the rule's
+name, such as `LIB-7`. Read the profiles of each standard you find. The
+step is done when you have the ID of the rule that covers the pin, or
+when you have checked every profile and found no rule that covers the
+pin.
 
 ### 3. Adopt the standard
 
@@ -65,18 +73,26 @@ When a shared rule covers the pin:
    describes, such as `rust-standards.toml` at the root. It names the
    standard's commit and the adopted `profiles`, and a `[[binding]]` says
    where the repository meets a rule.
-2. Write the standard's index from the repository's root, with the
-   `scripts/write-index` of a trew checkout at the release tag you
-   installed (`<trew>` below), and move it into place only when the
-   script succeeds:
+2. The index records the adopted standard's rules, groups, version pins,
+   and word limits so trew can read them from this repository. From the
+   repository root, run the `write-index` script in `<trew>`, the trew
+   checkout for the release you installed. Use the exact commit IDs
+   specified by the standard's adoption instructions: `standards` is the
+   commit of `crumbkit/standards`, and `rust-standards` is the commit of
+   the `rust-standards` repository. `source` names that repository on
+   GitHub.
 
    ```sh
-   <trew>/scripts/write-index standards=<commit> rust-standards=<commit> \
+   <trew>/scripts/write-index standards=<crumbkit/standards-commit> \
+     rust-standards=<rust-standards-commit> \
      source=crumbkit/rust-standards >/tmp/index.toml &&
      mkdir -p standards &&
      mv /tmp/index.toml standards/rust-standards.toml
    ```
 
+   The script writes to `/tmp/index.toml` first. The final two commands
+   run only if it succeeds, so a failed run cannot replace the index with
+   incomplete output.
 3. Name both files in standards.toml:
 
    ```toml
@@ -92,9 +108,13 @@ the rule.
 
 ### 4. Record where a shared rule does not fit
 
-A repository that adopts a profile answers for every rule in it. Where a
-rule does not fit, declare it in standards.toml with a reason that a
-reader can check, and a link to the decision or issue where there is one:
+When you adopt a profile, account for each rule in it: show how the
+repository meets it, or explain why it does not apply or is not met. A
+`[[binding]]` is the entry in the adoption map that says where the
+repository meets a rule. For a rule that the repository does not meet,
+or that does not apply to it, add one of these tables to standards.toml.
+Give a reason that a reader can check, and a link to the decision or
+issue where there is one:
 
 ```toml
 schema = "trew/standards/v2"
@@ -104,22 +124,28 @@ rule = "rust-standards/LIB-7"
 reason = "The crate has no published release yet, so there is no version to check against."
 link = "https://github.com/acme/widgets/issues/12"
 
-[[not_applicable]]          # the rule's subject is absent from the repository
+[[not_applicable]]          # the repository has none of the thing the rule is about
 rule = "rust-standards/BASE-24"
 reason = "The code holds no secrets."
 ```
 
-Both tables need `schema = "trew/standards/v2"` and trew 0.5.0 or newer;
-a repository that calls trew's compliance.yml moves it to the tag v0.5.0
-or newer in the same pull request. `rule` is `<standard>/<id>`, a rule of
-an adopted profile that no `[[binding]]` names; `reason` holds 1 to 1,000
-characters; `link` is optional and https. `trew report` lists each rule
-that nothing accounts for as `not_reported`.
+Both tables need `schema = "trew/standards/v2"` and trew 0.5.0 or newer.
+A repository that calls trew's compliance.yml moves it to the tag v0.5.0
+or newer in the same pull request. `rule` is `<standard>/<id>`, and it
+must be a rule of an adopted profile that no `[[binding]]` names.
+`reason` holds 1 to 1,000 characters. `link` is optional and must be an
+https address.
 
-The compliance page shows each one, with its reason, and its Rules page
-lists every opt-out in one place. To change a shared word limit for
-some files only, use an `[[exception]]` with `max_words` in the adoption
-map, as the standard's `adoption.md` describes.
+`trew report` shows `not_reported` for a rule when trew found neither a
+binding nor an explanation for it. The compliance page shows each opt-out
+and each rule that does not apply, with its reason, and its Rules page
+lists every opt-out in one place.
+
+A shared word limit applies to the files the standard names. An
+`[[exception]]` with `max_words` in the adoption map changes that limit
+for the files the exception names. The `adoption.md` of a standard that
+sets a word limit, such as crumbkit/standards, gives the exact format of
+the exception.
 
 The step is done when every rule of the adopted profiles is bound, judged
 through the index, or declared with a reason, and `trew report` shows no
