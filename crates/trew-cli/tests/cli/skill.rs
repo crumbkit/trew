@@ -1,0 +1,127 @@
+//! The skill's step 3 snippets, put together as the skill says, make a
+//! repository whose pin trew judges. The test reads the binding and the
+//! standards.toml of step 3 out of crates/trew-cli/skill/SKILL.md, and
+//! names no standard itself: the standard's name comes from the adopted
+//! file and the pin's file from the binding. The index stands in for the
+//! one `scripts/write-index` writes, with one rule and its pin.
+
+use std::path::Path;
+
+use crate::support::{assert_exit, repository, trew};
+
+/// What step 3 of the skill shows: the adoption map's binding and the
+/// standards.toml that adopts the map.
+struct StepThree {
+    /// The `[[binding]]` snippet of item 1.
+    binding: String,
+    /// The standards.toml snippet of item 3.
+    standards: String,
+}
+
+/// Returns the fenced `toml` blocks of step 3 of SKILL.md, in order.
+fn step_three() -> StepThree {
+    let skill = Path::new(env!("CARGO_MANIFEST_DIR")).join("skill/SKILL.md");
+    let text = std::fs::read_to_string(skill).unwrap();
+    let start = text.find("### 3. ").unwrap();
+    let end = text.find("### 4. ").unwrap();
+    let mut blocks = Vec::new();
+    let mut block: Option<String> = None;
+    for line in text[start..end].lines() {
+        let line = line.trim_start();
+        match (&mut block, line) {
+            (None, "```toml") => block = Some(String::new()),
+            (Some(done), "```") => {
+                blocks.push(std::mem::take(done));
+                block = None;
+            }
+            (Some(open), _) => {
+                open.push_str(line);
+                open.push('\n');
+            }
+            (None, _) => {}
+        }
+    }
+    let [binding, standards]: [String; 2] = blocks
+        .try_into()
+        .unwrap_or_else(|blocks| panic!("step 3 holds {blocks:?}, not two toml blocks"));
+    StepThree { binding, standards }
+}
+
+/// Returns the string `key` of the first table of `array` in `document`.
+fn first(document: &toml::Table, array: &str, key: &str) -> String {
+    document[array].as_array().unwrap()[0][key]
+        .as_str()
+        .unwrap()
+        .to_owned()
+}
+
+/// Writes the repository that step 3 describes, with the binding in its
+/// adoption map when `bound`, and returns it with the rule's full name.
+fn adopter(bound: bool) -> (tempfile::TempDir, String) {
+    let step = step_three();
+    let standards: toml::Table = toml::from_str(&step.standards).unwrap();
+    let binding: toml::Table = toml::from_str(&step.binding).unwrap();
+    let map = first(&standards, "adopt", "file");
+    let index = first(&standards, "adopt", "index");
+    let rule = first(&binding, "binding", "rule");
+    let owner = binding["binding"].as_array().unwrap()[0]["owners"]
+        .as_array()
+        .unwrap()[0]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let standard = map.strip_suffix(".toml").unwrap();
+    let mut map_text = format!("schema = \"{standard}/adoption/v1\"\n\n");
+    if bound {
+        map_text.push_str(&step.binding);
+    }
+    let index_text = format!(
+        "schema = \"trew/index/v3\"\nstandard = \"{standard}\"\nsource = \"acme/{standard}\"\ncommit = \"1111111111111111111111111111111111111111\"\ngroups_commit = \"2222222222222222222222222222222222222222\"\n\n[groups]\n\"language-version\" = \"Language version\"\n\n[rules]\n\"{rule}\" = {{ group = \"language-version\", profile = \"base\" }}\n\n[[pin]]\nrule = \"{rule}\"\nfile = \"{owner}\"\nkey = \"toolchain.channel\"\nrelease = \"x.y.z\"\n"
+    );
+    let dir = repository(&[
+        ("standards.toml", &step.standards),
+        (&map, &map_text),
+        (&index, &index_text),
+        (&owner, "[toolchain]\nchannel = \"1.0.0\"\n"),
+    ]);
+    (dir, format!("{standard}/{rule}"))
+}
+
+/// Returns the line of `trew report` in `dir` that names `rule`.
+fn report_line(dir: &Path, rule: &str) -> String {
+    let output = trew(dir, &["report"]);
+    assert_exit(&output, 0);
+    let stdout = String::from_utf8(output.stdout).unwrap();
+    stdout
+        .lines()
+        .find(|line| line.split_whitespace().nth(1) == Some(rule))
+        .unwrap_or_else(|| panic!("no row of {rule} in {stdout}"))
+        .to_owned()
+}
+
+#[test]
+fn the_skills_step_three_snippets_make_a_repository_whose_pin_is_current() {
+    let (dir, rule) = adopter(true);
+    let validate = trew(dir.path(), &["validate"]);
+    assert_exit(&validate, 0);
+    let warnings = String::from_utf8_lossy(&validate.stderr);
+    assert!(
+        !warnings.contains("index_absent") && !warnings.contains("not_indexed"),
+        "{warnings}"
+    );
+    let list = trew(dir.path(), &["list"]);
+    assert_exit(&list, 0);
+    assert!(
+        String::from_utf8_lossy(&list.stdout).contains(&rule),
+        "trew list does not show {rule}"
+    );
+    let line = report_line(dir.path(), &rule);
+    assert!(line.starts_with("current"), "{line}");
+}
+
+#[test]
+fn without_the_skills_binding_the_pin_is_not_reported() {
+    let (dir, rule) = adopter(false);
+    let line = report_line(dir.path(), &rule);
+    assert!(line.starts_with("not_reported"), "{line}");
+}

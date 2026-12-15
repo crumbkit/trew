@@ -58,12 +58,13 @@ standard of each of the repository's groups before you write anything:
   `profiles/pins.toml` or `profiles/limits.toml` file that trew's
   `scripts/write-index` reads.
 
-The profiles are the standard's rule files: each file in `profiles/`
-holds a table of rules, and each rule has an ID, which is the rule's
-name, such as `LIB-7`. Read the profiles of each standard you find. The
-step is done when you have the ID of the rule that covers the pin, or
-when you have checked every profile and found no rule that covers the
-pin.
+The profiles are the standard's rule files: each Markdown file in
+`profiles/` holds a table of rules, and each rule has an ID, which is the
+rule's name, such as `LIB-7`. `pins.toml` and `limits.toml` in
+`profiles/` hold the standard's pins and word limits, not rules. Read
+the profiles of each standard you find. The step is done when you have
+the ID of the rule that covers the pin, or when you have checked every
+profile and found no rule that covers the pin.
 
 ### 3. Adopt the standard
 
@@ -72,7 +73,16 @@ When a shared rule covers the pin:
 1. Write or update the adoption map that the standard's `adoption.md`
    describes, such as `rust-standards.toml` at the root. It names the
    standard's commit and the adopted `profiles`, and a `[[binding]]` says
-   where the repository meets a rule.
+   where the repository meets a rule. Add a `[[binding]]` whose `rule` is
+   the ID of the rule that covers the pin and whose `owners` names the
+   file that holds the pin, because trew judges a rule's version pin or
+   word limit only when a binding names that rule:
+
+   ```toml
+   [[binding]]
+   rule = "BASE-58"
+   owners = ["rust-toolchain.toml"]
+   ```
 2. The index records the adopted standard's rules, groups, version pins,
    and word limits so trew can read them from this repository. From the
    repository root, run the `write-index` script in `<trew>`, the trew
@@ -93,18 +103,27 @@ When a shared rule covers the pin:
    The script writes to `/tmp/index.toml` first. The final two commands
    run only if it succeeds, so a failed run cannot replace the index with
    incomplete output.
-3. Name both files in standards.toml:
+3. Name both files in standards.toml. A new standards.toml also needs
+   `schema`, `repository` and `set`, once at the top of the file:
+   `repository` is the repository's name on the compliance page, such as
+   `acme/widgets`, and `set` is the standards set the compliance page
+   compares it against, which is `crumbkit/standards` for crumbkit's
+   standards.
 
    ```toml
+   schema = "trew/standards/v2"
+   repository = "acme/widgets"
+   set = "crumbkit/standards"
+
    [[adopt]]
    file = "rust-standards.toml"
    index = "standards/rust-standards.toml"
    ```
 
 The index carries the standard's version pins and word limits, so trew
-judges those rules with no script. The step is done when `trew validate`
-prints no `index_absent` or `not_indexed` warning and `trew list` shows
-the rule.
+judges each of those rules that a binding names with no script. The step
+is done when `trew validate` prints no `index_absent` or `not_indexed`
+warning and `trew list` shows the rule.
 
 ### 4. Record where a shared rule does not fit
 
@@ -147,8 +166,8 @@ for the files the exception names. The `adoption.md` of a standard that
 sets a word limit, such as crumbkit/standards, gives the exact format of
 the exception.
 
-The step is done when every rule of the adopted profiles is bound, judged
-through the index, or declared with a reason, and `trew report` shows no
+The step is done when every rule of the adopted profiles is named by a
+`[[binding]]` or declared with a reason, and `trew report` shows no
 `not_reported` rule.
 
 ### 5. Propose a shared rule, or pin locally
