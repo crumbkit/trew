@@ -1,7 +1,7 @@
 //! `trew list`, `trew validate`, and the lint refusals of standards.toml,
 //! each beside an admitted twin.
 
-use crate::support::{HEAD, assert_exit, json_of, repository, rule, standards, trew};
+use crate::support::{HEAD, assert_exit, json_of, report_rule, repository, rule, standards, trew};
 
 #[test]
 fn list_prints_each_rule_with_its_check_and_each_supplied_group() {
@@ -100,6 +100,32 @@ fn a_duplicate_id_is_refused_and_its_twin_with_two_ids_validates() {
     refused(dir.path(), "trew::standards::duplicate_id");
     let twin = standards(&format!("{}{}", rule("readme"), rule("licence")));
     assert_exit(&trew(twin.path(), &["validate"]), 0);
+}
+
+#[test]
+fn a_map_that_binds_one_rule_twice_validates_and_reports_one_rule_with_both_notes() {
+    let body = format!("{HEAD}[[adopt]]\nfile = \"example-standards.toml\"\n");
+    let twice = "schema = \"example-standards/adoption/v1\"\n\
+[[binding]]\nrule = \"SVC-1\"\nchecks = [\"the store tests\"]\nnote = \"src/store.rs owns the store.\"\n\
+[[binding]]\nrule = \"SVC-1\"\nchecks = [\"the queue tests\"]\nnote = \"src/queue.rs owns the queue.\"\n";
+    let dir = repository(&[("standards.toml", &body), ("example-standards.toml", twice)]);
+    let output = trew(dir.path(), &["validate", "--json"]);
+    assert_exit(&output, 0);
+    assert_eq!(json_of(&output)["data"]["rules"], 1);
+    let output = trew(dir.path(), &["list", "--json"]);
+    assert_exit(&output, 0);
+    let document = json_of(&output);
+    assert_eq!(document["data"][0]["rule"], "example-standards/SVC-1");
+    assert_eq!(
+        document["data"][0]["check"],
+        "the store tests; the queue tests"
+    );
+    assert!(document["data"][1].is_null(), "{document}");
+    let row = report_rule(dir.path(), &[], "/rules/example-standards/SVC-1");
+    assert_eq!(
+        row["requirement"],
+        "src/store.rs owns the store. src/queue.rs owns the queue."
+    );
 }
 
 #[test]

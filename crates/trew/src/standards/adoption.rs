@@ -1,8 +1,9 @@
 //! The adoption map of any standard (`<standard>/adoption/v1`), read into
-//! one rule per `[[binding]]`, the word limits that an `[[exception]]`
-//! replaces (ADR 10), and the paths that an `[[exception]]` with `paths`
-//! and no `max_words` leaves out of a Dependabot ecosystems check (ADR 12). Every standard's map shares the shape of both; trew
-//! names no standard of its own (ADR 7).
+//! one rule per rule id that its `[[binding]]`s name, the word limits that
+//! an `[[exception]]` replaces (ADR 10), and the paths that an
+//! `[[exception]]` with `paths` and no `max_words` leaves out of a
+//! Dependabot ecosystems check (ADR 12). Every standard's map shares the
+//! shape of both; trew names no standard of its own (ADR 7).
 
 use serde::Deserialize;
 
@@ -49,7 +50,7 @@ struct Exception {
 pub(super) struct Adoption {
     /// The profiles the map adopts, or `None` when it has no `profiles`.
     pub(super) profiles: Option<Vec<String>>,
-    /// One rule per `[[binding]]`.
+    /// One rule per rule id that a `[[binding]]` names.
     pub(super) rules: Vec<Rule>,
     /// Each word limit an `[[exception]]` replaces, one per path.
     pub(super) raises: Vec<Raise>,
@@ -128,11 +129,11 @@ pub(super) fn standard_of(schema: &str) -> Option<&str> {
         .filter(|standard| is_word(standard))
 }
 
-/// Reads `text`, an adoption map of `standard`, into one rule per
-/// `[[binding]]`: the rule `<standard>/<rule>`, such as
-/// `acme-standards/BASE-50`, whose text is the binding's `note`, or its
-/// owners when it has none, and whose check is its `checks`, joined. Of the
-/// map's `[[exception]]`s only those with `max_words` are read, and its
+/// Reads `text`, an adoption map of `standard`, into one rule per rule id
+/// that its `[[binding]]`s name: the rule `<standard>/<rule>`, such as
+/// `acme-standards/BASE-50`, whose text is each binding's `note`, or its
+/// owners when it has none, and whose check is their `checks`, joined. Of
+/// the map's `[[exception]]`s only those with `max_words` are read, and its
 /// `profiles` is read as a list of words. Its other tables, such as
 /// decisions, are not.
 pub(super) fn read(standard: &str, text: &str) -> Result<Adoption, Invalid> {
@@ -150,11 +151,7 @@ pub(super) fn read(standard: &str, text: &str) -> Result<Adoption, Invalid> {
     }
     Ok(Adoption {
         profiles: map.profiles,
-        rules: map
-            .binding
-            .into_iter()
-            .map(|binding| rule(standard, binding))
-            .collect::<Result<_, _>>()?,
+        rules: rules(standard, map.binding)?,
         raises: raises(map.exception.as_ref())?,
         leaves: leaves(map.exception.as_ref()),
     })
@@ -272,25 +269,43 @@ pub(super) fn apply(raises: &[Raise], rules: &mut [Rule]) -> Result<(), Invalid>
     Ok(())
 }
 
-/// Returns the rule of `binding` in `group`.
-fn rule(group: &str, binding: Binding) -> Result<Rule, Invalid> {
-    if !is_word(&binding.rule) {
-        return Err(Invalid(format!(
-            "it binds the rule {:?}, and a rule's id is letters, digits, `.`, `_` and `-`",
-            binding.rule
-        )));
+/// Returns one rule in `group` per rule id that `bindings` name, in the
+/// order of each id's first binding. A rule bound more than once, as a
+/// standard that asks for one binding per owning module does, joins the
+/// text of each of its bindings with a space and all their checks with
+/// `; `, in map order.
+fn rules(group: &str, bindings: Vec<Binding>) -> Result<Vec<Rule>, Invalid> {
+    let mut joined: Vec<(String, Vec<String>, Vec<String>)> = Vec::new();
+    for binding in bindings {
+        if !is_word(&binding.rule) {
+            return Err(Invalid(format!(
+                "it binds the rule {:?}, and a rule's id is letters, digits, `.`, `_` and `-`",
+                binding.rule
+            )));
+        }
+        let text = text_of(&binding);
+        match joined.iter_mut().find(|(id, _, _)| *id == binding.rule) {
+            Some((_, texts, checks)) => {
+                texts.push(text);
+                checks.extend(binding.checks);
+            }
+            None => joined.push((binding.rule, vec![text], binding.checks)),
+        }
     }
-    let text = binding.note.clone().unwrap_or_else(|| {
+    Ok(joined
+        .into_iter()
+        .map(|(id, texts, checks)| Rule::new(group, id, texts.join(" "), checks.join("; ")))
+        .collect())
+}
+
+/// Returns the text of `binding`: its note, or a sentence that names its
+/// owners when it has none.
+fn text_of(binding: &Binding) -> String {
+    binding.note.clone().unwrap_or_else(|| {
         if binding.owners.is_empty() {
             format!("{} is met.", binding.rule)
         } else {
             format!("{} is met in {}.", binding.rule, binding.owners.join(", "))
         }
-    });
-    Ok(Rule::new(
-        group,
-        binding.rule,
-        text,
-        binding.checks.join("; "),
-    ))
+    })
 }

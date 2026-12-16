@@ -46,9 +46,9 @@ warns about each Markdown file there that holds more than 80% of
 | `index` | The index of the file's standard, from the repository's root, resolved like `file`. A missing index is refused with `trew::standards::index_missing`. Without it, trew warns with `trew::standards::index_absent` and reports the map's rules under their standard only. |
 
 The file's `schema` is `<standard>/adoption/v1`, and trew names no
-standard of its own. Each `[[binding]]` becomes one rule, such as
-`acme-standards/<rule>`, whose text is its `note`, or else the files in
-`owners`, and whose check is its `checks`, joined.
+standard of its own. The `[[binding]]`s of each rule id become one rule,
+such as `acme-standards/<rule>`, whose text is each `note`, or else its
+`owners`, and whose check is all `checks`, joined in map order.
 Each adopted rule also joins the concern group its standard's index
 names, and takes the index's [pins](standards-toml/pins.md),
 [limit](standards-toml/limits.md) and

@@ -129,6 +129,46 @@ fn a_missing_adopted_file_is_refused_at_its_line_and_its_twin_that_exists_is_rea
     assert_eq!(names, ["example-standards/BASE-3"]);
 }
 
+/// An adoption map that binds BASE-3 once.
+const BASE_3: &str =
+    "schema = \"example-standards/adoption/v1\"\n[[binding]]\nrule = \"BASE-3\"\nnote = \"One.\"\n";
+
+#[test]
+fn a_rule_bound_twice_in_one_map_is_read_as_one_rule_and_its_twin_bound_in_two_maps_is_a_duplicate()
+{
+    let one_map = format!("{BASE_3}[[binding]]\nrule = \"BASE-3\"\nnote = \"Two.\"\n");
+    let declarations = read_files(&[
+        (
+            "standards.toml",
+            &format!("{HEAD}[[adopt]]\nfile = \"a.toml\"\n"),
+        ),
+        ("a.toml", &one_map),
+    ])
+    .unwrap();
+    let rules: Vec<(String, &str)> = declarations
+        .rules
+        .iter()
+        .map(|rule| (rule.name(), rule.text.as_str()))
+        .collect();
+    assert_eq!(
+        rules,
+        [("example-standards/BASE-3".to_owned(), "One. Two.")]
+    );
+    let error = read_files(&[
+        (
+            "standards.toml",
+            &format!("{HEAD}[[adopt]]\nfile = \"a.toml\"\n[[adopt]]\nfile = \"b.toml\"\n"),
+        ),
+        ("a.toml", BASE_3),
+        ("b.toml", BASE_3),
+    ])
+    .unwrap_err();
+    assert_eq!(
+        (error.code.as_str(), error.line),
+        ("trew::standards::duplicate_id", Some(6))
+    );
+}
+
 #[test]
 fn an_adopted_file_whose_schema_is_not_a_version_1_adoption_map_is_refused() {
     let error = read_files(&[
