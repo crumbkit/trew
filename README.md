@@ -1,20 +1,45 @@
 # trew
 
-trew documents the standards a repository declares in `standards.toml`,
-lints it, and turns the results its scripts write into a
-compliance report. The report is the `trew/compliance-report/v1` document
-that [compliance-site](https://github.com/crumbkit/compliance-site) 0.3
-builds its page from.
+trew pins things in repositories. A repository declares in
+`standards.toml` what it pins: the release of its language and tools, the
+gates its CI runs, the shape of a config such as Dependabot's, the most
+words a file may hold, and any rule of its own. trew judges the version
+pins and word limits itself, reads the results that the repository's
+scripts write for every other pin, and writes a compliance report with one
+row per pin and its state. [compliance-site](https://github.com/crumbkit/compliance-site)
+builds a page from those reports that shows every repository against the
+standards it adopts.
+
+A pin is worth most when many repositories share it. Repositories with the
+same stack, such as every Rust repository, form a group, and the group
+keeps one shared standard: a repository of rules that each member adopts
+through an adoption map named in standards.toml. A rule is then worded
+once, and a new release of the standard reaches the whole group.
+A repository that does not meet a rule of an adopted standard says so in
+standards.toml, with its reason, and the compliance page shows it.
+A repository pins on its own only what no shared standard covers yet.
 
 trew runs nothing that standards.toml names. A rule's `check` says in
-words how the rule is checked; the team's script does the checking and
-records its findings in a results file.
+words how the rule is checked, and the repository's script does the
+checking.
 
 ## Install
 
 ```sh
-cargo install --locked --git https://github.com/crumbkit/trew trew-cli
+cargo install --locked --git https://github.com/crumbkit/trew --tag v0.6.0 trew-cli
 ```
+
+## The skill
+
+[crates/trew-cli/skill/SKILL.md](crates/trew-cli/skill/SKILL.md) is trew's
+skill for coding agents. It walks an agent through naming a pin, finding
+the shared standard of the repository's group, adopting it, recording
+where a rule does not fit, and proposing a new shared rule when several
+repositories pin the same thing. To give it to an agent, copy the folder
+into the agent's skills folder:
+
+    mkdir -p ~/.claude/skills/trew
+    cp crates/trew-cli/skill/SKILL.md ~/.claude/skills/trew/
 
 ## Use
 
