@@ -10,6 +10,18 @@
   the second binding with `trew::standards::duplicate_id`. A rule bound
   once reads as before, and a rule adopted through two maps is still
   refused with `trew::standards::duplicate_id`.
+- trew refuses a path of standards.toml, such as a layout folder, an
+  adopted file or the file of a `[[group.pin]]`, that holds a control or
+  invisible character, such as a line feed or a soft hyphen, with
+  `trew::standards::invalid`. The error names the setting and shows the
+  character as a code. A path still takes spaces, letters of any script
+  and the zero-width joiner and non-joiner.
+- The text output shows a control or invisible character of any other path,
+  and of a rule's text, as a code, such as `\n` or `\u{200b}`. `--json` and
+  the written report hold each value as it is.
+- The library's `Found` and `Judged` have `lines`, the lines of a failure's
+  output that trew wrote itself, and `Counted::lines` gives the lines of its
+  text.
 
 ## 0.6.0
 

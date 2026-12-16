@@ -48,3 +48,8 @@ carries `checker`, `used`, `max`, `files` and `over`.
 A result wins over a review. The report has one group for each adopted
 standard, one for each `[[group]]` and one named `local`, in that order.
 Rule ids are `/rules/<group>/<id>`.
+
+In its text output, trew shows a control or invisible character of a path
+or of the text that a row prints as a code, such as `\n` or `\u{200b}`.
+`output` keeps its lines, each under its row. `--json` and the report hold
+every value as it is.

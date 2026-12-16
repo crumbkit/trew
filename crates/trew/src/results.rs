@@ -75,6 +75,11 @@ pub struct Found {
     /// The files that the rule's word limit counted, when
     /// [`crate::judge_limits`] judged it; `None` for any other result.
     pub counted: Option<Counted>,
+    /// The lines of a failure's `output` that trew wrote itself, when
+    /// [`crate::judge_pins`] or [`crate::judge_dependabot`] judged the rule,
+    /// and empty for any other result. A line may name a path that holds a
+    /// line feed, so splitting `output` does not always give these lines.
+    pub lines: Vec<String>,
 }
 
 /// A results file larger than [`RESULTS_WARN_BYTES`].
@@ -139,6 +144,7 @@ impl Found {
             text,
             outcome,
             counted: None,
+            lines: Vec::new(),
         }
     }
 

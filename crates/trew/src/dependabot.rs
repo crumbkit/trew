@@ -59,13 +59,17 @@ pub fn judge_dependabot(root: &Path, standards: &Standards) -> Vec<Found> {
         .rules
         .iter()
         .filter_map(|rule| {
-            let outcome = rule.dependabot.as_ref()?.judge(root);
-            Some(Found::new(
-                rule.group.clone(),
-                rule.id.clone(),
-                None,
-                outcome,
-            ))
+            let (outcome, lines) = match rule.dependabot.as_ref()?.judge(root) {
+                Ok(lines) if lines.is_empty() => (Outcome::Pass, lines),
+                Ok(lines) => {
+                    let output = lines.join("\n");
+                    (Outcome::Fail { output }, lines)
+                }
+                Err(not_run) => (not_run, Vec::new()),
+            };
+            let mut found = Found::new(rule.group.clone(), rule.id.clone(), None, outcome);
+            found.lines = lines;
+            Some(found)
         })
         .collect()
 }
@@ -248,11 +252,14 @@ impl Dependabot {
         Ok(())
     }
 
-    /// Judges the check in the repository at `root`.
-    fn judge(&self, root: &Path) -> Outcome {
-        let not_run = |reason: &str, message: String| Outcome::NotRun {
-            code: Code::trew("dependabot", reason),
-            message,
+    /// Judges the check in the repository at `root`, and returns a line for
+    /// each fault, none when the check passes, or the `not_run` outcome.
+    fn judge(&self, root: &Path) -> Result<Vec<String>, Outcome> {
+        let not_run = |reason: &str, message: String| {
+            Err(Outcome::NotRun {
+                code: Code::trew("dependabot", reason),
+                message,
+            })
         };
         let config = match Config::read(root, Path::new(CONFIG), Path::new(CONFIG_YAML)) {
             Ok(config) => config,
@@ -292,13 +299,7 @@ impl Dependabot {
                 .filter_map(|update| self.security_fault(update))
                 .collect(),
         };
-        if lines.is_empty() {
-            Outcome::Pass
-        } else {
-            Outcome::Fail {
-                output: named(lines),
-            }
-        }
+        Ok(named(lines))
     }
 
     /// Returns true when an exception leaves `file`, from the repository's
@@ -399,8 +400,9 @@ fn version_faults(update: &Update, interval: &str, cooldown_days: u32) -> Vec<St
     faults
 }
 
-/// Joins `lines`, naming the first [`NAMED_LINES`] and counting the rest.
-fn named(lines: Vec<String>) -> String {
+/// Returns the first [`NAMED_LINES`] of `lines` and a line that counts the
+/// rest.
+fn named(lines: Vec<String>) -> Vec<String> {
     let more = lines.len().saturating_sub(NAMED_LINES);
     let mut kept: Vec<String> = lines.into_iter().take(NAMED_LINES).collect();
     match more {
@@ -408,7 +410,7 @@ fn named(lines: Vec<String>) -> String {
         1 => kept.push("1 more line is left out.".to_owned()),
         more => kept.push(format!("{more} more lines are left out.")),
     }
-    kept.join("\n")
+    kept
 }
 
 impl fmt::Display for Dependabot {

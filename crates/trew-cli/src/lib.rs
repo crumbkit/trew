@@ -214,17 +214,20 @@ where
         Err(stop) => return stop.exit_code(),
     };
     let _ = (&cli.view, &cli.no_input);
+    let json = run.is_json();
     match cli.resource {
         Resource::Validate => {
-            let result = commands::validate(environment);
+            let result = commands::validate(environment).map_err(|error| error.shown(json));
             crumbkit::finish(run, TREW_VALIDATE, result)
         }
         Resource::List(args) => {
-            let result = commands::list(&args, environment);
+            let result =
+                commands::list(&args, environment, json).map_err(|error| error.shown(json));
             crumbkit::finish(run, TREW_LIST, result)
         }
         Resource::Report(args) => {
-            let result = commands::report(&args, environment);
+            let result =
+                commands::report(&args, environment, json).map_err(|error| error.shown(json));
             crumbkit::finish(run, TREW_REPORT, result)
         }
         Resource::Commands {

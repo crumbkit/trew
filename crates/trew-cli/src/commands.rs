@@ -7,6 +7,7 @@ use crumbkit::{Document, Listing, Prose};
 use jiff::tz::TimeZone;
 use schemars::JsonSchema;
 use serde::Serialize;
+use trew::__private::escaped;
 use trew::{About, RESULTS_WARN_BYTES, SourceRun, Standards, StandardsWarning};
 
 use super::{CliError, Environment, ListArgs, ReportArgs};
@@ -113,6 +114,9 @@ pub struct Validated {
     pub group_warnings: Vec<GroupWarning>,
 }
 
+/// Prints the counts, the layout folders and each warning. A path shows its
+/// control and invisible characters escaped, and the JSON document holds it
+/// as it is.
 impl fmt::Display for Validated {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
@@ -123,7 +127,8 @@ impl fmt::Display for Validated {
             self.groups.join(", ")
         )?;
         if !self.layout.is_empty() {
-            write!(f, "\nThe layout folders exist: {}.", self.layout.join(", "))?;
+            let folders: Vec<_> = self.layout.iter().map(|folder| escaped(folder)).collect();
+            write!(f, "\nThe layout folders exist: {}.", folders.join(", "))?;
         }
         for warning in &self.warnings {
             let state = if warning.words > usize::try_from(warning.max_words).unwrap_or(usize::MAX)
@@ -135,17 +140,16 @@ impl fmt::Display for Validated {
             write!(
                 f,
                 "\nwarning: {} holds {} words, {state} max_words {}; make it a folder of the same name with an index.md.",
-                warning.file, warning.words, warning.max_words
+                escaped(&warning.file),
+                warning.words,
+                warning.max_words
             )?;
         }
         for warning in &self.group_warnings {
+            let (file, message) = (escaped(&warning.file), escaped(&warning.message));
             match warning.line {
-                Some(line) => write!(
-                    f,
-                    "\nwarning: {}:{line}: {}.",
-                    warning.file, warning.message
-                )?,
-                None => write!(f, "\nwarning: {}: {}.", warning.file, warning.message)?,
+                Some(line) => write!(f, "\nwarning: {file}:{line}: {message}.")?,
+                None => write!(f, "\nwarning: {file}: {message}.")?,
             }
         }
         Ok(())
@@ -200,10 +204,12 @@ pub(super) fn validate(environment: &Environment) -> Result<Prose<Validated>, Cl
     }))
 }
 
-/// Runs `trew list`.
+/// Runs `trew list`. The `json` document holds each text as it is, and the
+/// text output shows its control and invisible characters escaped.
 pub(super) fn list(
     args: &ListArgs,
     environment: &Environment,
+    json: bool,
 ) -> Result<Listing<RuleLine>, CliError> {
     let standards = standards(environment)?;
     let mut lines: Vec<RuleLine> = standards
@@ -226,13 +232,22 @@ pub(super) fn list(
                 text: format!("The rules a results file supplies for {}.", group.title),
             }),
     );
+    if !json {
+        for line in &mut lines {
+            line.check = escaped(&line.check).into_owned();
+            line.text = escaped(&line.text).into_owned();
+        }
+    }
     Ok(args.page.first_of(lines).described("rules"))
 }
 
-/// Runs `trew report`.
+/// Runs `trew report`. The notes, which only the text output prints, show
+/// each path with its control and invisible characters escaped, and so do
+/// the rows unless the output is `json`.
 pub(super) fn report(
     args: &ReportArgs,
     environment: &Environment,
+    json: bool,
 ) -> Result<Listing<ReportRow>, CliError> {
     let standards = standards(environment)?;
     let mut supplied = trew::read_results(&environment.dir, &args.results, &standards)
@@ -254,7 +269,7 @@ pub(super) fn report(
         .map(|large| {
             format!(
                 "warning: {} holds {} bytes, past the {RESULTS_WARN_BYTES} at which trew warns; write one results file per group.",
-                large.file.display(),
+                escaped(&large.file.display().to_string()),
                 large.bytes
             )
         })
@@ -263,7 +278,7 @@ pub(super) fn report(
         standards
             .warnings
             .iter()
-            .map(|warning| format!("warning: {warning}.")),
+            .map(|warning| format!("warning: {}.", escaped(&warning.to_string()))),
     );
     if let Some(out) = &args.out {
         let mut about = About::new(
@@ -287,10 +302,10 @@ pub(super) fn report(
         })?;
         notes.push(format!(
             "Wrote trew/compliance-report/v1 to {}.",
-            out.display()
+            escaped(&out.display().to_string())
         ));
     }
-    let rows = rows(&judged, today, args.gate);
+    let rows = rows(&judged, today, args.gate, json);
     if let Some(note) = states_note(&rows, args.gate) {
         notes.push(note);
     }

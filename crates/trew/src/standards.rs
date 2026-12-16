@@ -8,6 +8,7 @@ mod entries;
 pub(crate) mod file;
 pub(crate) mod index;
 mod layout;
+mod paths;
 mod set_commit;
 mod starter;
 mod suites;
@@ -184,7 +185,9 @@ impl Standards {
 /// `missing` when there is no standards.toml; `unreadable` when it, an
 /// adopted file, an index or a layout folder cannot be read; `invalid` when it is
 /// not TOML, holds an unknown key or a wrong value, names a layout
-/// folder outside the repository, or declares a malformed `[[group]]` pin,
+/// folder outside the repository, names a path with a control character, a
+/// line or paragraph separator or a format character other than the
+/// zero-width joiner and non-joiner, or declares a malformed `[[group]]` pin,
 /// `[[group]]` limit or `[[suite]]`; `duplicate_id` for a rule id, group name or suite name
 /// given twice; `unknown_group` for a suite in a group that no index titles
 /// and no `[[group]]` declares; `adopted_outside` for an adopted file whose
@@ -241,6 +244,7 @@ pub fn read(root: &Path) -> Result<Standards, StandardsError> {
 pub fn parse(root: &Path, text: &str) -> Result<Standards, StandardsError> {
     let name = Path::new(STANDARDS_FILE);
     let file = file::parse(text, name)?;
+    paths::check(&file, text)?;
     let layout = file
         .layout
         .as_ref()
