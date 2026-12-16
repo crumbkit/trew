@@ -36,7 +36,7 @@ None. Nothing new is stored; the artifact `compliance` already exists.
 
 ## Consumers
 
-compliance-site, deadband, crumbkit-ui, board-app, crumbkit-go and board call compliance.yml in later steps. compliance-site reads the `compliance` artifact through its `github-artifact` source.
+compliance-site, deadband, crumbkit-ui, board-app, kiln and board call compliance.yml in later steps. compliance-site reads the `compliance` artifact through its `github-artifact` source.
 
 ## Lifecycle
 
