@@ -1,15 +1,22 @@
 # Changelog
 
-## Unreleased
+## 0.6.1
 
-- An adoption map may bind one rule more than once, as a standard that
-  asks for one `[[binding]]` per owning module does. trew reads those
-  bindings as one rule, whose text is each binding's note, or its owners
-  sentence when it has none, in map order and joined with a space, and
-  whose check is all their checks joined with `; `. trew 0.6.0 refused
-  the second binding with `trew::standards::duplicate_id`. A rule bound
-  once reads as before, and a rule adopted through two maps is still
-  refused with `trew::standards::duplicate_id`.
+- An adoption map may now bind the same rule more than once, for example
+  with one `[[binding]]` for each module that owns part of the rule. trew
+  0.6.0 refused the second binding with `trew::standards::duplicate_id`.
+
+  trew treats all bindings of a rule as one rule:
+
+  - The rule's text is the notes of its bindings, joined with spaces in map
+    order. For a binding without a note, trew uses the sentence that names
+    its owners.
+  - The rule's check is the checks of all its bindings, joined with `; `.
+
+  Two different maps still cannot adopt the same rule: trew refuses that
+  with `trew::standards::duplicate_id`.
+- The reusable workflow `.github/workflows/compliance.yml` now runs trew
+  v0.6.1.
 
 ## 0.6.0
 
