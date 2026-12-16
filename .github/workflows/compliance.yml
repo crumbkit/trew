@@ -44,9 +44,9 @@
 # v0.6.0 or newer, so a caller pins the commit of the tag v0.6.0 or of a
 # newer one. Older commits refuse it and the job fails.
 #
-# An adoption map that binds one rule more than once needs trew v0.6.1 or
-# newer, so a caller pins the commit of the tag v0.6.1 or of a newer one.
-# Older commits refuse it and the job fails.
+# If your adoption map binds one rule more than once, you need trew v0.6.1
+# or newer. Pin this workflow to the commit of the tag v0.6.1 or of a newer
+# tag. With an older commit, trew refuses the map and the job fails.
 #
 # Moving TREW_VERSION is a trew pull request, and callers take it
 # when they move the commit they call. A caller that still passes the
