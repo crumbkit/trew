@@ -45,6 +45,7 @@
 //! sorting by [`Verdict`] puts the worst measured rules first, and the
 //! rules that no binding measures after them.
 
+mod characters;
 mod code;
 mod dependabot;
 mod files;
@@ -81,6 +82,13 @@ pub use self::standards::{
     SizeWarning, Standards, StandardsError, StandardsWarning, parse, read, size_warnings,
 };
 pub use self::suites::{JudgedSuite, Suite, SuiteOutcome, judge_suites};
+
+/// The escape of the `trew` command's text. It is not part of the library's
+/// public API, and any release may change it.
+#[doc(hidden)]
+pub mod __private {
+    pub use crate::characters::escaped;
+}
 
 /// Replaces the file at `path` with `bytes` through a temporary file, a
 /// sync and a rename, so a run killed before the rename, or a write that

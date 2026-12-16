@@ -2,7 +2,9 @@
 
 trew reads `standards.toml` at the repository's root and runs nothing it
 names. An unknown key, a wrong value or a broken reference refuses the
-file with its line and a code, and `trew` exits with 1.
+file with its line and a code, and `trew` exits with 1. So does a path
+that holds a control or invisible character other than a zero-width joiner
+or non-joiner, with `trew::standards::invalid`.
 `schemas/trew-standards-v2.schema.json` is its JSON Schema.
 
 ## Top level
@@ -26,7 +28,7 @@ Every key is optional. A missing folder is refused with
 `trew::standards::layout_missing`, and one outside the repository with
 `trew::standards::invalid`. `trew validate`
 warns about each Markdown file there that holds more than 80% of
-`max_words`, separated by whitespace. These sizes never fail a run.
+`max_words`. Size never fails a run.
 
 ## `[[rule]]`: a rule of the repository's own
 
@@ -77,9 +79,8 @@ names, and takes the index's [pins](standards-toml/pins.md),
 A rule keeps every review. The newest has the latest `on`; of two on the
 same day, the shorter maximum age; and of two with the same age, the `by`
 that sorts first. That review's `max_age_days` applies, or else the rule's
-own, whatever order the entries come in. trew judges every date against
-the current day in UTC. A review dated after that day, such as today's
-east of UTC, counts as the date says, and its row warns.
+own. trew judges dates in UTC. A review dated after the current day
+counts as the date says, and its row warns.
 
 ## `[[group]]`: rules a results file supplies or trew judges
 

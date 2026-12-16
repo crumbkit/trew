@@ -101,10 +101,11 @@ impl Counted {
             more => format!("{}, and {more} more files cannot be counted", first.why),
         })
     }
-}
 
-impl fmt::Display for Counted {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+    /// Returns the lines of the text. One may name a path that holds a line
+    /// feed, so splitting the text does not always give these lines.
+    #[must_use]
+    pub fn lines(&self) -> Vec<String> {
         let mut lines: Vec<String> = self
             .files
             .first()
@@ -135,6 +136,12 @@ impl fmt::Display for Counted {
                 lines.push(format!("Reason: {reason}"));
             }
         }
-        f.write_str(&lines.join("\n"))
+        lines
+    }
+}
+
+impl fmt::Display for Counted {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.lines().join("\n"))
     }
 }

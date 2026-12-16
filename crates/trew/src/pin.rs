@@ -54,14 +54,15 @@ pub fn judge_pins(root: &Path, standards: &Standards) -> Vec<Found> {
                 .iter()
                 .filter_map(|pin| pin.judge(root).err())
                 .collect();
-            let outcome = if failures.is_empty() {
-                Outcome::Pass
-            } else {
-                Outcome::Fail {
-                    output: failures.join("; "),
-                }
-            };
-            Found::new(rule.group.clone(), rule.id.clone(), None, outcome)
+            if failures.is_empty() {
+                return Found::new(rule.group.clone(), rule.id.clone(), None, Outcome::Pass);
+            }
+            let output = failures.join("; ");
+            let lines = vec![output.clone()];
+            let outcome = Outcome::Fail { output };
+            let mut found = Found::new(rule.group.clone(), rule.id.clone(), None, outcome);
+            found.lines = lines;
+            found
         })
         .collect()
 }

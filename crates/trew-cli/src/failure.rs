@@ -4,6 +4,7 @@ use std::fmt;
 use std::path::PathBuf;
 
 use crumbkit::{Call, Code, Failure, Recovery, Then};
+use trew::__private::escaped;
 use trew::{ResultsError, STARTER, StandardsError};
 
 /// Why a run of trew's command line ended without a result. Every one
@@ -22,6 +23,33 @@ pub enum CliError {
         /// Why.
         error: std::io::Error,
     },
+}
+
+impl CliError {
+    /// Returns the error as the run's output shows it: the `json` document
+    /// holds its file and message as they are, and the text shows their
+    /// control and invisible characters escaped.
+    pub(crate) fn shown(mut self, json: bool) -> Self {
+        if !json {
+            let path = |path: &PathBuf| PathBuf::from(&*escaped(&path.display().to_string()));
+            match &mut self {
+                Self::Standards(error) => {
+                    error.file = path(&error.file);
+                    error.message = escaped(&error.message).into_owned();
+                }
+                Self::Results(error) => {
+                    error.file = path(&error.file);
+                    error.message = escaped(&error.message).into_owned();
+                }
+                Self::Out { path: out, error } => {
+                    *out = path(out);
+                    let says = escaped(&error.to_string()).into_owned();
+                    *error = std::io::Error::new(error.kind(), says);
+                }
+            }
+        }
+        self
+    }
 }
 
 impl fmt::Display for CliError {

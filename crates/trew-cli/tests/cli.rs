@@ -33,6 +33,8 @@ mod no_built_in;
 mod out;
 #[path = "cli/outcomes.rs"]
 mod outcomes;
+#[path = "cli/paths.rs"]
+mod paths;
 #[path = "cli/pins.rs"]
 mod pins;
 #[path = "cli/results.rs"]

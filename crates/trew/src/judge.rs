@@ -93,6 +93,9 @@ pub struct Judged {
     /// The files that the rule's word limit counted, or `None` for a rule
     /// without a limit.
     pub counted: Option<Counted>,
+    /// The lines of a failure's output that trew wrote itself, as
+    /// [`crate::Found`]'s `lines` says.
+    pub lines: Vec<String>,
 }
 
 impl Verdict {
@@ -194,6 +197,7 @@ pub fn judge(standards: &Standards, supplied: &Supplied, today: Date) -> Vec<Jud
                 verdict,
                 basis,
                 counted: found.and_then(|found| found.counted.clone()),
+                lines: found.map(|found| found.lines.clone()).unwrap_or_default(),
             });
         }
         for found in supplied.found.iter().filter(|found| {
@@ -209,6 +213,7 @@ pub fn judge(standards: &Standards, supplied: &Supplied, today: Date) -> Vec<Jud
                 verdict,
                 basis,
                 counted: None,
+                lines: Vec::new(),
             });
         }
         for rule in standards
@@ -234,6 +239,7 @@ pub fn judge(standards: &Standards, supplied: &Supplied, today: Date) -> Vec<Jud
                 verdict,
                 basis,
                 counted: None,
+                lines: Vec::new(),
             });
         }
     }

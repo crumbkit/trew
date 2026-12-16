@@ -46,7 +46,9 @@ test keeps equal.
   refusing unknown keys, and keeps each value's position so a refusal
   names its line. A path that standards.toml names, an adopted file, an
   index or a layout folder, must resolve under the repository's root, links
-  included. `standards/adoption.rs` reads any standard's adoption map,
+  included. `standards/paths.rs` refuses a control or invisible character
+  in one, and `characters.rs` escapes those in text output.
+  `standards/adoption.rs` reads any standard's adoption map,
   `standards/index.rs` reads the `trew/index/v3` index a repository
   commits for it, or a v2 one (ADR 6, ADR 7), and `standards/adopt.rs` joins each
   adopted rule to its concern group, its version pins and its word limit
@@ -71,8 +73,7 @@ test keeps equal.
   with arguments it writes itself, through crumbkit-process, in a process
   group of its own with a 30-second deadline. It keeps 64 KiB of each
   stream, or 4 MiB when it lists the files of a word limit.
-  Its doc comment states the program, the arguments, the environment, the
-  streams and the deadline, and who ends the child.
+  Its doc comment states how it runs and ends.
 - **Files.** `files.rs` is the one module that reads or writes a file.
 - **Time and environment.** The library reads no clock and no
   environment variable. `crates/trew-cli/src/main.rs` reads the
