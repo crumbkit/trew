@@ -64,7 +64,7 @@ which of the standard's rules apply and which files meet each one.
 schema = "acme-standards/adoption/v1"
 ```
 
-Each `[[binding]]` in the map becomes one rule, such as
+The `[[binding]]`s of each rule id in the map become one rule, such as
 `acme-standards/BASE-50`. `index` names the standard's committed index,
 which gives each rule's concern group and the pins and limits trew judges;
 [concern-groups.md](standards-toml/concern-groups.md#the-committed-index)

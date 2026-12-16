@@ -44,6 +44,10 @@
 # v0.6.0 or newer, so a caller pins the commit of the tag v0.6.0 or of a
 # newer one. Older commits refuse it and the job fails.
 #
+# An adoption map that binds one rule more than once needs trew v0.6.1 or
+# newer, so a caller pins the commit of the tag v0.6.1 or of a newer one.
+# Older commits refuse it and the job fails.
+#
 # Moving TREW_VERSION is a trew pull request, and callers take it
 # when they move the commit they call. A caller that still passes the
 # `language-version` input of trew v0.1.0's workflow calls an older commit;
@@ -72,7 +76,7 @@ permissions: {}
 
 env:
   # The trew release this workflow runs.
-  TREW_VERSION: v0.6.0
+  TREW_VERSION: v0.6.1
   TREW_REPOSITORY: crumbkit/trew
 
 jobs:

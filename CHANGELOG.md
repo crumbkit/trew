@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.1
 
 - An adoption map may bind one rule more than once, as a standard that
   asks for one `[[binding]]` per owning module does. trew reads those
@@ -10,6 +10,8 @@
   the second binding with `trew::standards::duplicate_id`. A rule bound
   once reads as before, and a rule adopted through two maps is still
   refused with `trew::standards::duplicate_id`.
+- The reusable workflow `.github/workflows/compliance.yml` runs trew
+  v0.6.1.
 
 ## 0.6.0
 
