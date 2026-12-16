@@ -86,7 +86,7 @@ pub(super) struct AdoptedIndex {
 struct Map {
     /// The map's standard, from its `schema`.
     standard: String,
-    /// One rule per binding, with the pins and the word limit that the
+    /// One rule per bound rule id, with the pins and the word limit that the
     /// index gives it.
     rules: Vec<Rule>,
     /// The index the `[[adopt]]` entry names, with its path from the

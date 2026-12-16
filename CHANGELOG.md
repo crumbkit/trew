@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- An adoption map may bind one rule more than once, as a standard that
+  asks for one `[[binding]]` per owning module does. trew reads those
+  bindings as one rule, whose text is each binding's note, or its owners
+  sentence when it has none, in map order and joined with a space, and
+  whose check is all their checks joined with `; `. trew 0.6.0 refused
+  the second binding with `trew::standards::duplicate_id`. A rule bound
+  once reads as before, and a rule adopted through two maps is still
+  refused with `trew::standards::duplicate_id`.
+
 ## 0.6.0
 
 - A standard's index (`trew/index/v4`) can declare Dependabot checks and a

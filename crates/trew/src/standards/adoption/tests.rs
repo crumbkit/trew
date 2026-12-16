@@ -72,3 +72,36 @@ fn a_profile_that_is_not_a_word_is_refused_and_its_twin_is_read() {
     assert!(matches!(refused, Err(Invalid(_))), "{refused:?}");
     assert!(read("example-standards", "profiles = [\"child-process\"]\n").is_ok());
 }
+
+#[test]
+fn a_rule_bound_twice_is_one_rule_whose_text_and_check_join_both_bindings_in_map_order() {
+    let text = "[[binding]]\nrule = \"SVC-1\"\nowners = [\"src/store.rs\"]\nchecks = [\"$ test -f src/store.rs\"]\nnote = \"src/store.rs owns the store.\"\n\
+[[binding]]\nrule = \"BASE-1\"\nchecks = [\"$ true\"]\n\
+[[binding]]\nrule = \"SVC-1\"\nowners = [\"src/queue.rs\"]\nchecks = [\"$ test -f src/queue.rs\", \"the queue tests\"]\n";
+    let rules = read("example-standards", text).unwrap().rules;
+    let names: Vec<String> = rules.iter().map(Rule::name).collect();
+    assert_eq!(
+        names,
+        ["example-standards/SVC-1", "example-standards/BASE-1"]
+    );
+    let svc_1 = rules.first().unwrap();
+    assert_eq!(
+        svc_1.text,
+        "src/store.rs owns the store. SVC-1 is met in src/queue.rs."
+    );
+    assert_eq!(
+        svc_1.check,
+        "$ test -f src/store.rs; $ test -f src/queue.rs; the queue tests"
+    );
+}
+
+#[test]
+fn a_binding_without_checks_adds_nothing_to_the_check_of_a_rule_bound_twice() {
+    let text = "[[binding]]\nrule = \"SVC-1\"\nnote = \"One.\"\n[[binding]]\nrule = \"SVC-1\"\nnote = \"Two.\"\nchecks = [\"$ true\"]\n";
+    let rules = read("example-standards", text).unwrap().rules;
+    let [svc_1] = rules.as_slice() else {
+        panic!("{rules:?}");
+    };
+    assert_eq!(svc_1.text, "One. Two.");
+    assert_eq!(svc_1.check, "$ true");
+}
