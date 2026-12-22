@@ -3,6 +3,7 @@
 use jiff::civil::Date;
 use schemars::JsonSchema;
 use serde::Serialize;
+use trew::__private::escaped;
 use trew::{Basis, Counted, DeclaredBy, Judged, Outcome, REVIEW_WARN_DAYS, Verdict};
 
 mod limit;
@@ -109,10 +110,26 @@ impl ReportRow {
 
 /// Returns the rows of `judged` on `today`, failing rows first, and of the
 /// current rows those that warn first. When the run is `gated`, each row that
-/// fails makes the command exit with 1.
+/// fails makes the command exit with 1. The rows of the `json` document hold
+/// each text as it is, and those of the text output show its control and
+/// invisible characters escaped.
 #[must_use]
-pub(crate) fn rows(judged: &[Judged], today: Date, gated: bool) -> Vec<ReportRow> {
-    let mut rows: Vec<ReportRow> = judged.iter().map(|rule| row(rule, today, gated)).collect();
+pub(crate) fn rows(judged: &[Judged], today: Date, gated: bool, json: bool) -> Vec<ReportRow> {
+    let mut rows: Vec<ReportRow> = judged
+        .iter()
+        .map(|rule| {
+            let mut row = row(rule, today, gated, json);
+            if !json {
+                for text in [&mut row.check, &mut row.detail]
+                    .into_iter()
+                    .chain(&mut row.lines)
+                {
+                    *text = escaped(text).into_owned();
+                }
+            }
+            row
+        })
+        .collect();
     rows.sort_by_key(|row| (row.state, !row.warns()));
     rows
 }
@@ -147,15 +164,26 @@ fn wrapped(line: &str) -> Vec<String> {
 
 /// Returns the detail and the lines of a rule whose word limit counted its
 /// files.
-fn counted_text(counted: &Counted) -> (String, Vec<String>) {
-    let text = counted.to_string();
-    let mut lines = text.lines();
-    let detail = lines.next().unwrap_or_default().to_owned();
-    (detail, lines.flat_map(wrapped).collect())
+fn counted_text(counted: &Counted, json: bool) -> (String, Vec<String>) {
+    let mut lines = if json {
+        split(&counted.to_string())
+    } else {
+        counted.lines()
+    }
+    .into_iter();
+    let detail = lines.next().unwrap_or_default();
+    (detail, lines.flat_map(|line| wrapped(&line)).collect())
 }
 
-/// Returns the row of `rule` in a run that is `gated` or not.
-fn row(rule: &Judged, today: Date, gated: bool) -> ReportRow {
+/// Returns the lines of `text`.
+fn split(text: &str) -> Vec<String> {
+    text.lines().map(str::to_owned).collect()
+}
+
+/// Returns the row of `rule` in a run that is `gated` or not. The `json`
+/// document splits what trew wrote about a rule at every line feed, also
+/// one in a path, and the text output keeps each of trew's lines whole.
+fn row(rule: &Judged, today: Date, gated: bool, json: bool) -> ReportRow {
     let state = match rule.verdict {
         Verdict::Over => State::Failing,
         Verdict::Unreadable => State::NotReadable,
@@ -172,12 +200,16 @@ fn row(rule: &Judged, today: Date, gated: bool) -> ReportRow {
         Basis::Result(Outcome::Pass | Outcome::Fail { .. })
             if let Some(counted) = &rule.counted =>
         {
-            let (detail, lines) = counted_text(counted);
+            let (detail, lines) = counted_text(counted, json);
             (detail, lines, None)
         }
         Basis::Result(Outcome::Pass) => (String::new(), Vec::new(), None),
         Basis::Result(Outcome::Fail { output }) => {
-            let mut lines: Vec<String> = output.lines().map(str::to_owned).collect();
+            let mut lines = if json || rule.lines.is_empty() {
+                split(output)
+            } else {
+                rule.lines.clone()
+            };
             let detail = if lines.is_empty() {
                 "the results file says the rule fails".to_owned()
             } else {

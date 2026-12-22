@@ -43,7 +43,7 @@ fn sample() -> Vec<ReportRow> {
             review(Some(date(2026, 11, 1)), Some(58)),
         ),
     ];
-    rows(&judged, TODAY, false)
+    rows(&judged, TODAY, false, false)
 }
 
 /// Returns the review basis of a review on `on`, if any, with `days_left`.
@@ -193,7 +193,10 @@ fn a_failure_shows_at_most_its_last_20_lines() {
             output: output.join("\n"),
         }),
     );
-    let row = rows(&[judged], TODAY, false).into_iter().next().unwrap();
+    let row = rows(&[judged], TODAY, false, false)
+        .into_iter()
+        .next()
+        .unwrap();
     assert_eq!(row.detail, "line 0");
     assert_eq!(row.lines.len(), 20);
     assert_eq!(row.lines.first().map(String::as_str), Some("line 10"));
@@ -209,7 +212,10 @@ fn a_huge_first_line_of_output_is_cut_and_its_short_twin_is_kept_whole() {
             output: format!("{long}\n{long}"),
         }),
     );
-    let row = rows(&[judged], TODAY, false).into_iter().next().unwrap();
+    let row = rows(&[judged], TODAY, false, false)
+        .into_iter()
+        .next()
+        .unwrap();
     let kept = "x".repeat(super::LINE_CHARS);
     assert_eq!(row.detail, format!("{kept}… (50 more characters)"));
     assert_eq!(row.lines, [format!("{kept}… (50 more characters)")]);
@@ -227,7 +233,10 @@ fn judged_fail(id: &str, output: &str) -> ReportRow {
             output: output.to_owned(),
         }),
     );
-    rows(&[judged], TODAY, false).into_iter().next().unwrap()
+    rows(&[judged], TODAY, false, false)
+        .into_iter()
+        .next()
+        .unwrap()
 }
 
 #[test]
@@ -236,10 +245,15 @@ fn a_review_dated_after_today_warns_and_its_twin_dated_today_does_not() {
     if let Basis::Review { after_today, .. } = &mut basis {
         *after_today = true;
     }
-    let future = rows(&[judged("future", Verdict::Within, basis)], TODAY, false)
-        .into_iter()
-        .next()
-        .unwrap();
+    let future = rows(
+        &[judged("future", Verdict::Within, basis)],
+        TODAY,
+        false,
+        false,
+    )
+    .into_iter()
+    .next()
+    .unwrap();
     assert_eq!(future.state, State::Current);
     assert!(future.warns());
     assert!(
@@ -255,6 +269,7 @@ fn a_review_dated_after_today_warns_and_its_twin_dated_today_does_not() {
             review(Some(TODAY), Some(90)),
         )],
         TODAY,
+        false,
         false,
     )
     .into_iter()
@@ -288,7 +303,7 @@ fn a_gated_run_stops_on_a_failing_or_unreadable_row_alone_and_its_twin_never_sto
         judged("stale", Verdict::Stale, review(None, None)),
     ];
     let stops = |gated| -> Vec<bool> {
-        rows(&sample, TODAY, gated)
+        rows(&sample, TODAY, gated, false)
             .iter()
             .map(ReportRow::stops)
             .collect()
