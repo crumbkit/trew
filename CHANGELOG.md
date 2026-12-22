@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.2
 
 - trew refuses a path of standards.toml, such as a layout folder, an
   adopted file or the file of a `[[group.pin]]`, that holds a control or
@@ -14,6 +14,8 @@
 - The library's `Found` and `Judged` have `lines`, the lines of a failure's
   output that trew wrote itself, and `Counted::lines` gives the lines of its
   text.
+- The reusable workflow `.github/workflows/compliance.yml` now runs trew
+  v0.6.2.
 
 ## 0.6.1
 
