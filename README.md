@@ -26,7 +26,7 @@ checking.
 ## Install
 
 ```sh
-cargo install --locked --git https://github.com/crumbkit/trew --tag v0.6.1 trew-cli
+cargo install --locked --git https://github.com/crumbkit/trew --tag v0.6.2 trew-cli
 ```
 
 ## The skill
