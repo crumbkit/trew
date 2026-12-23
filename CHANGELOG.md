@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.7.0
+
 - A repository can record its secrets in `secrets.toml`
   (`trew/secrets/v1`): each secret's reason, scope and lifecycle, never
   its value. `schemas/trew-secrets-v1.schema.json` is its schema, and
@@ -19,8 +21,9 @@
   repository itself. trew does not follow `record` to the other
   repository, and a `rotation` check does not judge a pointer record.
 - trew 0.6.2 refuses a `trew/index/v5` index, so a repository moves the
-  commit it calls compliance.yml at in the pull request that writes its
-  index again. trew still reads `trew/index/v4`, `v3` and `v2`.
+  commit it calls compliance.yml at to that of the tag v0.7.0 or a newer
+  one in the pull request that writes its index again. trew still reads
+  `trew/index/v4`, `v3` and `v2`.
 - trew keeps a usage log: each run appends one line to
   `trew/usage.jsonl` in the state directory, such as
   `~/.local/state/trew/usage.jsonl`. A line holds the command, the names
@@ -36,6 +39,8 @@
   by its full name, such as `local/readme`. The message used to tell the
   caller to name a rule as `trew list` prints it, but `trew list` reads the
   same refused standards.toml and fails with the same code.
+- The reusable workflow `.github/workflows/compliance.yml` now runs trew
+  v0.7.0.
 
 ## 0.6.2
 
