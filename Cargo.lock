@@ -1073,7 +1073,7 @@ checksum = "009dbb7700f11c55ef83aebbe4c0e9cf1f1ac0844bd8d6f00dc38f302026e13a"
 
 [[package]]
 name = "trew"
-version = "0.6.2"
+version = "0.7.0"
 dependencies = [
  "crumbkit-durable",
  "crumbkit-process",
@@ -1088,7 +1088,7 @@ dependencies = [
 
 [[package]]
 name = "trew-cli"
-version = "0.6.2"
+version = "0.7.0"
 dependencies = [
  "clap",
  "crumbkit",
