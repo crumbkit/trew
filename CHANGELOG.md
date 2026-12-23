@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.9.0
+
 - The constants `trew::STANDARDS_SCHEMA` and `trew::STARTER` have named
   `trew/standards/v3` since 0.8.0, and trew 0.7.0 and older refuse a file
   written from them.
@@ -20,6 +22,8 @@
   with an older copy of the schema takes the new one first (ADR 14).
   docs/standards-toml/standard-versions.md describes it. The library has
   the same list as `Standards::pinned`, of `PinnedStandard`.
+- The reusable workflow `.github/workflows/compliance.yml` now runs trew
+  v0.9.0, so the report it uploads has the `standards` list.
 
 ## 0.8.0
 
