@@ -251,6 +251,8 @@ pub(crate) fn report_rule(dir: &Path, args: &[&str], id: &str) -> Value {
 
 /// Returns the caller's job that passes `needs`, as the header of
 /// .github/workflows/compliance.yml shows it, without its comment marks.
+/// It panics unless the job runs only on main and passes `with.needs`, so
+/// a doc that copies the job keeps both.
 pub(crate) fn header_needs_job() -> String {
     let workflow =
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.github/workflows/compliance.yml");
@@ -258,9 +260,18 @@ pub(crate) fn header_needs_job() -> String {
     let start = text
         .find("#   compliance:\n#     needs:")
         .expect("compliance.yml's header shows no caller job with needs");
-    text[start..]
+    let job: String = text[start..]
         .lines()
         .take_while(|line| line.starts_with("#   "))
         .map(|line| format!("{}\n", &line[4..]))
-        .collect()
+        .collect();
+    assert!(
+        job.contains("  if: >-\n    !cancelled()\n    && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'\n"),
+        "the header's caller job does not publish from main alone: {job}"
+    );
+    assert!(
+        job.contains("  with:\n    needs: ${{ toJSON(needs) }}\n"),
+        "the header's caller job does not pass with.needs: {job}"
+    );
+    job
 }
