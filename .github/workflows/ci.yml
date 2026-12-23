@@ -142,40 +142,75 @@ jobs:
           BASE: ${{ steps.baseline.outputs.tag }}
         run: cargo semver-checks --package trew --baseline-rev "$BASE"
 
-  # trew's judgement of the rules that the indexes in standards/ declare a
-  # limit or a pin for, such as REPO-1's limit of 200 words on each
-  # AGENTS.md (repo-standards.toml). It calls trew's own compliance.yml at
-  # the release v0.4.0, as every other crumbkit repository does, which runs
-  # that release's `trew validate` and `trew report --gate` and fails when a
-  # rule is failing or not_readable. It runs on each pull request, and the
-  # ruleset requires its check, `standards / compliance`.
+  # trew's judgement of its rules on each pull request. It calls trew's own
+  # compliance.yml at the release v0.8.0, as every other crumbkit
+  # repository calls a release, with GitHub's `needs` and `gate: true`.
+  # That release's `trew results from-jobs` turns each lane job's result
+  # into the rules and cases its `[[job]]` entry in standards.toml judges,
+  # and `trew report --gate` fails when a rule is failing or not_readable,
+  # such as an AGENTS.md over REPO-1's limit (repo-standards.toml). It runs
+  # whatever the lanes' results, unless a newer push cancelled the run, and
+  # the ruleset requires its check, `standards / compliance`.
   standards:
-    if: github.event_name == 'pull_request'
+    needs: [lane, contract]
+    if: >-
+      !cancelled()
+      && github.event_name == 'pull_request'
     permissions:
       contents: read # The reusable workflow's actions/checkout reads the repository.
-    uses: crumbkit/trew/.github/workflows/compliance.yml@cd60456f7be7be10003c1bc1c2ecb1e9f4304a57 # v0.4.0
+    uses: crumbkit/trew/.github/workflows/compliance.yml@f2333ffb6f00aa2dd8a204bc7886c3b78c69d8dc # v0.8.0
     with:
+      needs: ${{ toJSON(needs) }}
       gate: true
 
   # trew's own report, which compliance-site's `github-artifact` source
-  # reads from the newest run on main. Each lane of this workflow on main is
-  # a rule of standards.toml and a case of its suite `gates`, and
-  # scripts/compliance-results.sh turns each lane job's result into that
-  # rule's and that case's result (ADR 4, ADR 9). The trew built from
-  # this checkout judges the language-version pin that trew's own index,
-  # standards/, declares for the rule its adoption map binds, as a release
-  # does for other repositories through the reusable compliance.yml. It
-  # runs whatever the lanes' results, so a failing lane shows as a failing
-  # rule and suite on the page, but not in a run that a newer push cancelled, whose
-  # report the newer run replaces.
+  # reads from the newest run on main. It is the caller job that the header
+  # of compliance.yml shows, at the release v0.8.0: each lane of this
+  # workflow on main is a rule of standards.toml and a case of its suite
+  # `gates`, and the `[[job]]` entries give each of them its lane job's
+  # result (ADR 4, ADR 9). The release judges the language-version pin of
+  # trew's own index, standards/. It runs whatever the lanes' results, so a
+  # failing lane shows as a failing rule and suite on the page, but not in a
+  # run that a newer push cancelled, whose report the newer run replaces.
   compliance:
     needs: [lane, contract]
     if: >-
       !cancelled()
-      && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
-      && github.ref == 'refs/heads/main'
+      && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: read # The reusable workflow's actions/checkout reads the repository.
+    uses: crumbkit/trew/.github/workflows/compliance.yml@f2333ffb6f00aa2dd8a204bc7886c3b78c69d8dc # v0.8.0
+    with:
+      needs: ${{ toJSON(needs) }}
+
+  # The same call as `compliance`, on each pull request, so that the report
+  # compliance.yml writes from `needs` is checked before it is published.
+  # It uploads the artifact `compliance` of the pull request's run, which
+  # compliance-site never reads, because it reads runs on main.
+  needs-report:
+    needs: [lane, contract]
+    if: >-
+      !cancelled()
+      && github.event_name == 'pull_request'
+    permissions:
+      contents: read # The reusable workflow's actions/checkout reads the repository.
+    uses: crumbkit/trew/.github/workflows/compliance.yml@f2333ffb6f00aa2dd8a204bc7886c3b78c69d8dc # v0.8.0
+    with:
+      needs: ${{ toJSON(needs) }}
+
+  # Checks the report that `needs-report` uploaded: tests/uploaded_report.rs
+  # requires each rule and case that a `[[job]]` judges to hold its lane
+  # job's result, and every rule and suite to match the report that the
+  # trew built here writes from the same `needs`. `needs` reaches the test
+  # only through the environment. It runs on pull requests only, as a lane
+  # that ran on main would need a rule (ADR 4), so its cache is never saved.
+  needs-report-check:
+    needs: [lane, contract, needs-report]
+    if: >-
+      !cancelled()
+      && github.event_name == 'pull_request'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     permissions:
       contents: read # actions/checkout reads the repository.
     steps:
@@ -183,25 +218,28 @@ jobs:
         with:
           persist-credentials: false
       - run: rustup toolchain install
-      - name: build trew
-        run: cargo build --locked -p trew-cli
-      # Each job's result reaches the script through env, so no expression
-      # is interpolated into a shell command.
-      - name: results
-        env:
-          LANE: ${{ needs.lane.result }}
-          CONTRACT: ${{ needs.contract.result }}
-        run: |
-          sh scripts/compliance-results.sh \
-            "lane=$LANE" "contract=$CONTRACT" > "$RUNNER_TEMP/results.json"
-      - name: validate
-        run: target/debug/trew validate
-      - name: report
-        run: |
-          target/debug/trew report \
-            --results "$RUNNER_TEMP/results.json" --out compliance.json
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2.90.19
+        with:
+          tool: cargo-nextest@0.9.140
+          fallback: none
+      # Only a run on main saves the cache.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: compliance
-          path: compliance.json
-          if-no-files-found: error
+          path: ${{ runner.temp }}/uploaded
+      - name: check the uploaded report
+        env:
+          TREW_UPLOADED_NEEDS: ${{ toJSON(needs) }}
+        run: |
+          TREW_UPLOADED_REPORT="$RUNNER_TEMP/uploaded/compliance.json" \
+            cargo nextest run --locked -p trew-cli --test uploaded_report --ignore-default-filter
+      # The log shows each rule's result and each suite's run in the report
+      # the check read, also when the check failed.
+      - name: show the uploaded report
+        if: ${{ !cancelled() }}
+        run: |
+          jq -r '.rules[] | "\(.id) \(.result) \(.code)"' "$RUNNER_TEMP/uploaded/compliance.json"
+          jq -r '.suites[] | "\(.id) \(.run.outcome) \(.code)"' "$RUNNER_TEMP/uploaded/compliance.json"
