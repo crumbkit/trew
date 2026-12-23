@@ -10,6 +10,7 @@ pub(crate) mod index;
 mod jobs;
 mod layout;
 mod paths;
+mod pinned;
 mod set_commit;
 mod starter;
 mod suites;
@@ -19,6 +20,7 @@ use std::io;
 use std::path::{Component, Path, PathBuf};
 
 pub use self::layout::{LAYOUT_WARN_PERCENT, Layout, SizeWarning, size_warnings};
+pub use self::pinned::PinnedStandard;
 pub use self::starter::STARTER;
 use crate::{Code, Group, Job, Rule, Suite, Unbound};
 
@@ -57,6 +59,10 @@ pub struct Standards {
     pub set: String,
     /// Each adopted file, from the repository's root, in `[[adopt]]` order.
     pub adopted: Vec<PathBuf>,
+    /// The version and commit of each adopted standard, in `[[adopt]]`
+    /// order. Two maps of one standard give one entry when they pin the
+    /// same version and commit, and otherwise one each.
+    pub pinned: Vec<PinnedStandard>,
     /// Every declared rule: each adopted file's, in `[[adopt]]` order, then
     /// the `[[rule]]` entries, then the rule of each `[[group]]` pin and
     /// limit.
@@ -305,6 +311,7 @@ pub fn parse(root: &Path, text: &str) -> Result<Standards, StandardsError> {
             .iter()
             .map(|entry| PathBuf::from(&entry.get_ref().file))
             .collect(),
+        pinned: adopted.pinned,
         rules,
         unbound,
         groups,

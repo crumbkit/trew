@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use super::{Invalid, read, standard_of};
+use super::{Invalid, MapPin, read, standard_of};
 use crate::Rule;
 
 /// Reads the fixture example-standards.toml as a map of example-standards.
@@ -104,4 +104,65 @@ fn a_binding_without_checks_adds_nothing_to_the_check_of_a_rule_bound_twice() {
     };
     assert_eq!(svc_1.text, "One. Two.");
     assert_eq!(svc_1.check, "$ true");
+}
+
+/// Returns the pin of a map whose text before its bindings is `head`.
+fn pin(head: &str) -> Option<MapPin> {
+    read("example-standards", head).unwrap().pin
+}
+
+/// Returns a pin of `version` and `commit`.
+fn map_pin(version: Option<&str>, commit: Option<&str>) -> Option<MapPin> {
+    Some(MapPin {
+        version: version.map(str::to_owned),
+        commit: commit.map(str::to_owned),
+    })
+}
+
+#[test]
+fn a_maps_standards_key_gives_its_version_and_commit_and_a_map_without_the_key_gives_no_pin() {
+    let commit = "7c9a7577fed4fe5ba0682960c0380af0a75dace4";
+    for version in ["0.1.0", "draft", "1.0.0-rc.1+build.7"] {
+        assert_eq!(
+            pin(&format!(
+                "standards = {{ version = \"{version}\", commit = \"{commit}\" }}\n"
+            )),
+            map_pin(Some(version), Some(commit)),
+        );
+    }
+    assert_eq!(
+        pin("standards = { version = \"0.1.0\", commit = \"9068676\" }\n"),
+        map_pin(Some("0.1.0"), Some("9068676"))
+    );
+    assert_eq!(pin("profiles = [\"base\"]\n"), None);
+}
+
+#[test]
+fn a_part_of_the_standards_key_that_is_no_version_or_commit_is_left_out_and_the_rest_is_kept() {
+    for (value, expected) in [
+        (
+            "{ version = \"0.1.0\", commit = \"main\" }",
+            map_pin(Some("0.1.0"), None),
+        ),
+        (
+            "{ version = \"0.1.0\", commit = \"906867\" }",
+            map_pin(Some("0.1.0"), None),
+        ),
+        ("{ version = \"0.1.0\" }", map_pin(Some("0.1.0"), None)),
+        (
+            "{ version = \"\", commit = \"9068676\" }",
+            map_pin(None, Some("9068676")),
+        ),
+        (
+            "{ version = \"the newest\", commit = \"9068676\" }",
+            map_pin(None, Some("9068676")),
+        ),
+        (
+            "{ version = 1, commit = \"9068676\" }",
+            map_pin(None, Some("9068676")),
+        ),
+        ("\"0.1.0\"", map_pin(None, None)),
+    ] {
+        assert_eq!(pin(&format!("standards = {value}\n")), expected, "{value}");
+    }
 }

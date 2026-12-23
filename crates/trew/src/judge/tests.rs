@@ -23,6 +23,7 @@ fn standards(on: Option<Date>) -> Standards {
         repository: "acme/widgets".to_owned(),
         set: "acme/standards".to_owned(),
         adopted: Vec::new(),
+        pinned: Vec::new(),
         rules: vec![rule],
         groups: vec![
             Group::new("scan", "scan", true),

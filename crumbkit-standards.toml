@@ -42,7 +42,7 @@ note = "CliError implements crumbkit's Failure by hand, and each code's area is 
 rule = "KIT-4"
 owners = ["crates/trew-cli/tests/golden/conventions/schemas"]
 checks = ["check_schema_goldens, through crumbkit_test::conventions! in crates/trew-cli/tests/conventions.rs"]
-note = "Each document's schema is pinned in a golden file under crates/trew-cli/tests/golden/conventions/schemas."
+note = "Each document's schema is pinned in a golden file under crates/trew-cli/tests/golden/conventions/schemas. docs/adr/0014-the-report-names-each-adopted-standards-version-under-the-same-id.md gives the dated reason why trew/compliance-report/v1, whose schema refuses unknown fields, gained the optional list `standards` under its id."
 
 [[binding]]
 rule = "KIT-5"

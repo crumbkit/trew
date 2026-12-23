@@ -132,12 +132,13 @@ fn committed(name: &str) -> Value {
 /// Returns the schema of `trew/compliance-report/v1`: the pinned copy of
 /// `rules/report/v3` with trew's own id, the results `not_reported`,
 /// `opted_out` and `not_applicable`, each rule's `reason`, `link` and
-/// `declared_by`, and a group's counts of the three results.
+/// `declared_by`, a group's counts of the three results, and the optional
+/// list `standards`.
 fn trew_compliance_report_v1_schema() -> Value {
     let mut schema = committed("rules-report-v3.schema.json");
     schema["title"] = Value::from("trew/compliance-report/v1");
     schema["description"] = Value::from(
-        "`trew/compliance-report/v1`: what `trew report --out` writes for one repository. It is Board's `rules/report/v3`, which schemas/rules-report-v3.schema.json copies, with three more results for a rule of an adopted standard that no binding measures: `not_reported` for a rule of an adopted profile that nothing accounts for, `opted_out` for one that standards.toml's `[[opt_out]]` names, and `not_applicable` for one that `[[not_applicable]]` names or whose profile the map does not adopt. Each rule also has `reason`, `link` and `declared_by`, and a group counts the three results. `board.version` is `trew <version>`.",
+        "`trew/compliance-report/v1`: what `trew report --out` writes for one repository. It is Board's `rules/report/v3`, which schemas/rules-report-v3.schema.json copies, with three more results for a rule of an adopted standard that no binding measures: `not_reported` for a rule of an adopted profile that nothing accounts for, `opted_out` for one that standards.toml's `[[opt_out]]` names, and `not_applicable` for one that `[[not_applicable]]` names or whose profile the map does not adopt. Each rule also has `reason`, `link` and `declared_by`, and a group counts the three results. `standards`, which trew 0.8.0 and older did not write, lists the version of each adopted standard. `board.version` is `trew <version>`.",
     );
     schema["properties"]["$type"]["const"] = Value::from("trew/compliance-report/v1");
     schema["$defs"]["BoardRead"]["properties"]["version"]["pattern"] =
@@ -200,7 +201,57 @@ fn trew_compliance_report_v1_schema() -> Value {
             .unwrap()
             .push(Value::from(word));
     }
+    // `standards` is not in the root's `required`, because the reports of
+    // trew 0.8.0 and older have the same id and lack it (ADR 14).
+    schema["properties"]["standards"] = serde_json::json!({
+        "type": "array",
+        "items": {"$ref": "#/$defs/PinnedStandard"},
+        "description": "Each standard that standards.toml adopts, with the version and the commit that its adoption map names, in `[[adopt]]` order; empty when it adopts none, and absent in a report of trew 0.8.0 or older. Two maps of one standard give one entry when they name the same version and commit, and otherwise one each.",
+    });
+    schema["$defs"]["PinnedStandard"] = serde_json::json!({
+        "type": "object",
+        "description": "The version of a standard that a repository pins.",
+        "additionalProperties": false,
+        "properties": {
+            "standard": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+                "description": "The standard's name, from the `schema` of its adoption map.",
+            },
+            "source": nullable(
+                "The repository the standard comes from, as its index names it; null when the standard has no index or the index names no `<owner>/<name>`.",
+                serde_json::json!({"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*$"}),
+            ),
+            "version": nullable(
+                "The version that the map names, such as `0.1.0` or `draft`; null when it names none that trew can read.",
+                serde_json::json!({"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]*$"}),
+            ),
+            "commit": nullable(
+                "The commit of `source` that the map names, whole or short, or the index's commit when the map has no `standards` key; null when the map's is not a commit, or when a map without the key has no index.",
+                serde_json::json!({"type": "string", "pattern": "^[0-9a-f]{7,64}$"}),
+            ),
+        },
+        "required": ["standard", "source", "version", "commit"],
+    });
     schema
+}
+
+#[test]
+fn the_report_schema_describes_standards_and_does_not_require_it() {
+    let schema = trew_compliance_report_v1_schema();
+    assert_eq!(schema["additionalProperties"], Value::from(false));
+    assert_eq!(schema["properties"]["standards"]["type"], "array");
+    let required = schema["required"].as_array().unwrap();
+    assert!(
+        !required.contains(&Value::from("standards")),
+        "{required:?}"
+    );
+    let entry = &schema["$defs"]["PinnedStandard"];
+    assert_eq!(entry["additionalProperties"], Value::from(false));
+    assert_eq!(
+        entry["required"],
+        serde_json::json!(["standard", "source", "version", "commit"])
+    );
 }
 
 #[test]

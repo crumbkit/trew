@@ -11,6 +11,7 @@ fn standards() -> Standards {
         repository: "acme/widgets".to_owned(),
         set: "acme/standards".to_owned(),
         adopted: Vec::new(),
+        pinned: Vec::new(),
         rules: vec![Rule::new(
             "local",
             "readme",

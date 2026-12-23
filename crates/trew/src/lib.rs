@@ -87,8 +87,8 @@ pub use self::rule::{
 pub use self::schemas::{index_schema, results_schema, secrets_schema, standards_schema};
 pub use self::secrets::{Secrets, judge_secrets};
 pub use self::standards::{
-    LAYOUT_WARN_PERCENT, LOCAL_GROUP, Layout, STANDARDS_FILE, STANDARDS_SCHEMA, STARTER,
-    SizeWarning, Standards, StandardsError, StandardsWarning, parse, read, size_warnings,
+    LAYOUT_WARN_PERCENT, LOCAL_GROUP, Layout, PinnedStandard, STANDARDS_FILE, STANDARDS_SCHEMA,
+    STARTER, SizeWarning, Standards, StandardsError, StandardsWarning, parse, read, size_warnings,
 };
 pub use self::suites::{JudgedSuite, Suite, SuiteOutcome, judge_suites};
 

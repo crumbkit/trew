@@ -11,6 +11,15 @@
   each lane, and scripts/compliance-results.sh is gone. A new CI job
   checks the report compliance.yml uploads from `needs` on each pull
   request against the report the checkout's trew writes.
+- The report `trew report --out` writes has a new list, `standards`: each
+  adopted standard with its `source` repository, `version` and `commit`,
+  from the adoption map's `standards` key, or the index's `commit` when
+  the map has no such key. A part trew cannot read is null. The id stays
+  `trew/compliance-report/v1`, and the schema does not require the list,
+  so the reports of older releases still meet it. A program that validates
+  with an older copy of the schema takes the new one first (ADR 14).
+  docs/standards-toml/standard-versions.md describes it. The library has
+  the same list as `Standards::pinned`, of `PinnedStandard`.
 
 ## 0.8.0
 

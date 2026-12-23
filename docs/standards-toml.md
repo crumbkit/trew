@@ -49,14 +49,15 @@ warns about each Markdown file there that holds more than 80% of
 
 The file's `schema` is `<standard>/adoption/v1`, and trew names no
 standard of its own. The `[[binding]]`s of each rule id become one rule,
-such as `acme-standards/<rule>`, whose text is each `note`, or else its
-`owners`, and whose check is all `checks`, joined in map order.
-Each adopted rule also joins the concern group its standard's index
-names, and takes the index's [pins](standards-toml/pins.md),
+such as `acme-standards/<rule>`, whose text is each `note`, or else
+`owners`, and whose check is all `checks`, in map order.
+Each adopted rule also joins the concern group its index names, and takes
+the index's [pins](standards-toml/pins.md),
 [limit](standards-toml/limits.md),
 [Dependabot check](standards-toml/dependabot.md) and
-[secrets check](standards-toml/secrets.md) for it. trew reads only the
-`[[exception]]`s of a limit or Dependabot check.
+[secrets check](standards-toml/secrets.md). trew reads only the
+`[[exception]]`s of a limit or Dependabot check. The report names the
+map's [version](standards-toml/standard-versions.md).
 [concern-groups.md](standards-toml/concern-groups.md) describes the index.
 
 | Code | When |

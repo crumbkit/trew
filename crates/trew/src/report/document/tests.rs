@@ -2,7 +2,9 @@ use serde_json::{Value, json};
 
 use super::trew_compliance_report_v1;
 use crate::report::fixtures::{about, standards, supplied};
-use crate::{Declaration, DeclaredBy, Group, Judged, Stance, Standards, Unbound, judge};
+use crate::{
+    Declaration, DeclaredBy, Group, Judged, PinnedStandard, Stance, Standards, Unbound, judge,
+};
 
 /// Returns the document written for the fixture run on 3 December 2026.
 fn document() -> Value {
@@ -181,6 +183,37 @@ fn a_suites_run_abbreviates_a_sha_256_commit_to_the_40_digits_its_field_holds() 
     let run = &document["suites"][0]["run"];
     assert_eq!(run["commit"], commit[..40]);
     assert_eq!(run["commits_since"], 0);
+}
+
+#[test]
+fn the_report_lists_each_pinned_standard_and_its_rules_report_v3_twin_lists_none() {
+    let mut standards = standards();
+    standards.pinned = vec![PinnedStandard {
+        standard: "example-standards".to_owned(),
+        source: Some("acme/example-standards".to_owned()),
+        version: None,
+        commit: Some("9068676".to_owned()),
+    }];
+    let judged = judge(&standards, &supplied(), jiff::civil::date(2026, 12, 3));
+    let new: Value = serde_json::from_slice(&v1(&judged, &standards)).unwrap();
+    assert_eq!(
+        new["standards"],
+        json!([{
+            "standard": "example-standards",
+            "source": "acme/example-standards",
+            "version": null,
+            "commit": "9068676",
+        }])
+    );
+    #[expect(deprecated, reason = "the test checks the deprecated writer")]
+    let old = super::rules_report_v3(&about(), &standards, &judged, &[]);
+    let old: Value = serde_json::from_slice(&old).unwrap();
+    assert!(old.get("standards").is_none(), "{old:#}");
+}
+
+#[test]
+fn a_report_of_a_repository_that_adopts_no_standard_lists_none() {
+    assert_eq!(document()["standards"], json!([]));
 }
 
 #[test]

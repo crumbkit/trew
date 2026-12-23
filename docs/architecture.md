@@ -98,8 +98,9 @@ are its text; the library's `Verdict` already sorts worst first.
 ## The report
 
 `trew/compliance-report/v1` is Board's `rules/report/v3`, the document Board's
-rules plugin writes, with three more results and three more fields for
-each rule (ADR 11); compliance-site reads only part of it.
+rules plugin writes, with three more results, three more fields for each
+rule (ADR 11) and each adopted standard's version (ADR 14);
+compliance-site reads only part of it.
 `report/document.rs` fills that part:
 the repository and its commit, `board.version` as `trew <version>`,
 `board.rules_from` and `board.rules_commit` as the standards set and its
@@ -107,7 +108,7 @@ commit, each rule with its `result`, `code` and groups, each group with
 its seventeen counts and its suites' three, and each suite with its run,
 which `report/document/suites.rs` writes. It leaves drift and `refused`
 empty. For a rule with a word limit, `report/document/budget.rs` fills `checker`
-and the counted files, which puts it in the page's measured section. Every
-other rule has `checker: null`, which puts it in the written section.
+and the counted files, which puts it in the page's measured section. Any
+other rule's `checker: null` puts it in the written section.
 `crates/trew-cli/tests/compliance_site.rs` builds a page from the report
 with the compliance-site release that CI pins.

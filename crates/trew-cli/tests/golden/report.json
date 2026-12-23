@@ -747,6 +747,14 @@
     }
   ],
   "source_run": null,
+  "standards": [
+    {
+      "commit": "375a165a6da33aef97c8ead85f52dfe2756947bf",
+      "source": "acme/example-standards",
+      "standard": "example-standards",
+      "version": "0.1.0"
+    }
+  ],
   "suites": [
     {
       "cases": 2,
