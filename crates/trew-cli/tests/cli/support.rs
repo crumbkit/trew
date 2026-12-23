@@ -183,7 +183,8 @@ pub(crate) fn git(dir: &Path, args: &[&str]) {
 }
 
 /// Returns the command that runs `trew` with `args` in `dir`, with a
-/// cleared environment.
+/// cleared environment. The usage log is off, so a run in trew's own
+/// checkout writes nothing into it; tests/cli/usage.rs turns it on.
 pub(crate) fn command(dir: &Path, args: &[&str]) -> Command {
     let mut command = Command::new(env!("CARGO_BIN_EXE_trew"));
     command
@@ -193,6 +194,7 @@ pub(crate) fn command(dir: &Path, args: &[&str]) -> Command {
         .env("PATH", "/usr/bin:/bin")
         .env("HOME", dir)
         .env("XDG_STATE_HOME", dir.join(".state"))
+        .env("TREW_USAGE_LOG", "off")
         .stdin(Stdio::null());
     command
 }

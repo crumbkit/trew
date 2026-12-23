@@ -45,5 +45,7 @@ mod skill;
 mod suites;
 #[path = "cli/support.rs"]
 mod support;
+#[path = "cli/usage.rs"]
+mod usage;
 #[path = "cli/write_index.rs"]
 mod write_index;

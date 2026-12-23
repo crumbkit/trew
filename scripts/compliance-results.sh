@@ -22,8 +22,8 @@ set -eu
 lanes="lane contract"
 
 # The crumbkit rules that the `lane` job's Clippy and tests check, in the
-# order printed. KIT-1 and KIT-3 are judged by review instead.
-lane_rules="KIT-2 KIT-4 KIT-5 KIT-6 KIT-7 KIT-DUR-1 KIT-DUR-2 KIT-PROC-1"
+# order printed. KIT-1, KIT-3 and KIT-USE-1 are judged by review instead.
+lane_rules="KIT-2 KIT-4 KIT-5 KIT-6 KIT-7 KIT-8 KIT-DUR-1 KIT-DUR-2 KIT-PROC-1 KIT-USE-2"
 
 # A result_<lane> inherited from the environment would count as a repeat of
 # that lane or stand in for a lane the arguments leave out, so only the

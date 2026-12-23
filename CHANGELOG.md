@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- trew keeps a usage log: each run appends one line to
+  `trew/usage.jsonl` in the state directory, such as
+  `~/.local/state/trew/usage.jsonl`. A line holds the command, the names
+  of its flags, the exit code and timings, never an argument's value.
+  `TREW_USAGE_LOG=off` turns it off. The README says what a line holds.
+- `trew self usage`, `trew self runs list`, `trew self runs export` and
+  `trew self figures list` read the usage log back.
+- trew takes crumbkit 0.6.16 and adopts its crumbkit-usage profile. The
+  map binds KIT-8, KIT-USE-1 and KIT-USE-2, and rust-standards.toml drops
+  its CLI-7 exception, because rust-standards withdrew CLI-7.
 - A `[[review]]` that names an undeclared rule is refused with
   `trew::standards::unknown_rule` and a message that says to name the rule
   by its full name, such as `local/readme`. The message used to tell the

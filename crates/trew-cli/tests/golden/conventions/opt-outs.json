@@ -31,6 +31,11 @@
       "declaration": "children",
       "applies_to": "trew report",
       "declares": "The text prints one indented line under each row for each of its lines."
+    },
+    {
+      "declaration": "text-line",
+      "applies_to": "trew self runs export",
+      "declares": "The text prints each row as the line <RUN>  <COMMAND>  <EXIT>  [after a gap] in place of a table row."
     }
   ]
 }

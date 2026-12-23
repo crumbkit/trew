@@ -155,6 +155,9 @@ const PATH_BUDGETS: PathBudgets<'_> = PathBudgets::new("tests/golden/conventions
 /// each check.
 const SUITE: Suite<'_> = Suite::new(|| (Cli::command(), TOOL))
     .allow(ALLOW)
+    // `self usage` and `self runs export` are crumbkit-usage's commands,
+    // mounted at the paths crumbkit fixes for them.
+    .verbs(&["usage", "export"])
     .goldens("tests/golden/conventions")
     .examples(EXAMPLES)
     .recoveries(RECOVERIES)

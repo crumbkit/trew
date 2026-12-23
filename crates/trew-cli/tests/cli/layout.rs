@@ -27,10 +27,10 @@ fn trews_own_standards_toml_validates_with_no_warning() {
 }
 
 /// The crumbkit rules that trew binds in crumbkit-standards.toml: the rules
-/// of the crumbkit, crumbkit-durable and crumbkit-process profiles, one for
-/// each crumbkit crate with a profile that trew's packages name as a
-/// dependency.
-const CRUMBKIT_RULES: [&str; 10] = [
+/// of the crumbkit, crumbkit-durable, crumbkit-process and crumbkit-usage
+/// profiles, one for each crumbkit crate with a profile that trew's
+/// packages name as a dependency.
+const CRUMBKIT_RULES: [&str; 13] = [
     "crumbkit/KIT-1",
     "crumbkit/KIT-2",
     "crumbkit/KIT-3",
@@ -38,9 +38,12 @@ const CRUMBKIT_RULES: [&str; 10] = [
     "crumbkit/KIT-5",
     "crumbkit/KIT-6",
     "crumbkit/KIT-7",
+    "crumbkit/KIT-8",
     "crumbkit/KIT-DUR-1",
     "crumbkit/KIT-DUR-2",
     "crumbkit/KIT-PROC-1",
+    "crumbkit/KIT-USE-1",
+    "crumbkit/KIT-USE-2",
 ];
 
 #[test]
@@ -130,13 +133,14 @@ fn cargo_metadata(extra: &[&str]) -> serde_json::Value {
     serde_json::from_slice(&output.stdout).unwrap()
 }
 
-/// The crumbkit crates that have a profile at crumbkit 0.6.5. A crumbkit
+/// The crumbkit crates that have a profile at crumbkit 0.6.16. A crumbkit
 /// crate outside this list has no rules for trew to adopt.
-const PROFILED_CRATES: [&str; 4] = [
+const PROFILED_CRATES: [&str; 5] = [
     "crumbkit",
     "crumbkit-durable",
     "crumbkit-process",
     "crumbkit-skills",
+    "crumbkit-usage",
 ];
 
 /// Returns each crumbkit crate with a profile that a package of `metadata`

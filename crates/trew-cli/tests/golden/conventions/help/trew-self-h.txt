@@ -1,0 +1,14 @@
+Review trew's own use, from its usage log
+
+Usage: trew self [OPTIONS] <COMMAND>
+
+Commands:
+  usage    Report the patterns in trew's usage log where callers waste effort
+  figures  Work with the figures of each command in trew's usage log
+  runs     Work with each run in trew's usage log
+
+Options:
+  -h, --help  Print help (see more with '--help')
+
+Global flags: --json, --fields <FIELD>, --long, --full, --no-input. `trew self --help` describes them.
+Next: trew self <COMMAND> -h

@@ -1,11 +1,17 @@
-//! The `trew` binary. It reads the process's arguments, directory, clock
-//! and environment once and passes them to `trew_cli::run_from`.
+//! The `trew` binary. It starts trew's usage log, reads the process's
+//! arguments, directory, clock and environment once and passes them to
+//! `trew_cli::run_from`.
 
 use std::ffi::OsString;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
 fn main() -> ExitCode {
+    // The guard writes this run's line to trew's usage log when `main`
+    // returns, after trew's output is flushed. It starts before parsing, so
+    // a refused command line also leaves a line. TREW_USAGE_LOG=off turns
+    // the log off.
+    let _log = crumbkit_usage::start();
     #[expect(
         clippy::disallowed_methods,
         reason = "BASE-6: main.rs is the entry point, which reads the environment once"

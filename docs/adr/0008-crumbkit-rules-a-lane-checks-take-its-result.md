@@ -35,3 +35,9 @@ it, and the review's date shows when that judgement goes stale.
 - A crumbkit rule that a lane checks but the script leaves out: one moved
   into a lane's check gets a name in the script's `lane_rules` and loses
   its review in the same change.
+
+## Later rules
+
+crumbkit 0.6.16 added KIT-8 and KIT-USE-2, which the `lane` job's tests
+check, so the script names them in `lane_rules`. It also added KIT-USE-1,
+whose check is partly a review of `main`, so it has a dated review.
