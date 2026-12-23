@@ -131,10 +131,19 @@ const NO_STANDARDS_FILE: &str = "It comes from a directory that holds no standar
 /// The reason that `trew report --json` prints each row whole.
 const REPORT_WHOLE: &str = "A rule with a word limit gives it as the field `limit`, which is no column of the text and is absent from any other row, so `--json` alone must print every field for a script to read the limit.";
 
+/// The reason that the `self` listings have no example golden: the
+/// summary of `self usage`, `self figures list` and `self runs list` names
+/// the first day it reads, a week or a day before today.
+const DATED: &str = "The summary names the day the window starts, which moves each day, so no golden output can pin it; tests/cli/usage.rs runs each self command against a log it wrote.";
+
 /// trew's opt-outs from crumbkit's conventions, which every check reads.
 const ALLOW: &[Allow] = &[
     Allow::untwinned(NO_STANDARDS, NO_STANDARDS_FILE),
     Allow::new(Rule::RowsWhole, "report", REPORT_WHOLE),
+    Allow::example("self usage", &[], DATED),
+    Allow::example("self usage", &["--since", "1d"], DATED),
+    Allow::example("self figures list", &[], DATED),
+    Allow::example("self runs list", &[], DATED),
 ];
 
 /// The settings of trew's recovery check.
@@ -165,3 +174,56 @@ const SUITE: Suite<'_> = Suite::new(|| (Cli::command(), TOOL))
     .path_budgets(PATH_BUDGETS);
 
 crumbkit_test::conventions!(SUITE);
+
+/// The short month names that crumbkit-usage prints in a day such as
+/// `16 Dec`.
+const MONTHS: [&str; 12] = [
+    "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+];
+
+/// Whether `text` holds a day of the month followed by a short month name,
+/// such as `16 Dec.`.
+fn names_a_day(text: &str) -> bool {
+    let words: Vec<&str> = text.split_whitespace().collect();
+    words.windows(2).any(|pair| {
+        let day = pair[0]
+            .parse::<u8>()
+            .is_ok_and(|day| (1..=31).contains(&day));
+        let month = pair[1].trim_end_matches(|c: char| c.is_ascii_punctuation());
+        day && MONTHS.contains(&month)
+    })
+}
+
+#[test]
+fn names_a_day_finds_a_day_and_month_and_nothing_else() {
+    assert!(names_a_day("0 runs since 16 Dec."));
+    assert!(names_a_day("since 1 Jan"));
+    assert!(!names_a_day("0 runs since today."));
+    assert!(!names_a_day("Showing 25 of 37 commands."));
+    assert!(!names_a_day("32 December"));
+}
+
+/// The example check compares each example's output with its golden file
+/// byte for byte on every run, so a golden that names a day, such as the
+/// first day of `self usage`'s 7-day window, fails once that day moves.
+#[test]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the test reads the checked-in example goldens"
+)]
+fn no_example_golden_names_a_calendar_day() {
+    let dir = std::path::Path::new("tests/golden/conventions/examples");
+    let mut dated = Vec::new();
+    for entry in std::fs::read_dir(dir).expect("the example goldens are readable") {
+        let path = entry.expect("an entry of the example goldens").path();
+        let text = std::fs::read_to_string(&path).expect("an example golden is text");
+        if names_a_day(&text) {
+            dated.push(path.display().to_string());
+        }
+    }
+    dated.sort();
+    assert!(
+        dated.is_empty(),
+        "these example goldens name a day: {dated:?}"
+    );
+}

@@ -1,4 +1,4 @@
-trew has 2 opt-outs from the conventions.
+trew has 6 opt-outs from the conventions.
 
 twins/no-twin: trew validate
   Reason: It comes from a directory that holds no standards.toml, which no word of the command line changes; every other run of this suite starts in a directory that holds one.
@@ -7,6 +7,26 @@ twins/no-twin: trew validate
 documents/rows-whole: trew report
   Reason: A rule with a word limit gives it as the field `limit`, which is no column of the text and is absent from any other row, so `--json` alone must print every field for a script to read the limit.
   Cost: --json prints every field of each row, so the document costs more tokens than the compact columns.
+
+examples/run: trew self usage
+  Reason: The summary names the day the window starts, which moves each day, so no golden output can pin it; tests/cli/usage.rs runs each self command against a log it wrote.
+  Cost: The example is not run, so help can show an example that fails.
+  Cost: The example's output is not counted, so the command's output weight is too low when this example prints the most.
+
+examples/run: trew self usage --since 1d
+  Reason: The summary names the day the window starts, which moves each day, so no golden output can pin it; tests/cli/usage.rs runs each self command against a log it wrote.
+  Cost: The example is not run, so help can show an example that fails.
+  Cost: The example's output is not counted, so the command's output weight is too low when this example prints the most.
+
+examples/run: trew self figures list
+  Reason: The summary names the day the window starts, which moves each day, so no golden output can pin it; tests/cli/usage.rs runs each self command against a log it wrote.
+  Cost: The example is not run, so help can show an example that fails.
+  Cost: The example's output is not counted, so the command's output weight is too low when this example prints the most.
+
+examples/run: trew self runs list
+  Reason: The summary names the day the window starts, which moves each day, so no golden output can pin it; tests/cli/usage.rs runs each self command against a log it wrote.
+  Cost: The example is not run, so help can show an example that fails.
+  Cost: The example's output is not counted, so the command's output weight is too low when this example prints the most.
 
 trew has 3 declarations.
 

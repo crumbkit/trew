@@ -18,6 +18,46 @@
         "--json prints every field of each row, so the document costs more tokens than the compact columns."
       ],
       "budget": null
+    },
+    {
+      "rule": "examples/run",
+      "applies_to": "trew self usage",
+      "reason": "The summary names the day the window starts, which moves each day, so no golden output can pin it; tests/cli/usage.rs runs each self command against a log it wrote.",
+      "costs": [
+        "The example is not run, so help can show an example that fails.",
+        "The example's output is not counted, so the command's output weight is too low when this example prints the most."
+      ],
+      "budget": null
+    },
+    {
+      "rule": "examples/run",
+      "applies_to": "trew self usage --since 1d",
+      "reason": "The summary names the day the window starts, which moves each day, so no golden output can pin it; tests/cli/usage.rs runs each self command against a log it wrote.",
+      "costs": [
+        "The example is not run, so help can show an example that fails.",
+        "The example's output is not counted, so the command's output weight is too low when this example prints the most."
+      ],
+      "budget": null
+    },
+    {
+      "rule": "examples/run",
+      "applies_to": "trew self figures list",
+      "reason": "The summary names the day the window starts, which moves each day, so no golden output can pin it; tests/cli/usage.rs runs each self command against a log it wrote.",
+      "costs": [
+        "The example is not run, so help can show an example that fails.",
+        "The example's output is not counted, so the command's output weight is too low when this example prints the most."
+      ],
+      "budget": null
+    },
+    {
+      "rule": "examples/run",
+      "applies_to": "trew self runs list",
+      "reason": "The summary names the day the window starts, which moves each day, so no golden output can pin it; tests/cli/usage.rs runs each self command against a log it wrote.",
+      "costs": [
+        "The example is not run, so help can show an example that fails.",
+        "The example's output is not counted, so the command's output weight is too low when this example prints the most."
+      ],
+      "budget": null
     }
   ],
   "declarations": [
