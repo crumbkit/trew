@@ -10,7 +10,7 @@ use std::process::{Command, Output, Stdio};
 
 use serde_json::Value;
 
-use crate::support::{assert_exit, clone_of, command, json_of, repository, trew};
+use crate::support::{assert_exit, clone_of, command, header_needs_job, json_of, repository, trew};
 
 /// Returns the path of `relative` from the repository's root.
 fn root_file(relative: &str) -> PathBuf {
@@ -380,4 +380,9 @@ fn the_guides_needs_document_without_its_job_is_refused_as_missing_job() {
     assert!(output.stdout.is_empty());
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(stderr.contains("trew::jobs::missing_job"), "{stderr}");
+}
+
+#[test]
+fn the_guides_caller_job_is_the_one_the_workflow_header_shows() {
+    assert_eq!(guide_block("yaml", "compliance:\n"), header_needs_job());
 }

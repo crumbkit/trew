@@ -248,3 +248,19 @@ pub(crate) fn report_rule(dir: &Path, args: &[&str], id: &str) -> Value {
         .cloned()
         .unwrap_or_else(|| panic!("no rule {id} in {report:#}"))
 }
+
+/// Returns the caller's job that passes `needs`, as the header of
+/// .github/workflows/compliance.yml shows it, without its comment marks.
+pub(crate) fn header_needs_job() -> String {
+    let workflow =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.github/workflows/compliance.yml");
+    let text = std::fs::read_to_string(workflow).unwrap();
+    let start = text
+        .find("#   compliance:\n#     needs:")
+        .expect("compliance.yml's header shows no caller job with needs");
+    text[start..]
+        .lines()
+        .take_while(|line| line.starts_with("#   "))
+        .map(|line| format!("{}\n", &line[4..]))
+        .collect()
+}

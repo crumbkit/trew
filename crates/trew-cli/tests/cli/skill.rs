@@ -12,7 +12,7 @@ use std::path::Path;
 use std::io::Write as _;
 use std::process::Stdio;
 
-use crate::support::{assert_exit, command, json_of, repository, trew};
+use crate::support::{assert_exit, command, header_needs_job, json_of, repository, trew};
 
 /// What step 3 of the skill shows: the adoption map's binding and the
 /// standards.toml that adopts the map.
@@ -159,7 +159,7 @@ fn the_skills_step_five_local_pin_is_current_from_standards_toml_alone() {
 }
 
 /// Returns a repository whose standards.toml is a head of `schema` and
-/// step 6's `[[rule]]` and `[[job]]`, with the job's name.
+/// step 6's `[[rule]]` and `[[job]]` entries, with the first job's name.
 fn job_adopter(schema: &str) -> (tempfile::TempDir, String) {
     let [jobs]: [String; 1] = toml_blocks(6)
         .try_into()
@@ -183,7 +183,9 @@ fn the_skills_step_six_job_turns_its_jobs_failure_into_its_rules_failure() {
         .stderr(Stdio::piped())
         .spawn()
         .unwrap();
-    let needs = format!("{{\"{name}\": {{\"result\": \"failure\", \"outputs\": {{}}}}}}");
+    let needs = format!(
+        "{{\"{name}\": {{\"result\": \"failure\", \"outputs\": {{}}}}, \"contract\": {{\"result\": \"success\", \"outputs\": {{}}}}}}"
+    );
     child
         .stdin
         .take()
@@ -195,6 +197,8 @@ fn the_skills_step_six_job_turns_its_jobs_failure_into_its_rules_failure() {
     let rules = &json_of(&output)["rules"];
     assert_eq!(rules[0]["id"], "local/tests", "{rules:#}");
     assert_eq!(rules[0]["result"], "fail", "{rules:#}");
+    assert_eq!(rules[1]["id"], "local/contract", "{rules:#}");
+    assert_eq!(rules[1]["result"], "pass", "{rules:#}");
 }
 
 #[test]
@@ -204,4 +208,21 @@ fn the_skills_step_six_job_in_a_v2_file_is_refused() {
     assert_exit(&validate, 1);
     let stderr = String::from_utf8_lossy(&validate.stderr);
     assert!(stderr.contains("trew::standards::invalid"), "{stderr}");
+}
+
+/// Returns the first fenced `yaml` block of SKILL.md's step 6, as written.
+fn step_six_yaml() -> String {
+    let skill = Path::new(env!("CARGO_MANIFEST_DIR")).join("skill/SKILL.md");
+    let text = std::fs::read_to_string(skill).unwrap();
+    let start = text.find("### 6. ").unwrap();
+    let end = text.find("### 7. ").unwrap();
+    let step = &text[start..end];
+    let open = step.find("```yaml\n").expect("step 6 holds no yaml block") + "```yaml\n".len();
+    let close = open + step[open..].find("```").unwrap();
+    step[open..close].to_owned()
+}
+
+#[test]
+fn the_skills_caller_job_is_the_one_the_workflow_header_shows() {
+    assert_eq!(step_six_yaml(), header_needs_job());
 }

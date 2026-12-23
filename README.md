@@ -105,8 +105,8 @@ Then run trew:
 trew validate                                  # lint standards.toml
 trew list                                      # each rule and how it is checked
 trew results from-jobs --needs needs.json > jobs.json   # results from CI jobs
-trew report --results results.json             # one row per rule, failing rows first
-trew report --results results.json --out compliance.json   # also write the report
+trew report --results results.json --results jobs.json   # one row per rule, failing rows first
+trew report --results results.json --results jobs.json --out compliance.json   # also write the report
 ```
 
 A result of `pass` is `within` in the report, `fail` is `over` and
@@ -174,7 +174,8 @@ suite cases its result judges. `trew results from-jobs --needs <file>`
 reads GitHub Actions' `toJSON(needs)` and prints the results file of
 those rules and cases: `success` passes, `failure` fails, and
 `cancelled`, `skipped` or `abandoned` is `not_run` with the code
-`trew::lanes::<result>`. It exits with 1 when `needs` holds a job with
+`trew::lanes::<result>`. It exits with 1 when `needs` cannot be read,
+is not an object of results or holds more than 16 MiB, holds a job with
 no `[[job]]`, lacks a job that a `[[job]]` names, names a job twice or
 holds an unknown result. trew's reusable
 [compliance.yml](.github/workflows/compliance.yml) runs it when the

@@ -244,9 +244,18 @@ id = "tests"
 text = "The test suite passes."
 check = "the lane job of .github/workflows/ci.yml"
 
+[[rule]]
+id = "contract"
+text = "The contract tests pass."
+check = "the contract job of .github/workflows/ci.yml"
+
 [[job]]
 name = "lane"
 judges = ["local/tests"]
+
+[[job]]
+name = "contract"
+judges = ["local/contract"]
 ```
 
 `[[job]]` needs `schema = "trew/standards/v3"` and trew 0.8.0 or newer.
@@ -259,12 +268,16 @@ itself (`trew::standards::invalid`). It refuses two entries with one name
 
 The job that runs trew lists the jobs in its `needs`, runs whatever their
 results are, and passes GitHub's `needs` document whole to trew's
-compliance.yml at the commit of the tag v0.8.0 or of a newer one:
+compliance.yml at the commit of the tag v0.8.0 or of a newer one. This
+job publishes the report, so it runs only on main, as the header of
+compliance.yml shows:
 
 ```yaml
 compliance:
-  needs: [lane]
-  if: ${{ !cancelled() }}
+  needs: [lane, contract]
+  if: >-
+    !cancelled()
+    && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
   permissions:
     contents: read
   uses: crumbkit/trew/.github/workflows/compliance.yml@<commit>
@@ -272,14 +285,18 @@ compliance:
     needs: ${{ toJSON(needs) }}
 ```
 
+A pull request's job with `gate: true` passes the same `needs`.
+
 The workflow runs `trew results from-jobs --needs <file>`, which turns
 each job's result into a result for each id the job's `[[job]]` judges.
 `success` is `pass` and `failure` is `fail`. `cancelled`, `skipped` and
 `abandoned` are `not_run` with the code `trew::lanes::<result>`, such as
 `trew::lanes::cancelled`. The command exits with 1, and the compliance
-job fails, when `needs` names a job that no `[[job]]` names
-(`trew::jobs::unknown_job`), lacks a job that a `[[job]]` names
-(`trew::jobs::missing_job`), names a job twice
+job fails, when the document cannot be read (`trew::jobs::unreadable`),
+is not JSON, holds more than 16 MiB or is not an object whose every value
+has a string `result` (`trew::jobs::invalid`), names a job that no
+`[[job]]` names (`trew::jobs::unknown_job`), lacks a job that a `[[job]]`
+names (`trew::jobs::missing_job`), names a job twice
 (`trew::jobs::duplicate_job`) or holds an unknown result
 (`trew::jobs::unknown_result`). So add the `[[job]]` in the same change
 that adds a job to `needs`. A repository that wrote these results with a
