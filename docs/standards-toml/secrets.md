@@ -21,7 +21,7 @@ check = "rotation"
 | `check` | What it requires |
 | --- | --- |
 | `records` | Every name that a file below uses, apart from the names in `exempt`, has a record, and the record's `read_by` lists each file that uses it. Every record has the keys a full record needs. No file hides which names it uses. |
-| `rotation` | Every full record of a secret whose `access` is not `none` sets `rotate_days` and names, in `rotate`, a file that git tracks. |
+| `rotation` | Every full record of a secret whose `access` is not `none` sets `rotate_days` and names, in `rotate`, a file that git tracks: one in git's index, so a script that was never added fails. |
 
 An index holds at most one check of each kind, each of a rule of its
 `[rules]` that has no pin, no limit and no Dependabot check. Only a
@@ -73,6 +73,9 @@ read_by = [".github/workflows/release.yml"]
 record = "acme/tools"
 ```
 
+`record` names another repository: `records` fails a record that names
+the repository's own `repository` from standards.toml.
+
 trew compares names without case, as GitHub does. A repository that uses
 no secret needs no `secrets.toml`, and both checks pass without it.
 
@@ -98,12 +101,17 @@ is true, whether a rotation script works, or a secret read outside these
 files, such as by a script that a workflow runs. A scheduled audit that
 reads GitHub covers what is set.
 
+trew does not follow `record`: it does not check that the named repository
+exists or holds a full record of the secret, and `rotation` does not judge
+a record that has `record`. The weekly audit of the standards repository
+checks that each pointer's target holds a full record of that name.
+
 ## States
 
 | State | When |
 | --- | --- |
 | `current` | The check holds. |
-| `failing` | A used name has no record, a record leaves out a file that uses it or a key it needs, a name is recorded twice, a file hides its names, or `rotate` names a file git does not track. The row names each fault, up to 20. |
+| `failing` | A used name has no record, a record leaves out a file that uses it or a key it needs, a name is recorded twice, a record points to its own repository, a file hides its names, or `rotate` names a file git does not track. The row names each fault, up to 20. |
 | `not_readable`, `trew::secrets::unreadable` | `secrets.toml` is not TOML, its `schema` is not `trew/secrets/v1`, or it has an unknown key or a value of the wrong type; or a workflow or the Dependabot file is not YAML that trew reads. |
 | `not_readable`, `trew::secrets::unlisted` | git cannot list the files, as outside a git checkout. |
 

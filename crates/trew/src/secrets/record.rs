@@ -3,8 +3,12 @@
 //! finds. The record never holds a secret's value.
 //!
 //! Each key but `name` may be left out when the file is read, so that a
-//! check names every missing key rather than the first; the schema marks
-//! the keys a full record needs.
+//! check names every missing key rather than the first. trew enforces more
+//! than the published JSON Schema does: the schema requires only `name` of
+//! a `[[secret]]`, while the records and rotation checks require each key
+//! of a full record, refuse a pointer record with more than its three
+//! keys, and refuse the other faults that [`record_faults`] and
+//! `rotation_faults` name. A file the schema accepts can still fail.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
@@ -214,11 +218,14 @@ fn readers(files: &BTreeSet<String>) -> (String, &'static str) {
 /// Returns a line for each fault of the `records` check: each use that
 /// hides its names, each used name without a record or whose record leaves
 /// out a file that uses it, each record without a key a full record needs,
-/// and each name recorded twice. A name of `exempt` needs no record.
+/// and each name recorded twice. A name of `exempt` needs no record. A
+/// pointer record may not point to `repository`, the repository's own
+/// name in standards.toml; trew does not follow a pointer further.
 pub(super) fn record_faults(
     records: Option<&Records>,
     uses: &Uses,
     exempt: &BTreeSet<String>,
+    repository: &str,
 ) -> Vec<String> {
     let mut lines = uses.hidden.clone();
     let used: BTreeMap<&String, &BTreeSet<String>> = uses
@@ -248,7 +255,7 @@ pub(super) fn record_faults(
                 secret.name.to_ascii_uppercase()
             ));
         }
-        lines.extend(secret.faults());
+        lines.extend(secret.faults(repository));
     }
     for (name, files) in used {
         let Some(secret) = records
@@ -300,8 +307,9 @@ impl Secret {
     }
 
     /// Returns a line for each fault of the record that the `records`
-    /// check finds.
-    fn faults(&self) -> Vec<String> {
+    /// check finds, in the repository that standards.toml names
+    /// `repository`.
+    fn faults(&self, repository: &str) -> Vec<String> {
         let name = &self.name;
         let missing = |key: &str| format!("the record of {name} has no {key}");
         let mut lines = Vec::new();
@@ -321,6 +329,10 @@ impl Secret {
             if !is_repository(record) {
                 lines.push(format!(
                     "the record of {name} points to {record:?}; name a repository as <owner>/<name>"
+                ));
+            } else if record.eq_ignore_ascii_case(repository) {
+                lines.push(format!(
+                    "the record of {name} points to {record}, which is this repository; write the full record here"
                 ));
             }
             if self.reason.is_some() || self.scope.is_some() || self.lifecycle.is_some() {

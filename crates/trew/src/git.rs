@@ -102,6 +102,21 @@ pub(crate) fn files_under(folder: &Path) -> Option<BTreeSet<PathBuf>> {
     )
 }
 
+/// Returns every file under `folder` that git's index holds, relative to
+/// `folder` and in path order, or `None` when git cannot list them. A file
+/// that was never added is not one of them, and a listed file may be
+/// missing from the checkout.
+pub(crate) fn files_committed(folder: &Path) -> Option<BTreeSet<PathBuf>> {
+    let listed = run(folder, &["ls-files", "-z", "--cached"], LIST_LIMIT)?;
+    Some(
+        listed
+            .split(|byte| *byte == 0)
+            .filter(|path| !path.is_empty())
+            .map(|path| PathBuf::from(OsStr::from_bytes(path)))
+            .collect(),
+    )
+}
+
 /// Runs git with `args` in `root` and returns its trimmed standard output,
 /// or `None` when [`run`] does or git prints something that is not text.
 fn git(root: &Path, args: &[&str]) -> Option<String> {

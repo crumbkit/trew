@@ -180,9 +180,9 @@ fn an_exempt_name_needs_no_record_and_its_twin_that_is_not_exempt_does() {
         .or_default()
         .insert("w.yml".to_owned());
     let exempt: BTreeSet<String> = ["GITHUB_TOKEN".to_owned()].into();
-    assert!(record_faults(None, &uses, &exempt).is_empty());
+    assert!(record_faults(None, &uses, &exempt, "acme/widgets").is_empty());
     assert_eq!(
-        record_faults(None, &uses, &BTreeSet::new()),
+        record_faults(None, &uses, &BTreeSet::new(), "acme/widgets"),
         [
             "secrets.toml does not exist; record each secret below in it",
             "GITHUB_TOKEN has no record in secrets.toml, and w.yml reads it"

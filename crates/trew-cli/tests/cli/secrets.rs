@@ -385,6 +385,21 @@ fn a_rotate_script_git_does_not_track_fails_and_its_tracked_twin_is_current() {
 }
 
 #[test]
+fn a_rotate_script_that_is_not_committed_fails_and_its_committed_twin_is_current() {
+    let dir = adopting(&[("scripts/rotate-example-token", "")]);
+    let script = dir.path().join("scripts/rotate-example-token");
+    std::fs::create_dir_all(script.parent().unwrap()).unwrap();
+    std::fs::write(script, "#!/bin/sh\n").unwrap();
+    assert_eq!(states(dir.path()), ["current", "failing"]);
+    let [_, two] = rows(dir.path());
+    assert_eq!(
+        two["detail"],
+        "the record of EXAMPLE_TOKEN names scripts/rotate-example-token in lifecycle.rotate, which git does not track"
+    );
+    assert_eq!(states(adopting(&[]).path()), ["current", "current"]);
+}
+
+#[test]
 fn a_value_that_gives_no_access_needs_no_rotation_and_its_twin_that_gives_access_does() {
     let pattern = "schema = \"trew/secrets/v1\"\n\n[[secret]]\nname = \"EXAMPLE_PATTERN\"\nreason = \"CI refuses commits that match it.\"\n\n[secret.scope]\naccess = \"none\"\nstores = [\"github/acme/widgets/actions\"]\nvisible_to = [\"widgets\"]\nread_by = [\".github/workflows/release.yml\"]\n\n[secret.lifecycle]\nowner = \"organisation owner\"\nsource = \"The owner writes it.\"\nexpires = \"never\"\nrevoke = \"Delete it.\"\nremove_when = \"CI no longer checks commits.\"\n";
     let release = RELEASE.replace("EXAMPLE_TOKEN", "EXAMPLE_PATTERN");
@@ -419,6 +434,32 @@ fn a_record_that_points_to_another_repository_holds_three_keys_and_its_twin_with
             "the record of EXAMPLE_TOKEN points to acme/tools, which holds its full record; keep only name, read_by and record here"
         ]
     );
+}
+
+#[test]
+fn a_record_that_points_to_its_own_repository_fails_and_its_twin_that_points_to_another_is_current()
+{
+    let pointer = "schema = \"trew/secrets/v1\"\n\n[[secret]]\nname = \"EXAMPLE_TOKEN\"\nread_by = [\".github/workflows/release.yml\"]\nrecord = \"acme/tools\"\n";
+    for own in ["acme/widgets", "Acme/Widgets"] {
+        let itself = pointer.replace("acme/tools", own);
+        let dir = adopting(&[
+            ("secrets.toml", &itself),
+            ("scripts/rotate-example-token", ""),
+        ]);
+        assert_eq!(states(dir.path()), ["failing", "current"], "{own}");
+        assert_eq!(
+            faults(dir.path()),
+            [format!(
+                "the record of EXAMPLE_TOKEN points to {own}, which is this repository; write the full record here"
+            )]
+        );
+    }
+
+    let twin = adopting(&[
+        ("secrets.toml", pointer),
+        ("scripts/rotate-example-token", ""),
+    ]);
+    assert_eq!(states(twin.path()), ["current", "current"]);
 }
 
 #[test]

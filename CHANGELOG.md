@@ -13,8 +13,11 @@
   that lists the file, each record needs its keys, and `secrets: inherit`,
   `toJSON(secrets)` and computed names fail. A `rotation` check needs
   every record of a secret that gives access to set `rotate_days` and to
-  name a tracked file in `rotate` (ADR 13). trew reads no network and
-  never a secret's value.
+  name a file in git's index in `rotate` (ADR 13). trew reads no network
+  and never a secret's value.
+- A `records` check fails a pointer record whose `record` names the
+  repository itself. trew does not follow `record` to the other
+  repository, and a `rotation` check does not judge a pointer record.
 - trew 0.6.2 refuses a `trew/index/v5` index, so a repository moves the
   commit it calls compliance.yml at in the pull request that writes its
   index again. trew still reads `trew/index/v4`, `v3` and `v2`.

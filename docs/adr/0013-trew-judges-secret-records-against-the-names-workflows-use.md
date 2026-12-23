@@ -8,7 +8,7 @@ A repository records each secret it uses or stores in `secrets.toml`, of
 the format `trew/secrets/v1`, whose JSON Schema trew publishes. A record
 gives the secret's reason, its scope and its lifecycle, and never its
 value. A record of a shared secret names the repository that holds the
-full record.
+full record, and may not name its own repository.
 
 A standard declares secrets checks in `profiles/secrets.toml`, which
 `scripts/write-index` copies into the index, which becomes
@@ -17,7 +17,7 @@ compares the names that the workflows and the Dependabot file use with the
 records, and fails a use that hides which names it reads: `secrets:
 inherit`, any other mention of the `secrets` context, and a computed name.
 `rotation` requires every record of a secret that gives access to set how
-often it is replaced and to name a file git tracks that replaces it.
+often it is replaced and to name a file in git's index that replaces it.
 
 trew parses the YAML with serde-saphyr, as the Dependabot checks do, and
 reads names only inside expressions. A name that a workflow run only by
@@ -43,5 +43,9 @@ so trew names no platform credential itself, as ADR 7 asks.
   with its own sign-in does that.
 - Judging whether a record is true, whether a rotation script works, or
   whether a rotation is late.
+- Following a pointer record. trew does not check that the repository it
+  names holds a full record, and `rotation` does not judge a pointer
+  record. The weekly audit of the standards repository checks that each
+  pointer's target holds a full record of that name.
 - Reading secrets that scripts, actions or other files read.
 - A record of a secret's value, in any form.

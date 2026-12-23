@@ -47,7 +47,8 @@ pub fn judge_secrets(root: &Path, standards: &Standards) -> Vec<Found> {
         .rules
         .iter()
         .filter_map(|rule| {
-            let (outcome, lines) = match rule.secrets.as_ref()?.judge(root) {
+            let judged = rule.secrets.as_ref()?.judge(root, &standards.repository);
+            let (outcome, lines) = match judged {
                 Ok(lines) if lines.is_empty() => (Outcome::Pass, lines),
                 Ok(lines) => {
                     let output = lines.join("\n");
@@ -158,34 +159,44 @@ impl Secrets {
         &self.rule
     }
 
-    /// Judges the check in the repository at `root`, and returns a line for
-    /// each fault, none when the check passes, or the `not_run` outcome.
-    fn judge(&self, root: &Path) -> Result<Vec<String>, Outcome> {
+    /// Judges the check in the repository at `root`, which standards.toml
+    /// names `repository`, and returns a line for each fault, none when
+    /// the check passes, or the `not_run` outcome. The records check reads
+    /// every workflow in the checkout that git does not ignore; the
+    /// rotation check counts only a `rotate` file in git's index, so a
+    /// script that was never added fails.
+    fn judge(&self, root: &Path, repository: &str) -> Result<Vec<String>, Outcome> {
         let not_run = |reason: &str, message: String| Outcome::NotRun {
             code: Code::trew("secrets", reason),
             message,
         };
-        let Some(listed) = crate::git::files_under(root) else {
-            return Err(not_run(
+        let unlisted = || {
+            not_run(
                 "unlisted",
                 "git could not list the repository's files, so no workflow was read; run trew in a git checkout".to_owned(),
-            ));
+            )
         };
-        let tracked: BTreeSet<String> = listed
-            .into_iter()
-            .filter(|file| !crate::files::is_gone(&root.join(file)))
-            .filter_map(|file| file.to_str().map(str::to_owned))
-            .collect();
+        let present = |listed: BTreeSet<std::path::PathBuf>| -> BTreeSet<String> {
+            listed
+                .into_iter()
+                .filter(|file| !crate::files::is_gone(&root.join(file)))
+                .filter_map(|file| file.to_str().map(str::to_owned))
+                .collect()
+        };
         let records = record::read(root).map_err(|message| not_run("unreadable", message))?;
         let lines = match &self.check {
             Check::Records { exempt } => {
-                let uses =
-                    uses::read(root, &tracked).map_err(|message| not_run("unreadable", message))?;
-                record::record_faults(records.as_ref(), &uses, exempt)
+                let listed = crate::git::files_under(root).ok_or_else(unlisted)?;
+                let uses = uses::read(root, &present(listed))
+                    .map_err(|message| not_run("unreadable", message))?;
+                record::record_faults(records.as_ref(), &uses, exempt, repository)
             }
-            Check::Rotation => records
-                .map(|records| records.rotation_faults(&tracked))
-                .unwrap_or_default(),
+            Check::Rotation => {
+                let committed = present(crate::git::files_committed(root).ok_or_else(unlisted)?);
+                records
+                    .map(|records| records.rotation_faults(&committed))
+                    .unwrap_or_default()
+            }
         };
         Ok(named(lines))
     }
