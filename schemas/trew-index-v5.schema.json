@@ -1,0 +1,309 @@
+{
+  "$defs": {
+    "CheckKind": {
+      "description": "What a `[[dependabot]]` entry checks.",
+      "oneOf": [
+        {
+          "const": "ecosystems",
+          "description": "Every ecosystem and folder that a tracked file implies has an entry.",
+          "type": "string"
+        },
+        {
+          "const": "version-updates",
+          "description": "Every entry checks at `interval`, waits `cooldown_days`, and has one\nversion group whose patterns are `[\"*\"]`.",
+          "type": "string"
+        },
+        {
+          "const": "security-updates",
+          "description": "Every entry of an ecosystem with `security = true` has one group\nwith `applies-to: security-updates` and patterns `[\"*\"]`.",
+          "type": "string"
+        }
+      ]
+    },
+    "CheckKind2": {
+      "description": "What a `[[secrets]]` entry checks.",
+      "oneOf": [
+        {
+          "const": "records",
+          "description": "Every used name has a record that lists where it is read, and every\nrecord has its reason, scope and lifecycle.",
+          "type": "string"
+        },
+        {
+          "const": "rotation",
+          "description": "Every record of a secret that gives access says how often it is\nreplaced and names a tracked file that replaces it.",
+          "type": "string"
+        }
+      ]
+    },
+    "DependabotEntry": {
+      "additionalProperties": false,
+      "description": "One `[[dependabot]]` entry of an index: a rule and what trew checks for\nit.",
+      "properties": {
+        "check": {
+          "$ref": "#/$defs/CheckKind",
+          "description": "What trew checks."
+        },
+        "cooldown_days": {
+          "description": "For `version-updates`, the `cooldown.default-days` every entry sets.",
+          "format": "uint32",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "interval": {
+          "description": "For `version-updates`, the `schedule.interval` every entry sets,\nsuch as `weekly`.",
+          "type": "string"
+        },
+        "rule": {
+          "description": "The rule the check judges: an id of the index's `[rules]`, such as\n`REPO-2`. A rule has one check, and no pin or limit beside it.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "rule",
+        "check"
+      ],
+      "type": "object"
+    },
+    "EcosystemEntry": {
+      "additionalProperties": false,
+      "description": "One `[[ecosystem]]` entry of an index: a `package-ecosystem` value and\nthe files that imply it.",
+      "properties": {
+        "files": {
+          "description": "The names that imply it, in which `*` matches any characters within\na name. A name matches a file of that name in any folder; a pattern\nthat starts with `/` matches a path from the repository's root, and\nits folder is the root.",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "name": {
+          "description": "The `package-ecosystem` value, such as `cargo`.",
+          "type": "string"
+        },
+        "roots": {
+          "default": [],
+          "description": "When given, the folder of a file a name matches is its nearest\nfolder, itself or above, that holds a file of one of these names.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "security": {
+          "description": "True when GitHub offers security updates for the ecosystem.",
+          "type": "boolean"
+        },
+        "unless": {
+          "default": [],
+          "description": "A file a name matches implies nothing when its own folder holds a\nfile of one of these names.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "files",
+        "security"
+      ],
+      "type": "object"
+    },
+    "IndexedRule": {
+      "additionalProperties": false,
+      "description": "One rule of a version 5, 4 or 3 index.",
+      "properties": {
+        "group": {
+          "description": "The concern group's id, such as `language-version`.",
+          "type": "string"
+        },
+        "profile": {
+          "description": "The profile whose table holds the rule, the name of its file in the\nstandard's `profiles/` without `.md`, such as `base`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "group",
+        "profile"
+      ],
+      "type": "object"
+    },
+    "LimitEntry": {
+      "additionalProperties": false,
+      "description": "One `[[limit]]` entry, as an index or a `[[group]]` writes it.",
+      "properties": {
+        "files": {
+          "description": "One file name, such as `RUNBOOK.md`, with no folder and no pattern.\nThe limit covers every file of that name that git tracks or would\nadd, in any folder under the adoption map's, or under the\nrepository's root for a `[[group]]`.",
+          "pattern": "^[^/\\\\*?\\[\\]]+$",
+          "type": "string"
+        },
+        "max_words": {
+          "description": "The most words each of the files may hold, separated by whitespace\nand counted over the whole file.",
+          "format": "uint32",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "rule": {
+          "description": "The rule the limit judges: an id of the index's `[rules]`, or of the\ngroup's rules, such as `runbook-words`. A rule has one limit, and no\npin beside it.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "rule",
+        "files",
+        "max_words"
+      ],
+      "type": "object"
+    },
+    "PinEntry": {
+      "additionalProperties": false,
+      "description": "One `[[pin]]` entry, as an index or a `[[group]]` writes it.",
+      "properties": {
+        "file": {
+          "description": "The file, relative to the folder of the adoption map, or to the\nrepository's root for a `[[group]]`, as `/`-separated names. No\nname is empty, `.` or `..`, and the path holds no backslash and\nstarts with no drive letter.",
+          "type": "string"
+        },
+        "key": {
+          "description": "A dotted path of bare TOML keys, such as `toolchain.channel`, whose\nstring is the release. It takes neither `line` nor `prefix`.",
+          "type": "string"
+        },
+        "line": {
+          "const": "first",
+          "description": "`first`: the release sits on the file's first line.",
+          "type": "string"
+        },
+        "prefix": {
+          "description": "Text that starts the line before the release, such as\n`// swift-tools-version:`.",
+          "type": "string"
+        },
+        "release": {
+          "description": "The release's shape: `x.y.z`, `x.y` or `x.y[.z]`, each letter a run\nof ASCII digits, optionally led by letters in brackets that may or\nmay not be present, such as `[v]x.y.z`.",
+          "pattern": "^(\\[[A-Za-z]+\\])?(x\\.y\\.z|x\\.y|x\\.y\\[\\.z\\])$",
+          "type": "string"
+        },
+        "rule": {
+          "description": "The rule the pin judges: an id of the index's `[rules]`, or of the\ngroup's rules, such as `BASE-58`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "rule",
+        "file",
+        "release"
+      ],
+      "type": "object"
+    },
+    "SecretsEntry": {
+      "additionalProperties": false,
+      "description": "One `[[secrets]]` entry of an index: a rule and what trew checks for\nit.",
+      "properties": {
+        "check": {
+          "$ref": "#/$defs/CheckKind2",
+          "description": "What trew checks."
+        },
+        "exempt": {
+          "description": "For `records`, the names that need no record, such as\n`GITHUB_TOKEN`, which the platform issues for one job.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "rule": {
+          "description": "The rule the check judges: an id of the index's `[rules]`, such as\n`REPO-10`. A rule has one check, and no pin, limit or Dependabot\ncheck beside it.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "rule",
+        "check"
+      ],
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A standard's index as its file holds it: each rule id with `R`, which\nis its concern group and profile in versions 5, 4 and 3 and its concern\ngroup alone in version 2, each group's title, each pin, each word limit,\neach Dependabot check and ecosystem, each secrets check, and the commits\nit was written from.",
+  "properties": {
+    "commit": {
+      "description": "The standard's commit that the index was written from, as 40\nlowercase hex digits.",
+      "pattern": "^[0-9a-f]{40}$",
+      "type": "string"
+    },
+    "dependabot": {
+      "description": "Each Dependabot check, as the standard's profiles/dependabot.toml\ndeclares it.",
+      "items": {
+        "$ref": "#/$defs/DependabotEntry"
+      },
+      "type": "array"
+    },
+    "ecosystem": {
+      "description": "Each Dependabot `package-ecosystem` with the files that imply it,\nas the standard's profiles/dependabot.toml lists them.",
+      "items": {
+        "$ref": "#/$defs/EcosystemEntry"
+      },
+      "type": "array"
+    },
+    "groups": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "default": {},
+      "description": "The title of each concern group that a rule of `rules` names, such\nas `\"language-version\" = \"Language version\"`.",
+      "type": "object"
+    },
+    "groups_commit": {
+      "description": "The commit of crumbkit/standards whose bin/rule-groups and\ngroups.toml wrote the concern groups and their titles, as 40\nlowercase hex digits. When standards.toml's `set` is\n`crumbkit/standards` and every index names the same commit, the\nreport writes it as `board.rules_commit`.",
+      "pattern": "^[0-9a-f]{40}$",
+      "type": "string"
+    },
+    "limit": {
+      "description": "Each word limit, as the standard's profiles/limits.toml declares it.",
+      "items": {
+        "$ref": "#/$defs/LimitEntry"
+      },
+      "type": "array"
+    },
+    "pin": {
+      "description": "Each version pin, as the standard's profiles/pins.toml declares it.",
+      "items": {
+        "$ref": "#/$defs/PinEntry"
+      },
+      "type": "array"
+    },
+    "rules": {
+      "additionalProperties": {
+        "$ref": "#/$defs/IndexedRule"
+      },
+      "description": "Each rule id with its concern group's id and the profile whose\ntable holds it, such as\n`\"BASE-58\" = { group = \"language-version\", profile = \"base\" }`.",
+      "type": "object"
+    },
+    "schema": {
+      "const": "trew/index/v5",
+      "description": "`trew/index/v5`.",
+      "type": "string"
+    },
+    "secrets": {
+      "description": "Each secrets check, as the standard's profiles/secrets.toml declares\nit.",
+      "items": {
+        "$ref": "#/$defs/SecretsEntry"
+      },
+      "type": "array"
+    },
+    "source": {
+      "description": "The repository the standard was read from, such as\n`acme/acme-standards`.",
+      "type": "string"
+    },
+    "standard": {
+      "description": "The standard, such as `acme-standards`, which its rules' group is\nand its adoption map's `schema` starts with.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "standard",
+    "source",
+    "commit",
+    "groups_commit"
+  ],
+  "title": "trew/index/v5",
+  "type": "object"
+}

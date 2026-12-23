@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+- A repository can record its secrets in `secrets.toml`
+  (`trew/secrets/v1`): each secret's reason, scope and lifecycle, never
+  its value. `schemas/trew-secrets-v1.schema.json` is its schema, and
+  `docs/standards-toml/secrets.md` describes it.
+- A standard's index (`trew/index/v5`) can declare secrets checks, which
+  scripts/write-index copies from the standard's `profiles/secrets.toml`.
+  `trew report` judges a `records` check against the names that the
+  workflows and the Dependabot file use: each used name needs a record
+  that lists the file, each record needs its keys, and `secrets: inherit`,
+  `toJSON(secrets)` and computed names fail. A `rotation` check needs
+  every record of a secret that gives access to set `rotate_days` and to
+  name a file in git's index in `rotate` (ADR 13). trew reads no network
+  and never a secret's value.
+- A `records` check fails a pointer record whose `record` names the
+  repository itself. trew does not follow `record` to the other
+  repository, and a `rotation` check does not judge a pointer record.
+- trew 0.6.2 refuses a `trew/index/v5` index, so a repository moves the
+  commit it calls compliance.yml at in the pull request that writes its
+  index again. trew still reads `trew/index/v4`, `v3` and `v2`.
 - trew keeps a usage log: each run appends one line to
   `trew/usage.jsonl` in the state directory, such as
   `~/.local/state/trew/usage.jsonl`. A line holds the command, the names

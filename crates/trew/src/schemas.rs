@@ -62,15 +62,28 @@ pub fn standards_schema() -> Value {
         .to_value()
 }
 
-/// Returns the JSON Schema of a standard's index, `trew/index/v4`, which
+/// Returns the JSON Schema of a standard's index, `trew/index/v5`, which
 /// a repository commits and names in `[[adopt]] index`. trew still reads a
-/// `trew/index/v3` index, which has no Dependabot checks, and a
-/// `trew/index/v2` index, whose rules name no profile.
+/// `trew/index/v4` index, which has no secrets checks, a `trew/index/v3`
+/// index, which has no Dependabot checks either, and a `trew/index/v2`
+/// index, whose rules name no profile.
 #[must_use]
 pub fn index_schema() -> Value {
     settings()
         .into_generator()
         .into_root_schema_for::<crate::standards::index::IndexFile<crate::standards::index::IndexedRule>>()
+        .to_value()
+}
+
+/// Returns the JSON Schema of `secrets.toml`, `trew/secrets/v1`, the record
+/// of each secret a repository uses or stores, as an editor that reads TOML
+/// through JSON Schema reads it. It marks the keys a full record needs;
+/// trew reads a record without them and fails its rule, naming each one.
+#[must_use]
+pub fn secrets_schema() -> Value {
+    settings()
+        .into_generator()
+        .into_root_schema_for::<crate::secrets::SecretsFile>()
         .to_value()
 }
 

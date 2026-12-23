@@ -1,5 +1,5 @@
 #!/bin/sh
-# Prints one standard's index (trew/index/v4), the file a repository
+# Prints one standard's index (trew/index/v5), the file a repository
 # commits and names in standards.toml's `[[adopt]] index`:
 #
 #   scripts/write-index [<dir>] standards=<commit> <standard>=<commit> \
@@ -31,10 +31,12 @@
 #   - each Dependabot check and ecosystem of the standard's
 #     profiles/dependabot.toml, when the standard has one, written again as
 #     plain [[dependabot]] and [[ecosystem]] tables;
+#   - each secrets check of the standard's profiles/secrets.toml, when the
+#     standard has one, written again as plain [[secrets]] tables;
 #   - both commits.
 #
-# trew reads the pins, the limits and the Dependabot checks and judges
-# them; this script does not check them.
+# trew reads the pins, the limits, the Dependabot checks and the secrets
+# checks and judges them; this script does not check them.
 # It stops with 2 and prints nothing on standard output when an argument
 # is missing, repeated or unknown, a clone fails, a commit or any object
 # of its tree cannot be read, the standards commit lacks groups.toml or
@@ -44,7 +46,8 @@
 # or pins.toml or limits.toml is not TOML, holds no table, or holds a key
 # other than `pin` or `limit`, or dependabot.toml is not TOML, holds no
 # [[dependabot]] or no [[ecosystem]], holds another key, or holds a value
-# that is not a string, an integer, a boolean or a list of strings.
+# that is not a string, an integer, a boolean or a list of strings, or
+# secrets.toml does the same with [[secrets]].
 set -eu
 
 refuse() {
@@ -179,6 +182,9 @@ limits_comment=
 dependabot_comment=
 [ ! -f "$work/$standard/profiles/dependabot.toml" ] ||
   dependabot_comment="# Each [[dependabot]] and [[ecosystem]] is read from its profiles/dependabot.toml."
+secrets_comment=
+[ ! -f "$work/$standard/profiles/secrets.toml" ] ||
+  secrets_comment="# Each [[secrets]] is read from its profiles/secrets.toml."
 
 {
   echo "# Written by crumbkit/trew's scripts/write-index from $source at"
@@ -188,7 +194,8 @@ dependabot_comment=
   echo "# standard's profiles/pins.toml. Do not edit; run the script."
   [ -z "$limits_comment" ] || echo "$limits_comment"
   [ -z "$dependabot_comment" ] || echo "$dependabot_comment"
-  echo "schema = \"trew/index/v4\""
+  [ -z "$secrets_comment" ] || echo "$secrets_comment"
+  echo "schema = \"trew/index/v5\""
   echo "standard = \"$standard\""
   echo "source = \"$source\""
   echo "commit = \"$commit\""
@@ -277,18 +284,23 @@ for number, entry in enumerate(entries, 1):
 copy_tables pin
 copy_tables limit
 
-# copy_dependabot adds each [[dependabot]] and [[ecosystem]] of the
-# standard's profiles/dependabot.toml to the index, written again as plain
-# tables, as copy_tables does for pins and limits. A value is a string, an
-# integer (not a boolean), a boolean or a list of strings; trew checks each
-# table's keys when it reads the index.
-copy_dependabot() {
-  [ -f "$work/$standard/profiles/dependabot.toml" ] || return 0
+# copy_profile <file> <table>... adds each table of the standard's
+# profiles/<file> to the index, written again as plain tables, as
+# copy_tables does for pins and limits: [[dependabot]] and [[ecosystem]]
+# from dependabot.toml, and [[secrets]] from secrets.toml. Each table must
+# be there, and no other key. A value is a string, an integer (not a
+# boolean), a boolean or a list of strings; trew checks each table's keys
+# when it reads the index.
+copy_profile() {
+  file=$1
+  shift
+  [ -f "$work/$standard/profiles/$file" ] || return 0
   python3 -I -c '
 import sys
 
 path = sys.argv[1]
-name = "profiles/dependabot.toml"
+name = "profiles/" + sys.argv[2]
+tables = sys.argv[3:]
 try:
     import tomllib
 except ImportError:
@@ -315,10 +327,10 @@ try:
         data = tomllib.loads(file.read().decode("utf-8"))
 except (UnicodeDecodeError, tomllib.TOMLDecodeError) as error:
     say("is not TOML: %s" % error)
-others = sorted(key for key in data if key not in ("dependabot", "ecosystem"))
+others = sorted(key for key in data if key not in tables)
 if others:
-    say("has keys other than dependabot and ecosystem: %s" % ", ".join(others))
-for table in ("dependabot", "ecosystem"):
+    say("has keys other than %s: %s" % (" and ".join(tables), ", ".join(others)))
+for table in tables:
     entries = data.get(table)
     if not isinstance(entries, list) or not entries or not all(isinstance(entry, dict) for entry in entries):
         say("has no [[%s]] table" % table)
@@ -338,10 +350,11 @@ for table in ("dependabot", "ecosystem"):
                 say("%s %d gives %s a value that is not a string, an integer, a boolean or a list of strings" % (table, number, key))
             bare = key and all(char.isascii() and (char.isalnum() or char in "-_") for char in key)
             print("%s = %s" % (key if bare else quoted(key), written))
-' "$work/$standard/profiles/dependabot.toml" >"$work/tables" 2>"$work/tables.err" ||
+'  "$work/$standard/profiles/$file" "$file" "$@" >"$work/tables" 2>"$work/tables.err" ||
     refuse "$(cat "$work/tables.err") (in $standard at $commit)"
   cat "$work/tables" >>"$work/index.toml"
 }
 
-copy_dependabot
+copy_profile dependabot.toml dependabot ecosystem
+copy_profile secrets.toml secrets
 cat "$work/index.toml"

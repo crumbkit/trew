@@ -1,6 +1,8 @@
 //! The git facts a report carries, which are the commit, when it was made
 //! and whether a tracked file differs from it, the files that a word
-//! limit counts, and the files that imply Dependabot ecosystems. This is the one module that starts a process: git, with
+//! limit counts, the files that imply Dependabot ecosystems, and the
+//! workflows and rotation scripts that a secrets check reads. This is the
+//! one module that starts a process: git, with
 //! arguments this module writes, through crumbkit-process.
 
 use std::collections::BTreeSet;
@@ -91,6 +93,21 @@ pub(crate) fn files_under(folder: &Path) -> Option<BTreeSet<PathBuf>> {
         "--exclude-standard",
     ];
     let listed = run(folder, &args, LIST_LIMIT)?;
+    Some(
+        listed
+            .split(|byte| *byte == 0)
+            .filter(|path| !path.is_empty())
+            .map(|path| PathBuf::from(OsStr::from_bytes(path)))
+            .collect(),
+    )
+}
+
+/// Returns every file under `folder` that git's index holds, relative to
+/// `folder` and in path order, or `None` when git cannot list them. A file
+/// that was never added is not one of them, and a listed file may be
+/// missing from the checkout.
+pub(crate) fn files_committed(folder: &Path) -> Option<BTreeSet<PathBuf>> {
+    let listed = run(folder, &["ls-files", "-z", "--cached"], LIST_LIMIT)?;
     Some(
         listed
             .split(|byte| *byte == 0)

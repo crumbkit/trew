@@ -49,8 +49,8 @@ test keeps equal.
   included. `standards/paths.rs` refuses a control or invisible character
   in one, and `characters.rs` escapes those in text output.
   `standards/adoption.rs` reads any standard's adoption map,
-  `standards/index.rs` reads the `trew/index/v3` index a repository
-  commits for it, or a v2 one (ADR 6, ADR 7), and `standards/adopt.rs` joins each
+  `standards/index.rs` reads the index a repository
+  commits for it (ADR 6, ADR 7), and `standards/adopt.rs` joins each
   adopted rule to its concern group, its version pins and its word limit
   from that index. `standards/declared.rs` gives each rule of the index
   that no binding names its result: opted out, not applicable or not
