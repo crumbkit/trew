@@ -1,0 +1,3 @@
+note: the usage log holds no findings
+Next: Show the figures of each finding's command.
+  trew self usage --json --full

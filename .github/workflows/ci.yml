@@ -35,7 +35,7 @@ jobs:
   lane:
     permissions:
       contents: read # actions/checkout reads the repository.
-    uses: crumbkit/rust-standards/.github/workflows/rust-lane.yml@c48abc89c8d209c3ee70daebd296081bc5d24fe3
+    uses: crumbkit/rust-standards/.github/workflows/rust-lane.yml@d7213853f146f375c77d75fd4e7116414db745e3
     with:
       # trew adopts the library profile, which adds the `rustdoc` and
       # `features` steps (LIB-2, LIB-5).
@@ -96,7 +96,7 @@ jobs:
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: install cargo-crumbkit
-        run: cargo install cargo-crumbkit --version 0.6.5 --locked
+        run: cargo install cargo-crumbkit --version 0.6.16 --locked
       - name: skill check
         run: cargo crumbkit tool-skill check --bin trew
 

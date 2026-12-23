@@ -1,0 +1,13 @@
+Work with each run in trew's usage log
+
+Usage: trew self runs [OPTIONS] <COMMAND>
+
+Commands:
+  list    List each run in trew's usage log, grouped by session
+  export  Print the records of trew's usage log after a run, oldest first
+
+Options:
+  -h, --help  Print help (see more with '--help')
+
+Global flags: --json, --fields <FIELD>, --long, --full, --no-input. `trew self runs --help` describes them.
+Next: trew self runs <COMMAND> -h

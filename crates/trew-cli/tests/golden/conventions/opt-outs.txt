@@ -8,7 +8,7 @@ documents/rows-whole: trew report
   Reason: A rule with a word limit gives it as the field `limit`, which is no column of the text and is absent from any other row, so `--json` alone must print every field for a script to read the limit.
   Cost: --json prints every field of each row, so the document costs more tokens than the compact columns.
 
-trew has 2 declarations.
+trew has 3 declarations.
 
 root-verbs: trew validate, trew list, trew report
   Declares: Each command sits directly under the root as a verb, and root help lists it under the heading Verbs.
@@ -16,3 +16,6 @@ root-verbs: trew validate, trew list, trew report
 
 children: trew report
   Declares: The text prints one indented line under each row for each of its lines.
+
+text-line: trew self runs export
+  Declares: The text prints each row as the line <RUN>  <COMMAND>  <EXIT>  [after a gap] in place of a table row.

@@ -118,6 +118,26 @@ reviewed it.
 
 Every command takes `--json`.
 
+## Usage log
+
+Each run of `trew` appends one line to `usage.jsonl` in trew's folder of
+the state directory: `$XDG_STATE_HOME/trew/usage.jsonl` when
+`XDG_STATE_HOME` is set, and `~/.local/state/trew/usage.jsonl` otherwise.
+A line holds the command, the names of the flags it was given, the exit
+and failure codes, how long the run took, how many bytes it printed, the
+program that ran trew, such as a coding agent, trew's version, trace ids,
+and keyed hashes of the session and of the whole argument list. It never
+holds an argument's value, a path, a URL or an error message. The folder
+and its files are readable only by your account, and nothing uploads
+them. Past 10 MB, the next run keeps the newest 5 MB.
+
+`trew self usage`, `trew self runs list`, `trew self runs export` and
+`trew self figures list` read the log back.
+
+`TREW_USAGE_LOG=off` turns the log off, and so does any value other than
+`1`, `on`, `true` or `yes`. trew then writes no line and creates no
+folder.
+
 ## Limits
 
 - A results file holds at most 16 MiB. `trew report` warns past 8 MiB;
