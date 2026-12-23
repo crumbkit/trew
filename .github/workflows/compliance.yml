@@ -116,7 +116,7 @@ permissions: {}
 
 env:
   # The trew release this workflow runs.
-  TREW_VERSION: v0.7.0
+  TREW_VERSION: v0.8.0
   TREW_REPOSITORY: crumbkit/trew
 
 jobs:
