@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.8.0
+
 - standards.toml `trew/standards/v3` adds `[[job]]`: a CI job, by its id
   in the workflow, and each rule and suite case its result judges.
   `trew validate` refuses an id that is neither a declared rule nor a
@@ -37,6 +39,8 @@
   compliance-results.sh once `[[job]]` entries replace it. The guide is
   now a folder: docs/guide/index.md, with results.md and the new jobs.md
   beside it.
+- The reusable workflow `.github/workflows/compliance.yml` now runs trew
+  v0.8.0.
 
 ## 0.7.0
 
