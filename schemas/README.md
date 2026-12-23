@@ -1,9 +1,12 @@
 # Schemas
 
-- `trew-standards-v2.schema.json`: standards.toml, generated from the
+- `trew-standards-v3.schema.json`: standards.toml, generated from the
   library's types.
+- `trew-standards-v2.schema.json`: the earlier standards.toml, without
+  `[[job]]`, kept as trew 0.7.0 generated it. trew still reads it.
 - `trew-standards-v1.schema.json`: the earlier standards.toml, without
-  `[[opt_out]]` and `[[not_applicable]]`, kept as trew 0.4.0 generated it.
+  `[[job]]`, `[[opt_out]]` and `[[not_applicable]]`, kept as trew 0.4.0
+  generated it.
 - `trew-results-v1.schema.json`: a results file, generated from the
   library's types.
 - `trew-index-v5.schema.json`: a standard's index (`trew/index/v5`), with

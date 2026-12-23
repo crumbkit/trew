@@ -1,0 +1,47 @@
+# The table of crumbkit/flightdeck's compliance-results.sh beside it, as
+# `[[job]]` entries. Each rule and case its jobs judge is declared here
+# as a local rule or as a case of a suite named after its standard,
+# so that the golden test can run without the repository's adopted
+# standards.
+schema = "trew/standards/v3"
+repository = "crumbkit/flightdeck"
+set = "crumbkit/standards"
+
+[[group]]
+name = "testing"
+
+[[suite]]
+name = "crumbkit"
+groups = ["testing"]
+cases = ["KIT-2", "KIT-4", "KIT-5", "KIT-6", "KIT-7", "KIT-8", "KIT-PROC-1", "KIT-USE-2", "KIT-SKILL-1"]
+
+[[suite]]
+name = "rust-standards"
+groups = ["testing"]
+cases = ["BASE-21", "SVC-12", "BASE-5", "BASE-24", "BASE-50", "PROC-1", "SVC-1", "SVC-2", "SVC-4", "SVC-5"]
+
+[[suite]]
+name = "gates"
+groups = ["testing"]
+cases = ["lane", "app", "page"]
+
+[[suite]]
+name = "typescript-standards"
+groups = ["testing"]
+cases = ["EMB-5", "BASE-7"]
+
+[[job]]
+name = "lane"
+judges = ["crumbkit/KIT-2", "crumbkit/KIT-4", "crumbkit/KIT-5", "crumbkit/KIT-6", "crumbkit/KIT-7", "crumbkit/KIT-8", "crumbkit/KIT-PROC-1", "crumbkit/KIT-USE-2", "rust-standards/BASE-21", "rust-standards/SVC-12", "rust-standards/BASE-5", "rust-standards/BASE-24", "rust-standards/BASE-50", "rust-standards/PROC-1", "rust-standards/SVC-1", "gates/lane"]
+
+[[job]]
+name = "skill"
+judges = ["crumbkit/KIT-SKILL-1"]
+
+[[job]]
+name = "app"
+judges = ["rust-standards/BASE-5", "rust-standards/BASE-24", "rust-standards/BASE-50", "rust-standards/PROC-1", "rust-standards/SVC-1", "rust-standards/SVC-2", "rust-standards/SVC-4", "rust-standards/SVC-5", "typescript-standards/EMB-5", "gates/app"]
+
+[[job]]
+name = "page"
+judges = ["typescript-standards/BASE-7", "gates/page"]

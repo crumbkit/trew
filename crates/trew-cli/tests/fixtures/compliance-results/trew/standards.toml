@@ -1,0 +1,39 @@
+# The table of crumbkit/trew's compliance-results.sh beside it, as
+# `[[job]]` entries. Each rule and case its jobs judge is declared here
+# as a local rule or as a case of a suite named after its standard,
+# so that the golden test can run without the repository's adopted
+# standards.
+schema = "trew/standards/v3"
+repository = "crumbkit/trew"
+set = "crumbkit/standards"
+
+[[group]]
+name = "testing"
+
+[[rule]]
+id = "lane"
+text = "The lane job passes."
+check = "the lane job"
+
+[[rule]]
+id = "contract"
+text = "The contract job passes."
+check = "the contract job"
+
+[[suite]]
+name = "crumbkit"
+groups = ["testing"]
+cases = ["KIT-2", "KIT-4", "KIT-5", "KIT-6", "KIT-7", "KIT-8", "KIT-DUR-1", "KIT-DUR-2", "KIT-PROC-1", "KIT-USE-2"]
+
+[[suite]]
+name = "gates"
+groups = ["testing"]
+cases = ["lane", "contract"]
+
+[[job]]
+name = "lane"
+judges = ["local/lane", "crumbkit/KIT-2", "crumbkit/KIT-4", "crumbkit/KIT-5", "crumbkit/KIT-6", "crumbkit/KIT-7", "crumbkit/KIT-8", "crumbkit/KIT-DUR-1", "crumbkit/KIT-DUR-2", "crumbkit/KIT-PROC-1", "crumbkit/KIT-USE-2", "gates/lane"]
+
+[[job]]
+name = "contract"
+judges = ["local/contract", "gates/contract"]

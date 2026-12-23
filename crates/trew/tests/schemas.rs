@@ -34,7 +34,7 @@ fn assert_committed(name: &str, schema: &Value) {
 
 #[test]
 fn the_committed_standards_schema_equals_the_generated_one() {
-    assert_committed("trew-standards-v2.schema.json", &trew::standards_schema());
+    assert_committed("trew-standards-v3.schema.json", &trew::standards_schema());
 }
 
 #[test]

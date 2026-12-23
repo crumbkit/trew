@@ -1,4 +1,4 @@
-//! Reading and linting `standards.toml` (`trew/standards/v2`) and the
+//! Reading and linting `standards.toml` (`trew/standards/v3`) and the
 //! files it adopts into [`Standards`]. Nothing here runs a rule's check.
 
 mod adopt;
@@ -7,6 +7,7 @@ mod declared;
 mod entries;
 pub(crate) mod file;
 pub(crate) mod index;
+mod jobs;
 mod layout;
 mod paths;
 mod set_commit;
@@ -19,7 +20,7 @@ use std::path::{Component, Path, PathBuf};
 
 pub use self::layout::{LAYOUT_WARN_PERCENT, Layout, SizeWarning, size_warnings};
 pub use self::starter::STARTER;
-use crate::{Code, Group, Rule, Suite, Unbound};
+use crate::{Code, Group, Job, Rule, Suite, Unbound};
 
 #[cfg(test)]
 mod tests;
@@ -28,10 +29,14 @@ mod tests;
 pub const STANDARDS_FILE: &str = "standards.toml";
 
 /// The `schema` standards.toml holds.
-pub const STANDARDS_SCHEMA: &str = "trew/standards/v2";
+pub const STANDARDS_SCHEMA: &str = "trew/standards/v3";
 
 /// The `schema` of the earlier standards.toml, which trew still reads and
-/// which has no `[[opt_out]]` and no `[[not_applicable]]`.
+/// which has no `[[job]]`.
+pub(crate) const STANDARDS_SCHEMA_V2: &str = "trew/standards/v2";
+
+/// The `schema` of the first standards.toml, which trew still reads and
+/// which has no `[[job]]`, no `[[opt_out]]` and no `[[not_applicable]]`.
 pub(crate) const STANDARDS_SCHEMA_V1: &str = "trew/standards/v1";
 
 /// The group of the rules standards.toml writes itself.
@@ -68,6 +73,8 @@ pub struct Standards {
     pub groups: Vec<Group>,
     /// Each `[[suite]]`, in the order of the entries.
     pub suites: Vec<Suite>,
+    /// Each `[[job]]`, in the order of the entries.
+    pub jobs: Vec<Job>,
     /// The commit of `set` that the adopted indexes were written from, when
     /// `set` is `crumbkit/standards`, whose commit each index names, and
     /// every index names the same one.
@@ -188,8 +195,10 @@ impl Standards {
 /// folder outside the repository, names a path with a control character, a
 /// line or paragraph separator or a format character other than the
 /// zero-width joiner and non-joiner, or declares a malformed `[[group]]` pin,
-/// `[[group]]` limit or `[[suite]]`; `duplicate_id` for a rule id, group name or suite name
-/// given twice; `unknown_group` for a suite in a group that no index titles
+/// `[[group]]` limit, `[[suite]]` or `[[job]]`, a `[[job]]` in a file
+/// older than `trew/standards/v3`, or a `[[job]]` that judges a rule trew
+/// report judges itself; `duplicate_id` for a rule id, group name, suite
+/// name or job name given twice; `unknown_group` for a suite in a group that no index titles
 /// and no `[[group]]` declares; `adopted_outside` for an adopted file whose
 /// path is absolute, has a `..` component or resolves outside `root`, and
 /// the same for an index;
@@ -202,7 +211,9 @@ impl Standards {
 /// that breaks its schema, holds a malformed `[[exception]]` with
 /// `max_words`, or whose standard has a name trew keeps or a concern
 /// group's; `unknown_rule` for a
-/// review that names no declared rule; and `layout_missing` for a layout
+/// review that names no declared rule, or a `[[job]]` that judges an id
+/// which is neither a declared rule nor a case of a `[[suite]]`; and
+/// `layout_missing` for a layout
 /// folder that does not exist.
 pub fn read(root: &Path) -> Result<Standards, StandardsError> {
     let name = Path::new(STANDARDS_FILE);
@@ -262,6 +273,7 @@ pub fn parse(root: &Path, text: &str) -> Result<Standards, StandardsError> {
     rules.extend(local);
     rules.extend(judged);
     entries::apply_reviews(&file, text, &mut rules)?;
+    let jobs = jobs::jobs(&file, text, &rules, &suites)?;
     let mut standards = adopted.groups;
     for rule in &unbound {
         if !standards.contains(&rule.group) {
@@ -297,6 +309,7 @@ pub fn parse(root: &Path, text: &str) -> Result<Standards, StandardsError> {
         unbound,
         groups,
         suites,
+        jobs,
         set_commit,
         layout,
         warnings,

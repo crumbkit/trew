@@ -1,0 +1,13 @@
+Print the trew/results/v1 document of the rules and cases that standards.toml's [[job]] entries judge, from GitHub's needs
+
+Usage: trew results from-jobs [OPTIONS] --needs <FILE>
+
+Options:
+      --needs <FILE>  The toJSON(needs) document of the GitHub Actions job that runs trew, which gives each job's result, or `-` to read it from standard input
+  -h, --help          Print help (see more with '--help')
+
+Examples:
+  trew results from-jobs --needs needs.json
+
+Effects: read-only, closed-world.
+Global flags: --json, --no-input. `trew results from-jobs --help` describes them.

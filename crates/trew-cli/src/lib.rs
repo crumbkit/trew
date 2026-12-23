@@ -1,11 +1,13 @@
-//! trew's command line: `trew validate`, `trew list` and `trew report`,
-//! with the `self` commands that read trew's usage log, built on crumbkit.
+//! trew's command line: `trew validate`, `trew list`, `trew report` and
+//! `trew results from-jobs`, with the `self` commands that read trew's
+//! usage log, built on crumbkit.
 //! `main.rs` starts the usage log, reads the process's arguments,
 //! directory, clock and environment once and calls [`run_from`].
 
 pub mod codes;
 mod commands;
 mod failure;
+mod from_jobs;
 mod rows;
 
 use std::ffi::OsString;
@@ -26,6 +28,8 @@ pub use self::codes::CODES;
 pub use self::commands::{RuleLine, SizeLine, Validated};
 use self::commands::{TREW_LIST, TREW_REPORT, TREW_VALIDATE};
 pub use self::failure::CliError;
+use self::from_jobs::TREW_RESULTS_FROM_JOBS;
+pub use self::from_jobs::{FromJobs, ResultLine};
 pub use self::rows::{LimitedFile, ReportRow, RowLimit, State, UncountedFile};
 
 #[cfg(test)]
@@ -59,6 +63,12 @@ enum Resource {
     /// Turn results files into one row per rule, failing rows first, and
     /// write the compliance report.
     Report(ReportArgs),
+    /// Write results files.
+    Results {
+        /// What to write.
+        #[command(subcommand)]
+        command: ResultsCommand,
+    },
     /// Explore trew's commands.
     Commands {
         /// What to do with the commands.
@@ -106,6 +116,24 @@ struct ReportArgs {
     /// code.
     #[arg(long)]
     gate: bool,
+}
+
+/// The commands that write results files.
+#[derive(Debug, Subcommand)]
+enum ResultsCommand {
+    /// Print the trew/results/v1 document of the rules and cases that
+    /// standards.toml's [[job]] entries judge, from GitHub's needs.
+    FromJobs(FromJobsArgs),
+}
+
+/// The arguments of `trew results from-jobs`.
+#[derive(Debug, Args)]
+struct FromJobsArgs {
+    /// The toJSON(needs) document of the GitHub Actions job that runs
+    /// trew, which gives each job's result, or `-` to read it from
+    /// standard input.
+    #[arg(long, value_name = "FILE")]
+    needs: PathBuf,
 }
 
 /// The commands for trew's own commands.
@@ -194,6 +222,13 @@ pub const TOOL: Tool = Tool::new().help(
                 ])
                 .effects(Effects::additive().idempotent())
                 .document(TREW_REPORT),
+            Leaf::new(&["results", "from-jobs"])
+                .examples(&[Example::new(
+                    &["--needs", "needs.json"],
+                    "Print the results file of each rule and case that the jobs in needs.json judge",
+                )])
+                .effects(Effects::read_only())
+                .document(TREW_RESULTS_FROM_JOBS),
             Leaf::new(&["commands", "list"])
                 .examples(&[Example::new(&[], "List every command")])
                 .effects(Effects::read_only())
@@ -302,6 +337,13 @@ where
             let result =
                 commands::report(&args, environment, json).map_err(|error| error.shown(json));
             crumbkit::finish(run, TREW_REPORT, result)
+        }
+        Resource::Results {
+            command: ResultsCommand::FromJobs(args),
+        } => {
+            let result =
+                from_jobs::from_jobs(&args, environment).map_err(|error| error.shown(json));
+            crumbkit::finish(run, TREW_RESULTS_FROM_JOBS, result)
         }
         Resource::Commands {
             command: CommandsCommand::List(args),

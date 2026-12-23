@@ -186,7 +186,7 @@ fn an_adopted_file_whose_schema_is_not_a_version_1_adoption_map_is_refused() {
 fn another_schema_is_refused_at_its_line() {
     let error = read_files(&[(
         "standards.toml",
-        "schema = \"trew/standards/v3\"\nrepository = \"acme/widgets\"\nset = \"acme/standards\"\n",
+        "schema = \"trew/standards/v4\"\nrepository = \"acme/widgets\"\nset = \"acme/standards\"\n",
     )])
     .unwrap_err();
     assert_eq!(error.code.as_str(), "trew::standards::invalid");
@@ -896,4 +896,113 @@ fn a_local_rule_has_no_concern_group() {
     let standards = read_body(README).unwrap();
     assert_eq!(standards.rule("local/readme").unwrap().concern, None);
     assert_eq!(standards.warnings, []);
+}
+
+/// The head of a `trew/standards/v3` standards.toml.
+const HEAD_V3: &str =
+    "schema = \"trew/standards/v3\"\nrepository = \"acme/widgets\"\nset = \"acme/standards\"\n";
+
+/// A `[[group]]` and a `[[suite]]` `gates` of the case `lane`.
+const GATES: &str = "[[group]]\nname = \"testing\"\n\n[[suite]]\nname = \"gates\"\ngroups = [\"testing\"]\ncases = [\"lane\"]\n";
+
+/// Reads a `trew/standards/v3` standards.toml of `HEAD_V3`, `README`,
+/// `GATES` and `jobs`.
+fn read_jobs(jobs: &str) -> Result<Standards, StandardsError> {
+    read_files(&[(
+        "standards.toml",
+        &format!("{HEAD_V3}{README}\n{GATES}\n{jobs}"),
+    )])
+}
+
+/// Returns the code of the error that reading `jobs` gives.
+fn job_refusal(jobs: &str) -> String {
+    read_jobs(jobs).unwrap_err().code.as_str().to_owned()
+}
+
+/// A `[[job]]` `lane` that judges the rule `local/readme` and the case
+/// `gates/lane`.
+const LANE_JOB: &str = "[[job]]\nname = \"lane\"\njudges = [\"local/readme\", \"gates/lane\"]\n";
+
+#[test]
+fn a_job_is_read_with_the_rules_and_cases_it_judges() {
+    let standards = read_jobs(LANE_JOB).unwrap();
+    assert_eq!(
+        standards.jobs,
+        [crate::Job::new(
+            "lane",
+            vec!["local/readme".to_owned(), "gates/lane".to_owned()]
+        )]
+    );
+}
+
+#[test]
+fn a_rule_two_jobs_judge_is_read_and_a_job_may_judge_nothing() {
+    let second = "[[job]]\nname = \"app\"\njudges = [\"local/readme\"]\n\n[[job]]\nname = \"setup\"\njudges = []\n";
+    let standards = read_jobs(&format!("{LANE_JOB}\n{second}")).unwrap();
+    let names: Vec<&str> = standards.jobs.iter().map(|job| job.name.as_str()).collect();
+    assert_eq!(names, ["lane", "app", "setup"]);
+}
+
+#[test]
+fn a_job_in_a_v2_or_v1_file_is_refused_and_both_still_read_without_one() {
+    for schema in ["trew/standards/v2", "trew/standards/v1"] {
+        let head = HEAD_V3.replace("trew/standards/v3", schema);
+        let without = format!("{head}{README}\n{GATES}");
+        assert!(
+            read_files(&[("standards.toml", &without)]).is_ok(),
+            "{schema}"
+        );
+        let error =
+            read_files(&[("standards.toml", &format!("{without}\n{LANE_JOB}"))]).unwrap_err();
+        assert_eq!(error.code.as_str(), "trew::standards::invalid", "{schema}");
+        assert!(
+            error.message.contains("trew/standards/v3"),
+            "{}",
+            error.message
+        );
+    }
+}
+
+#[test]
+fn a_job_that_judges_an_undeclared_rule_or_case_is_refused_as_unknown_rule() {
+    for id in ["local/missing", "gates/macos", "other/lane", "lane"] {
+        let job = format!("[[job]]\nname = \"lane\"\njudges = [\"{id}\"]\n");
+        assert_eq!(job_refusal(&job), "trew::standards::unknown_rule", "{id}");
+    }
+}
+
+#[test]
+fn a_job_that_judges_a_rule_trew_judges_itself_is_refused() {
+    let pinned = format!(
+        "{HEAD_V3}[[group]]\nname = \"language-version\"\n\n[[group.pin]]\nrule = \"tool-version\"\nfile = \"tool.toml\"\nkey = \"tool.channel\"\nrelease = \"x.y.z\"\n\n[[job]]\nname = \"lane\"\njudges = [\"language-version/tool-version\"]\n"
+    );
+    let error = read_files(&[
+        ("standards.toml", &pinned),
+        ("tool.toml", "[tool]\nchannel = \"1.2.3\"\n"),
+    ])
+    .unwrap_err();
+    assert_eq!(error.code.as_str(), "trew::standards::invalid");
+    assert!(error.message.contains("version pin"), "{}", error.message);
+}
+
+#[test]
+fn a_job_name_given_twice_is_refused_as_duplicate_id() {
+    assert_eq!(
+        job_refusal(&format!("{LANE_JOB}\n{LANE_JOB}")),
+        "trew::standards::duplicate_id"
+    );
+}
+
+#[test]
+fn a_job_that_lists_an_id_twice_or_has_a_name_github_refuses_is_invalid() {
+    for job in [
+        "[[job]]\nname = \"lane\"\njudges = [\"gates/lane\", \"gates/lane\"]\n",
+        "[[job]]\nname = \"1lane\"\njudges = []\n",
+        "[[job]]\nname = \"lane job\"\njudges = []\n",
+        "[[job]]\nname = \"\"\njudges = []\n",
+        "[[job]]\nname = \"lane\"\n",
+    ] {
+        assert_eq!(job_refusal(job), "trew::standards::invalid", "{job}");
+    }
+    assert!(read_jobs("[[job]]\nname = \"_lane-2\"\njudges = []\n").is_ok());
 }

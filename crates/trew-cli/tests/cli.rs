@@ -11,10 +11,16 @@
 mod ci_results;
 #[path = "cli/commands.rs"]
 mod commands;
+#[path = "cli/compliance_scripts.rs"]
+mod compliance_scripts;
+#[path = "cli/compliance_workflow.rs"]
+mod compliance_workflow;
 #[path = "cli/declarations.rs"]
 mod declarations;
 #[path = "cli/dependabot.rs"]
 mod dependabot;
+#[path = "cli/from_jobs.rs"]
+mod from_jobs;
 #[path = "cli/gate.rs"]
 mod gate;
 #[path = "cli/guide.rs"]

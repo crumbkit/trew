@@ -2,6 +2,31 @@
 
 ## Unreleased
 
+- standards.toml `trew/standards/v3` adds `[[job]]`: a CI job, by its id
+  in the workflow, and each rule and suite case its result judges.
+  `trew validate` refuses an id that is neither a declared rule nor a
+  case of a suite (`trew::standards::unknown_rule`), a rule that
+  `trew report` judges itself, an id listed twice and a name that is not
+  a job id (`trew::standards::invalid`), and two entries of one name
+  (`trew::standards::duplicate_id`). A `v2` or `v1` file that holds
+  `[[job]]` is refused, and both still read without one.
+  `schemas/trew-standards-v3.schema.json` is the new schema.
+- `trew results from-jobs --needs <file>` reads GitHub Actions'
+  `toJSON(needs)`, or standard input with `-`, and prints the
+  `trew/results/v1` file of each rule and case the jobs judge: `success`
+  passes, `failure` fails, and `cancelled`, `skipped` and `abandoned` are
+  `not_run` with the code `trew::lanes::<result>`. A rule two jobs judge
+  passes only when both pass. A job of `needs` without a `[[job]]`, a
+  `[[job]]` that `needs` does not name, a job named twice and an unknown
+  result are refused with `trew::jobs::<reason>` and exit code 1.
+  docs/standards-toml/jobs.md describes it. It replaces the
+  compliance-results.sh script each crumbkit repository copies; a golden
+  test runs the nine copies against it.
+- The reusable compliance.yml takes a `needs` input, the caller's
+  `toJSON(needs)`, and reports with the results `trew results from-jobs`
+  writes from it. It reaches the shell only through an environment
+  variable. It needs the commit of the tag v0.8.0 or of a newer one.
+
 ## 0.7.0
 
 - A repository can record its secrets in `secrets.toml`

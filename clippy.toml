@@ -11,7 +11,9 @@
 # - the file system: crates/trew/src/files.rs;
 # - child processes and their deadlines: crates/trew/src/git.rs, which runs
 #   git, the one child trew starts;
-# - the standard streams: crumbkit, which prints every result.
+# - the standard streams: crumbkit, which prints every result, and
+#   crates/trew-cli/src/from_jobs.rs, which reads standard input for
+#   `trew results from-jobs --needs -`.
 
 allow-unwrap-in-tests = true
 allow-expect-in-tests = true

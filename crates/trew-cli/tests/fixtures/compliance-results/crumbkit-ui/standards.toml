@@ -1,0 +1,25 @@
+# The table of crumbkit/crumbkit-ui's compliance-results.sh beside it, as
+# `[[job]]` entries. Each rule and case its jobs judge is declared here
+# as a local rule or as a case of a suite named after its standard,
+# so that the golden test can run without the repository's adopted
+# standards.
+schema = "trew/standards/v3"
+repository = "crumbkit/crumbkit-ui"
+set = "crumbkit/standards"
+
+[[group]]
+name = "testing"
+
+[[suite]]
+name = "typescript-standards"
+groups = ["testing"]
+cases = ["BASE-7"]
+
+[[suite]]
+name = "gates"
+groups = ["testing"]
+cases = ["lane"]
+
+[[job]]
+name = "lane"
+judges = ["typescript-standards/BASE-7", "gates/lane"]

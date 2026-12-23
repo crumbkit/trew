@@ -14,8 +14,9 @@ use crumbkit_test::{
     Allow, Examples, Failing, PathBudgets, Recoveries, Rule, Suite, Twin, Twins, Unprovoked,
 };
 use trew_cli::codes::{
-    OUT_FAILED, RESULTS_DUPLICATE_ID, RESULTS_INVALID, RESULTS_TOO_LARGE, RESULTS_UNKNOWN_ID,
-    RESULTS_UNREADABLE, STANDARDS_ADOPTED_INVALID, STANDARDS_ADOPTED_MISSING,
+    JOBS_DUPLICATE_JOB, JOBS_INVALID, JOBS_MISSING_JOB, JOBS_UNKNOWN_JOB, JOBS_UNKNOWN_RESULT,
+    JOBS_UNREADABLE, OUT_FAILED, RESULTS_DUPLICATE_ID, RESULTS_INVALID, RESULTS_TOO_LARGE,
+    RESULTS_UNKNOWN_ID, RESULTS_UNREADABLE, STANDARDS_ADOPTED_INVALID, STANDARDS_ADOPTED_MISSING,
     STANDARDS_ADOPTED_OUTSIDE, STANDARDS_DECLARED_TWICE, STANDARDS_DUPLICATE_ID,
     STANDARDS_INDEX_INVALID, STANDARDS_INDEX_MISMATCH, STANDARDS_INDEX_MISSING, STANDARDS_INVALID,
     STANDARDS_LAYOUT_MISSING, STANDARDS_MISSING, STANDARDS_UNKNOWN_FORMAT, STANDARDS_UNKNOWN_GROUP,
@@ -24,9 +25,10 @@ use trew_cli::codes::{
 use trew_cli::{CODES, Cli, TOOL};
 
 /// The directory that each run of an example, a twin or a recovery starts
-/// in, a fresh copy of it each time. Its standards.toml declares two rules,
-/// and `results.json` passes both; `results/` holds one results file for
-/// each refusal of a results file.
+/// in, a fresh copy of it each time. Its standards.toml declares two rules
+/// and two jobs, `results.json` passes both rules and `needs.json` both
+/// jobs; `results/` holds one results file for each refusal of a results
+/// file, and `needs/` one needs document for each refusal of one.
 const FIXTURE: &str = "tests/fixtures/example";
 
 /// trew's built binary and the directory of its golden files.
@@ -66,6 +68,54 @@ const NO_FILE: Failing<'_> = Failing::new(
 const NO_FOLDER: Failing<'_> =
     Failing::new(OUT_FAILED, &["report", "--out", "nowhere/compliance.json"]);
 
+/// `results from-jobs` of a needs document that does not exist.
+const NO_NEEDS: Failing<'_> = Failing::new(
+    JOBS_UNREADABLE,
+    &["results", "from-jobs", "--needs", "needs/none.json"],
+);
+
+/// `results from-jobs` of a needs document that is not JSON.
+const NEEDS_NOT_JSON: Failing<'_> = Failing::new(
+    JOBS_INVALID,
+    &["results", "from-jobs", "--needs", "needs/not-json.json"],
+);
+
+/// `results from-jobs` of a needs document that names a job twice.
+const DUPLICATE_JOB: Failing<'_> = Failing::new(
+    JOBS_DUPLICATE_JOB,
+    &[
+        "results",
+        "from-jobs",
+        "--needs",
+        "needs/duplicate-job.json",
+    ],
+);
+
+/// `results from-jobs` of a needs document that names a job no
+/// `[[job]]` names.
+const UNKNOWN_JOB: Failing<'_> = Failing::new(
+    JOBS_UNKNOWN_JOB,
+    &["results", "from-jobs", "--needs", "needs/unknown-job.json"],
+);
+
+/// `results from-jobs` of a needs document without the job `docs`.
+const MISSING_JOB: Failing<'_> = Failing::new(
+    JOBS_MISSING_JOB,
+    &["results", "from-jobs", "--needs", "needs/missing-job.json"],
+);
+
+/// `results from-jobs` of a needs document whose job has a result GitHub
+/// does not give.
+const UNKNOWN_RESULT: Failing<'_> = Failing::new(
+    JOBS_UNKNOWN_RESULT,
+    &[
+        "results",
+        "from-jobs",
+        "--needs",
+        "needs/unknown-result.json",
+    ],
+);
+
 /// `validate` in a folder without standards.toml.
 const NO_STANDARDS: Failing<'_> =
     Failing::new(STANDARDS_MISSING, &["validate"]).dir("tests/fixtures/empty");
@@ -78,14 +128,30 @@ const STARTS: &[Failing<'_>] = &[
     NO_FILE,
     NO_FOLDER,
     NO_STANDARDS,
+    NO_NEEDS,
+    NEEDS_NOT_JSON,
+    DUPLICATE_JOB,
+    UNKNOWN_JOB,
+    MISSING_JOB,
+    UNKNOWN_RESULT,
 ];
 
 /// The words of `report` of the results file that passes both rules,
 /// which each `--results` line above differs from in the file alone.
 const PASSING: &[&str] = &["report", "--results", "results.json"];
 
+/// The words of `results from-jobs` of the needs document that passes both
+/// jobs, which each `--needs` line above differs from in the file alone.
+const NEEDS_PASSING: &[&str] = &["results", "from-jobs", "--needs", "needs.json"];
+
 /// The lines that differ from a refused line by one word and succeed.
 const PAIRS: &[Twin<'_>] = &[
+    Twin::new(NO_NEEDS, NEEDS_PASSING),
+    Twin::new(NEEDS_NOT_JSON, NEEDS_PASSING),
+    Twin::new(DUPLICATE_JOB, NEEDS_PASSING),
+    Twin::new(UNKNOWN_JOB, NEEDS_PASSING),
+    Twin::new(MISSING_JOB, NEEDS_PASSING),
+    Twin::new(UNKNOWN_RESULT, NEEDS_PASSING),
     Twin::new(NOT_JSON, PASSING),
     Twin::new(UNKNOWN_ID, PASSING),
     Twin::new(DUPLICATE_ID, PASSING),
@@ -166,7 +232,8 @@ const SUITE: Suite<'_> = Suite::new(|| (Cli::command(), TOOL))
     .allow(ALLOW)
     // `self usage` and `self runs export` are crumbkit-usage's commands,
     // mounted at the paths crumbkit fixes for them.
-    .verbs(&["usage", "export"])
+    // `from-jobs` names the source of the results file it writes.
+    .verbs(&["usage", "export", "from-jobs"])
     .goldens("tests/golden/conventions")
     .examples(EXAMPLES)
     .recoveries(RECOVERIES)

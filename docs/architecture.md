@@ -25,6 +25,8 @@ A report goes through four steps, each owned by one module:
    `Supplied::add_document` reads one document from bytes, and
    `Found::new` and `Supplied::new` build results a caller already holds.
    Any problem stops with a `ResultsError`, `trew::results::<reason>`.
+   `jobs.rs` builds them from GitHub's `needs` instead, refusing with
+   `trew::jobs::<reason>`.
 3. `judge.rs` gives each rule a `Verdict` on a day: from its result when it
    has one, and otherwise from its newest review, which
    `Rule::newest_review` picks whatever order the reviews come in.
@@ -71,9 +73,8 @@ test keeps equal.
   report and the rows.
 - **Processes.** `git.rs` is the one module that starts a process: git,
   with arguments it writes itself, through crumbkit-process, in a process
-  group of its own with a 30-second deadline. It keeps 64 KiB of each
-  stream, or 4 MiB when it lists the files of a word limit.
-  Its doc comment states how it runs and ends.
+  group of its own with a 30-second deadline. Its doc comment states how
+  it runs, ends and how much output it keeps.
 - **Files.** `files.rs` is the one module that reads or writes a file.
 - **Time and environment.** The library reads no clock and no
   environment variable. `crates/trew-cli/src/main.rs` reads the
@@ -83,8 +84,8 @@ test keeps equal.
 ## The command line
 
 `crates/trew-cli/src/lib.rs` declares the commands and the tool record,
-`commands.rs` runs `validate`, `list` and `report` and returns crumbkit
-documents, `rows.rs` turns judged rules into the rows `trew report`
+`commands.rs` runs `validate`, `list` and `report` and `from_jobs.rs`
+runs `results from-jobs`, each returning crumbkit documents, `rows.rs` turns judged rules into the rows `trew report`
 prints, `rows/limit.rs` gives a row its `limit` field from `Counted`, which
 `--json` prints with every other field of the row, `failure.rs` turns every error into a `CliError` with a code and a
 recovery, and `codes.rs` declares the codes. Every refusal exits with 1.
