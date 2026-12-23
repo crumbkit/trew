@@ -257,9 +257,10 @@ fn too_large(bytes: u64) -> Result<(), String> {
 /// `unknown_id` for a rule that standards.toml neither declares nor puts in
 /// a `[[group]]`, and for a case that its `[[suite]]` does not list; and
 /// `duplicate_id` for a rule or case given twice, in one file or across
-/// files, or for a rule with a version pin, a word limit or a Dependabot
-/// check, which [`crate::judge_pins`], [`crate::judge_limits`] and
-/// [`crate::judge_dependabot`] judge.
+/// files, or for a rule with a version pin, a word limit, a Dependabot
+/// check or a secrets check, which [`crate::judge_pins`],
+/// [`crate::judge_limits`], [`crate::judge_dependabot`] and
+/// [`crate::judge_secrets`] judge.
 pub fn read_results(
     dir: &Path,
     files: &[PathBuf],

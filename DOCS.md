@@ -13,11 +13,13 @@
   standards.toml v2, the adoption maps trew reads, the index each
   repository commits for a standard, the concern groups an adopted rule
   joins, the version pins and word limits trew judges, the opt-outs and
-  rules that do not apply, the suites, and the results file.
+  rules that do not apply, the suites, the results file, and the secret
+  records and checks.
 - [docs/architecture.md](docs/architecture.md): the library's modules, the
   command line, and the data that crosses each boundary.
 - [schemas/README.md](schemas/README.md): the JSON Schemas of
-  standards.toml, the index, the results file and the report.
+  standards.toml, the index, the results file, the secret records and the
+  report.
 - [crates/trew-cli/docs/commands.md](crates/trew-cli/docs/commands.md): every
   command and flag, generated from the binary by the convention tests.
 - [.github/workflows/compliance.yml](.github/workflows/compliance.yml):

@@ -172,6 +172,15 @@ fn check_declared(
                 ),
             ));
         }
+        if rule.secrets.is_some() {
+            return Err((
+                "duplicate_id",
+                format!(
+                    "the rule {} has a secrets check, which trew report judges itself; remove the rule from the results file",
+                    entry.id
+                ),
+            ));
+        }
         if entry.text.is_some() {
             return Err((
                 "invalid",

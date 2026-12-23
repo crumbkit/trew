@@ -53,9 +53,10 @@ such as `acme-standards/<rule>`, whose text is each `note`, or else its
 `owners`, and whose check is all `checks`, joined in map order.
 Each adopted rule also joins the concern group its standard's index
 names, and takes the index's [pins](standards-toml/pins.md),
-[limit](standards-toml/limits.md) and
-[Dependabot check](standards-toml/dependabot.md) for it. trew reads the
-`[[exception]]`s that change either of the last two.
+[limit](standards-toml/limits.md),
+[Dependabot check](standards-toml/dependabot.md) and
+[secrets check](standards-toml/secrets.md) for it. trew reads only the
+`[[exception]]`s of a limit or Dependabot check.
 [concern-groups.md](standards-toml/concern-groups.md) describes the index.
 
 | Code | When |
@@ -63,7 +64,7 @@ names, and takes the index's [pins](standards-toml/pins.md),
 | `trew::standards::unknown_format` | The file's `schema` is not `<standard>/adoption/v1`. |
 | `trew::standards::index_missing` | The index does not exist. |
 | `trew::standards::unreadable` | The index cannot be read. |
-| `trew::standards::index_invalid` | The index is not TOML, is v1, has an unknown or missing key, a bad commit, an id that is not a word, a group with no title, or a malformed pin, limit or Dependabot check. |
+| `trew::standards::index_invalid` | The index is not TOML, is v1, has an unknown or missing key, a bad commit, an id that is not a word, a group with no title, or a malformed pin, limit or check. |
 | `trew::standards::index_mismatch` | The index's `standard` differs from the map's, or two maps of one standard name different indexes. |
 | `trew::standards::adopted_invalid` | The map breaks its schema, has a malformed exception, or its standard is named `local`, `groups` or a concern group an index names. |
 

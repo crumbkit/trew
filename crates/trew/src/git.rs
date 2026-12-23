@@ -1,6 +1,8 @@
 //! The git facts a report carries, which are the commit, when it was made
 //! and whether a tracked file differs from it, the files that a word
-//! limit counts, and the files that imply Dependabot ecosystems. This is the one module that starts a process: git, with
+//! limit counts, the files that imply Dependabot ecosystems, and the
+//! workflows and rotation scripts that a secrets check reads. This is the
+//! one module that starts a process: git, with
 //! arguments this module writes, through crumbkit-process.
 
 use std::collections::BTreeSet;

@@ -250,6 +250,7 @@ fn read_one(
             rule.pins = index.pins_of(&rule.id, folder);
             rule.limit = index.limit_of(&rule.id, folder);
             rule.dependabot = index.dependabot_of(&rule.id, folder);
+            rule.secrets = index.secrets_of(&rule.id);
         }
     }
     adoption::apply(&raises, &mut rules).map_err(invalid)?;

@@ -17,8 +17,9 @@
 //!   [`Supplied::new`] build results a caller already holds.
 //! - [`judge_pins`] judges each rule that has a version [`Pin`] against
 //!   the repository's files, and gives its result. [`judge_limits`] does
-//!   the same for each rule that has a word [`Limit`], and
-//!   [`judge_dependabot`] for each rule that has a [`Dependabot`] check.
+//!   the same for each rule that has a word [`Limit`],
+//!   [`judge_dependabot`] for each rule that has a [`Dependabot`] check,
+//!   and [`judge_secrets`] for each rule that has a [`Secrets`] check.
 //! - [`judge`] gives each rule its [`Verdict`]: from a result when one
 //!   names it, otherwise from its newest review, and for a rule of an
 //!   adopted standard that no binding measures ([`Unbound`]) from what
@@ -29,8 +30,8 @@
 //!   compliance-site builds its page from, and [`write_report`] replaces a
 //!   file with it in one rename. The deprecated [`rules_report_v3`] writes
 //!   the earlier `rules/report/v3`.
-//! - [`standards_schema`], [`index_schema`] and [`results_schema`]
-//!   describe the files trew reads.
+//! - [`standards_schema`], [`index_schema`], [`results_schema`] and
+//!   [`secrets_schema`] describe the files trew reads.
 //!
 //! The library reads no clock and no environment variable; the `trew`
 //! command in the `trew-cli` crate passes them in.
@@ -57,6 +58,7 @@ mod report;
 mod results;
 mod rule;
 mod schemas;
+mod secrets;
 mod standards;
 mod suites;
 
@@ -76,7 +78,8 @@ pub use self::rule::{
     DEFAULT_MAX_AGE_DAYS, Declaration, DeclaredBy, Group, MAX_AGE_DAYS_CAP, Reviewed, Rule, Stance,
     Unbound,
 };
-pub use self::schemas::{index_schema, results_schema, standards_schema};
+pub use self::schemas::{index_schema, results_schema, secrets_schema, standards_schema};
+pub use self::secrets::{Secrets, judge_secrets};
 pub use self::standards::{
     LAYOUT_WARN_PERCENT, LOCAL_GROUP, Layout, STANDARDS_FILE, STANDARDS_SCHEMA, STARTER,
     SizeWarning, Standards, StandardsError, StandardsWarning, parse, read, size_warnings,

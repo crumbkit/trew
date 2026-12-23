@@ -44,7 +44,29 @@ fn the_committed_results_schema_equals_the_generated_one() {
 
 #[test]
 fn the_committed_index_schema_equals_the_generated_one() {
-    assert_committed("trew-index-v4.schema.json", &trew::index_schema());
+    assert_committed("trew-index-v5.schema.json", &trew::index_schema());
+}
+
+#[test]
+fn the_committed_secrets_schema_equals_the_generated_one() {
+    assert_committed("trew-secrets-v1.schema.json", &trew::secrets_schema());
+}
+
+#[test]
+fn the_secrets_schema_refuses_unknown_keys_and_marks_what_a_full_record_needs() {
+    let schema = trew::secrets_schema();
+    assert_eq!(schema["additionalProperties"], Value::from(false));
+    let text = schema.to_string();
+    for key in [
+        "\"reason\"",
+        "\"access\"",
+        "\"rotate_days\"",
+        "\"person_step\"",
+        "\"remove_when\"",
+    ] {
+        assert!(text.contains(key), "{key} is missing from {text}");
+    }
+    assert!(!text.contains("\"value\""), "{text}");
 }
 
 #[test]

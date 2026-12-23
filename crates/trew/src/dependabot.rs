@@ -402,7 +402,7 @@ fn version_faults(update: &Update, interval: &str, cooldown_days: u32) -> Vec<St
 
 /// Returns the first [`NAMED_LINES`] of `lines` and a line that counts the
 /// rest.
-fn named(lines: Vec<String>) -> Vec<String> {
+pub(crate) fn named(lines: Vec<String>) -> Vec<String> {
     let more = lines.len().saturating_sub(NAMED_LINES);
     let mut kept: Vec<String> = lines.into_iter().take(NAMED_LINES).collect();
     match more {

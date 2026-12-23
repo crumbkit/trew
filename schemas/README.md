@@ -6,15 +6,20 @@
   `[[opt_out]]` and `[[not_applicable]]`, kept as trew 0.4.0 generated it.
 - `trew-results-v1.schema.json`: a results file, generated from the
   library's types.
-- `trew-index-v4.schema.json`: a standard's index (`trew/index/v4`), with
+- `trew-index-v5.schema.json`: a standard's index (`trew/index/v5`), with
   each rule's concern group and profile, each group's title, each version
-  pin, each word limit, and each Dependabot check and ecosystem, which a
-  repository commits and names in `[[adopt]] index`, generated from the
-  library's types.
+  pin, each word limit, each Dependabot check and ecosystem, and each
+  secrets check, which a repository commits and names in
+  `[[adopt]] index`, generated from the library's types.
+- `trew-index-v4.schema.json`: the earlier index, without secrets checks,
+  kept as trew 0.6.2 generated it. trew still reads it.
 - `trew-index-v3.schema.json`: the earlier index, without Dependabot
   checks, kept as trew 0.5.0 generated it. trew still reads it.
 - `trew-index-v2.schema.json`: the earlier index, whose rules name no
   profile, kept as trew 0.4.0 generated it. trew still reads it.
+- `trew-secrets-v1.schema.json`: `secrets.toml` (`trew/secrets/v1`), the
+  record of each secret a repository uses or stores, generated from the
+  library's types. It marks the keys a full record needs.
 - `trew-compliance-report-v1.schema.json`: the report `trew report --out`
   writes (`trew/compliance-report/v1`): the copy of `rules/report/v3`
   below with trew's id, `board.version` as `trew <version>`, the results

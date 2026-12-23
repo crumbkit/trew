@@ -1,4 +1,4 @@
-//! scripts/write-index, which prints the `trew/index/v4` index of one
+//! scripts/write-index, which prints the `trew/index/v5` index of one
 //! standard from a clone of it and of crumbkit/standards at named commits,
 //! or from clones it makes itself. A repository commits the index and
 //! names it in `[[adopt]] index`. Each refusal stops with 2 and prints
@@ -185,7 +185,7 @@ fn validate_with(index: &str) -> serde_json::Value {
 }
 
 #[test]
-fn readable_commits_print_a_version_4_index_that_trew_reads_with_each_rules_group_profile_title_and_pin()
+fn readable_commits_print_a_version_5_index_that_trew_reads_with_each_rules_group_profile_title_and_pin()
  {
     let clones = Clones::new();
     let output = clones.run(&words(&clones.readable()));
@@ -207,7 +207,7 @@ fn readable_commits_print_a_version_4_index_that_trew_reads_with_each_rules_grou
         index.starts_with("# Written by crumbkit/trew's scripts/write-index"),
         "{index}"
     );
-    assert!(index.contains("schema = \"trew/index/v4\""), "{index}");
+    assert!(index.contains("schema = \"trew/index/v5\""), "{index}");
     assert!(
         index.contains("[groups]\n\"language-version\" = \"Language version\"\n\"testing\" = \"Tests\"\n\n[rules]\n\"EX-1\" = { group = \"language-version\", profile = \"base\" }\n\"EX-2\" = { group = \"testing\", profile = \"cli\" }\n"),
         "{index}"
@@ -528,6 +528,70 @@ fn a_dependabot_file_that_is_not_checks_and_ecosystems_stops_with_2_naming_the_c
         assert!(stderr.contains(cause), "{dependabot}: {stderr}");
     }
     assert_exit(&run_with_dependabot(DEPENDABOT), 0);
+}
+
+/// The example standard's secrets.toml: a records check of EX-2, with
+/// `GITHUB_TOKEN` exempt. EX-1 has a pin, which a checked rule cannot.
+const SECRETS: &str = "# The secrets checks.\n\n[[secrets]]\nrule = \"EX-2\"\ncheck = \"records\"\nexempt = [\"GITHUB_TOKEN\"]\n";
+
+/// Runs write-index on the example standard, with its pins, and
+/// `secrets` as its profiles/secrets.toml, beside [`DEPENDABOT`] when
+/// `dependabot` is true. That index gives EX-2 two checks, so only its
+/// order is read.
+fn run_with_secrets(secrets: &str, dependabot: bool) -> Output {
+    let clones = Clones::new();
+    let folder = clones.dir.path().join("example-standards");
+    let mut files = vec![("profiles/secrets.toml", secrets)];
+    if dependabot {
+        files.push(("profiles/dependabot.toml", DEPENDABOT));
+    }
+    let example = clone_with(&folder, &files);
+    clones.run(&[
+        &format!("standards={}", clones.standards),
+        &format!("example-standards={example}"),
+    ])
+}
+
+#[test]
+fn a_standards_secrets_checks_are_copied_last_and_trew_reads_them() {
+    let copied = &SECRETS[SECRETS.find("[[secrets]]").unwrap()..];
+    for secrets in [
+        SECRETS,
+        "secrets = [{ rule = \"EX-2\", check = \"records\", exempt = [\"GITHUB_TOKEN\"] }]\n",
+    ] {
+        let output = run_with_secrets(secrets, false);
+        assert_exit(&output, 0);
+        let index = String::from_utf8(output.stdout).unwrap();
+        assert!(index.ends_with(&format!("\n{copied}")), "{index}");
+        assert!(index.contains("profiles/secrets.toml"), "{index}");
+        validate_with(&index);
+    }
+    let output = run_with_secrets(SECRETS, true);
+    assert_exit(&output, 0);
+    let index = String::from_utf8(output.stdout).unwrap();
+    let dependabot = index.find("\n[[dependabot]]\n").unwrap();
+    assert!(
+        index[dependabot..].ends_with(&format!("\n{copied}")),
+        "{index}"
+    );
+    let clones = Clones::new();
+    let without = clones.run(&words(&clones.readable()));
+    assert!(!String::from_utf8_lossy(&without.stdout).contains("secrets"));
+}
+
+#[test]
+fn a_secrets_file_that_is_not_a_list_of_checks_stops_with_2_naming_the_cause() {
+    for (secrets, cause) in [
+        (format!("{SECRETS}junk\n"), "not TOML"),
+        (format!("{SECRETS}\n[other]\nx = 1\n"), "other"),
+        ("# No check yet.\n".to_owned(), "no [[secrets]]"),
+        (SECRETS.replace("[\"GITHUB_TOKEN\"]", "[1]"), "exempt"),
+    ] {
+        let stderr = assert_refused(&run_with_secrets(&secrets, false));
+        assert!(stderr.contains("secrets.toml"), "{secrets}: {stderr}");
+        assert!(stderr.contains(cause), "{secrets}: {stderr}");
+    }
+    assert_exit(&run_with_secrets(SECRETS, false), 0);
 }
 
 #[test]

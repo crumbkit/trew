@@ -30,8 +30,8 @@ fn a_valid_index_is_read_with_its_rules_titles_and_pins_and_looks_up_each_rule()
 fn an_index_without_a_schema_is_refused_as_version_1_and_its_twin_with_one_is_read() {
     let v1 = VALID.replace("schema = \"trew/index/v3\"\n", "");
     assert!(parse(&v1).unwrap_err().contains("trew/index/v1"));
-    let other = VALID.replace("trew/index/v3", "trew/index/v5");
-    assert!(parse(&other).unwrap_err().contains("trew/index/v5"));
+    let other = VALID.replace("trew/index/v3", "trew/index/v6");
+    assert!(parse(&other).unwrap_err().contains("trew/index/v6"));
     assert!(parse(VALID).is_ok());
 }
 
@@ -249,6 +249,83 @@ fn a_dependabot_check_that_breaks_the_index_is_refused() {
         ),
     ] {
         let refused = parse(&with_dependabot(&checks, &ecosystems)).unwrap_err();
+        assert!(refused.contains(says), "{says}: {refused}");
+    }
+}
+
+/// [`VALID`] as version 5, with R-2 and R-3 checked by `secrets`.
+fn with_secrets(secrets: &str) -> String {
+    let rules = "\"R-2\" = { group = \"language-version\", profile = \"repo\" }\n\"R-3\" = { group = \"language-version\", profile = \"repo\" }\n\n[[pin]]";
+    format!(
+        "{}\n{secrets}",
+        VALID
+            .replace("trew/index/v3", "trew/index/v5")
+            .replace("\n[[pin]]", rules)
+    )
+}
+
+/// The two secrets checks, one of each kind.
+const SECRETS: &str = "[[secrets]]\nrule = \"R-2\"\ncheck = \"records\"\nexempt = [\"GITHUB_TOKEN\"]\n\n[[secrets]]\nrule = \"R-3\"\ncheck = \"rotation\"\n";
+
+#[test]
+fn a_version_5_index_is_read_with_its_secrets_checks() {
+    let index = parse(&with_secrets(SECRETS)).unwrap();
+    assert_eq!(index.secrets.len(), 2);
+    assert_eq!(index.secrets_of("R-2").unwrap().rule(), "R-2");
+    assert_eq!(index.secrets_of("R-3").unwrap().rule(), "R-3");
+    assert!(index.secrets_of("EX-1").is_none());
+}
+
+#[test]
+fn an_index_before_version_5_with_secrets_checks_is_refused_and_each_without_is_read() {
+    for earlier in ["trew/index/v4", "trew/index/v3"] {
+        let refused = with_secrets(SECRETS).replace("trew/index/v5", earlier);
+        assert!(
+            parse(&refused).unwrap_err().contains("only trew/index/v5"),
+            "{earlier}"
+        );
+        let read = with_secrets("").replace("trew/index/v5", earlier);
+        assert!(parse(&read).is_ok(), "{earlier}");
+    }
+    let v2 = format!(
+        "{}\n[[secrets]]\nrule = \"EX-1\"\ncheck = \"rotation\"\n",
+        version_2()
+    );
+    assert!(parse(&v2).unwrap_err().contains("only trew/index/v5"));
+    assert!(parse(&version_2()).is_ok());
+    assert!(parse(&with_dependabot(CHECKS, ECOSYSTEMS)).is_ok());
+}
+
+#[test]
+fn a_secrets_check_that_breaks_the_index_is_refused() {
+    for (secrets, says) in [
+        (SECRETS.replace("rule = \"R-3\"", "rule = \"R-9\""), "R-9"),
+        (
+            SECRETS.replace("rule = \"R-3\"", "rule = \"R-2\""),
+            "two secrets checks",
+        ),
+        (
+            SECRETS.replace("check = \"rotation\"", "check = \"records\""),
+            "two secrets checks",
+        ),
+        (
+            SECRETS.replace(
+                "check = \"rotation\"\n",
+                "check = \"rotation\"\nexempt = [\"X\"]\n",
+            ),
+            "only a records check",
+        ),
+        (
+            SECRETS.replace("[\"GITHUB_TOKEN\"]", "[\"GITHUB TOKEN\"]"),
+            "GITHUB TOKEN",
+        ),
+        (
+            SECRETS.replace("rule = \"R-3\"", "rule = \"EX-1\""),
+            "a secrets check and a pin",
+        ),
+        (SECRETS.replace("rotation", "values"), "it is not an index"),
+    ] {
+        let refused = parse(&with_secrets(&secrets)).unwrap_err();
         assert!(refused.contains(says), "{says}: {refused}");
     }
 }

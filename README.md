@@ -151,6 +151,9 @@ writes no line and creates no folder.
 - A declared [Dependabot check](docs/standards-toml/dependabot.md) fails
   its rule when `.github/dependabot.yml` lacks an entry or a key it asks
   for.
+- A declared [secrets check](docs/standards-toml/secrets.md) fails its
+  rule when a workflow uses a secret that `secrets.toml` does not record,
+  or a record lacks a key it asks for.
 
 ## In CI
 
