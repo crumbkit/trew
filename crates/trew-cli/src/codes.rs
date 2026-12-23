@@ -11,7 +11,7 @@ pub const STANDARDS_UNREADABLE: Code<'static> = Code::from_spelling("trew::stand
 /// standards.toml is not TOML, holds an unknown key or breaks its schema,
 /// such as a blank reason of an `[[opt_out]]`.
 pub const STANDARDS_INVALID: Code<'static> = Code::from_spelling("trew::standards::invalid");
-/// A rule id, group name or suite name is given twice.
+/// A rule id, group name, suite name or job name is given twice.
 pub const STANDARDS_DUPLICATE_ID: Code<'static> =
     Code::from_spelling("trew::standards::duplicate_id");
 /// An adopted file's or index's path leaves the repository.
@@ -60,6 +60,20 @@ pub const RESULTS_INVALID: Code<'static> = Code::from_spelling("trew::results::i
 pub const RESULTS_UNKNOWN_ID: Code<'static> = Code::from_spelling("trew::results::unknown_id");
 /// A results file gives one rule or case twice.
 pub const RESULTS_DUPLICATE_ID: Code<'static> = Code::from_spelling("trew::results::duplicate_id");
+/// The `needs` document of `trew results from-jobs` cannot be read.
+pub const JOBS_UNREADABLE: Code<'static> = Code::from_spelling("trew::jobs::unreadable");
+/// The `needs` document is not JSON, not GitHub's `toJSON(needs)`, or
+/// larger than 16 MiB.
+pub const JOBS_INVALID: Code<'static> = Code::from_spelling("trew::jobs::invalid");
+/// The `needs` document names one job twice.
+pub const JOBS_DUPLICATE_JOB: Code<'static> = Code::from_spelling("trew::jobs::duplicate_job");
+/// The `needs` document names a job that no `[[job]]` names.
+pub const JOBS_UNKNOWN_JOB: Code<'static> = Code::from_spelling("trew::jobs::unknown_job");
+/// A `[[job]]` names a job that the `needs` document does not.
+pub const JOBS_MISSING_JOB: Code<'static> = Code::from_spelling("trew::jobs::missing_job");
+/// A job's result is none of `success`, `failure`, `cancelled`,
+/// `skipped` and `abandoned`.
+pub const JOBS_UNKNOWN_RESULT: Code<'static> = Code::from_spelling("trew::jobs::unknown_result");
 /// The report could not be written to `--out`.
 pub const OUT_FAILED: Code<'static> = Code::from_spelling("trew::reports::out_failed");
 
@@ -85,5 +99,11 @@ pub const CODES: &[Code<'static>] = &[
     RESULTS_INVALID,
     RESULTS_UNKNOWN_ID,
     RESULTS_DUPLICATE_ID,
+    JOBS_UNREADABLE,
+    JOBS_INVALID,
+    JOBS_DUPLICATE_JOB,
+    JOBS_UNKNOWN_JOB,
+    JOBS_MISSING_JOB,
+    JOBS_UNKNOWN_RESULT,
     OUT_FAILED,
 ];

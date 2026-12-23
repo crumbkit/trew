@@ -24,6 +24,30 @@ trew validate
   after a repair, run trew validate
     not run, because the chain ran it already
 
+trew results from-jobs --needs needs/none.json
+  fails with trew::jobs::unreadable
+  after a repair, retry
+
+trew results from-jobs --needs needs/not-json.json
+  fails with trew::jobs::invalid
+  after a repair, retry
+
+trew results from-jobs --needs needs/duplicate-job.json
+  fails with trew::jobs::duplicate_job
+  after a repair, retry
+
+trew results from-jobs --needs needs/unknown-job.json
+  fails with trew::jobs::unknown_job
+  after a repair, retry
+
+trew results from-jobs --needs needs/missing-job.json
+  fails with trew::jobs::missing_job
+  after a repair, retry
+
+trew results from-jobs --needs needs/unknown-result.json
+  fails with trew::jobs::unknown_result
+  after a repair, retry
+
 codes that no start provokes:
   trew::standards::unreadable: It comes from the standards.toml in the directory trew runs in, which no word of the command line changes; tests/cli/commands.rs and the library's tests provoke it beside a twin whose standards.toml is admitted.
   trew::standards::invalid: It comes from the standards.toml in the directory trew runs in, which no word of the command line changes; tests/cli/commands.rs and the library's tests provoke it beside a twin whose standards.toml is admitted.

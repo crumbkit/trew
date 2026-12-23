@@ -1,6 +1,6 @@
 //! The serde types of standards.toml, and the parse that names the line of
 //! the first thing it refuses. The types also describe the file's JSON
-//! Schema, `schemas/trew-standards-v2.schema.json`.
+//! Schema, `schemas/trew-standards-v3.schema.json`.
 
 use std::path::Path;
 
@@ -8,21 +8,22 @@ use schemars::JsonSchema;
 use serde::Deserialize;
 use toml::Spanned;
 
-use super::{STANDARDS_SCHEMA, STANDARDS_SCHEMA_V1, StandardsError};
+use super::{STANDARDS_SCHEMA, STANDARDS_SCHEMA_V1, STANDARDS_SCHEMA_V2, StandardsError};
 
-/// standards.toml (`trew/standards/v2`): the standards one repository
+/// standards.toml (`trew/standards/v3`): the standards one repository
 /// declares. trew lints it and runs nothing it names. trew also reads
-/// `trew/standards/v1`, which has no `[[opt_out]]` and no
-/// `[[not_applicable]]`.
+/// `trew/standards/v2`, which has no `[[job]]`, and `trew/standards/v1`,
+/// which also has no `[[opt_out]]` and no `[[not_applicable]]`.
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
-#[schemars(title = "trew/standards/v2")]
+#[schemars(title = "trew/standards/v3")]
 pub(crate) struct File {
-    /// `trew/standards/v2`, or `trew/standards/v1` for a file without
-    /// `[[opt_out]]` and `[[not_applicable]]`.
+    /// `trew/standards/v3`; `trew/standards/v2` for a file without
+    /// `[[job]]`; or `trew/standards/v1` for a file that also has no
+    /// `[[opt_out]]` and no `[[not_applicable]]`.
     #[schemars(
         with = "String",
-        extend("enum" = ["trew/standards/v1", "trew/standards/v2"])
+        extend("enum" = ["trew/standards/v1", "trew/standards/v2", "trew/standards/v3"])
     )]
     pub(super) schema: Spanned<String>,
     /// The repository's name on the compliance page, an owner and a name
@@ -68,6 +69,30 @@ pub(crate) struct File {
     #[serde(default)]
     #[schemars(with = "Vec<DeclarationEntry>")]
     pub(super) not_applicable: Vec<Spanned<DeclarationEntry>>,
+    /// Each CI job whose result judges rules and suite cases, which
+    /// `trew results from-jobs` turns into a results file.
+    #[serde(default)]
+    #[schemars(with = "Vec<JobEntry>")]
+    pub(super) job: Vec<Spanned<JobEntry>>,
+}
+
+/// One `[[job]]` entry: a CI job and what its result judges.
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub(super) struct JobEntry {
+    /// The job's id in its workflow, which is its key in GitHub's
+    /// `needs`, such as `lane`: a letter or `_`, then letters, digits,
+    /// `-` or `_`. Two entries cannot share it.
+    #[schemars(regex(pattern = r"^[A-Za-z_][A-Za-z0-9_-]*$"))]
+    pub(super) name: String,
+    /// The full name of each rule and suite case the job's result judges,
+    /// such as `local/lane`, `acme-standards/BASE-5` or `gates/lane`. Each
+    /// is a declared rule that trew report does not judge itself, or a case
+    /// of a `[[suite]]`. A rule that two entries list passes only when
+    /// both jobs pass. An empty list suits a job that the workflow needs
+    /// but whose result judges nothing.
+    #[schemars(extend("uniqueItems" = true))]
+    pub(super) judges: Vec<String>,
 }
 
 /// One `[[opt_out]]` or `[[not_applicable]]` entry.
@@ -236,14 +261,24 @@ pub(super) fn parse(text: &str, name: &Path) -> Result<File, StandardsError> {
         StandardsError::new("invalid", name, line, error.message().to_owned())
     })?;
     let schema = file.schema.get_ref();
-    if schema != STANDARDS_SCHEMA && schema != STANDARDS_SCHEMA_V1 {
+    if ![STANDARDS_SCHEMA, STANDARDS_SCHEMA_V2, STANDARDS_SCHEMA_V1].contains(&schema.as_str()) {
         return Err(StandardsError::new(
             "invalid",
             name,
             Some(line_of(text, file.schema.span().start)),
             format!(
-                "`schema` is {schema:?}, and trew reads {STANDARDS_SCHEMA} and {STANDARDS_SCHEMA_V1}"
+                "`schema` is {schema:?}, and trew reads {STANDARDS_SCHEMA}, {STANDARDS_SCHEMA_V2} and {STANDARDS_SCHEMA_V1}"
             ),
+        ));
+    }
+    if schema != STANDARDS_SCHEMA
+        && let Some(entry) = file.job.first()
+    {
+        return Err(StandardsError::new(
+            "invalid",
+            name,
+            Some(line_of(text, entry.span().start)),
+            format!("`[[job]]` needs `schema = \"{STANDARDS_SCHEMA}\"`; {schema} has no job"),
         ));
     }
     if schema == STANDARDS_SCHEMA_V1
@@ -262,7 +297,7 @@ pub(super) fn parse(text: &str, name: &Path) -> Result<File, StandardsError> {
             name,
             Some(line_of(text, entry.span().start)),
             format!(
-                "`[[{table}]]` needs `schema = \"{STANDARDS_SCHEMA}\"`; {STANDARDS_SCHEMA_V1} has no {table}"
+                "`[[{table}]]` needs `schema = \"{STANDARDS_SCHEMA_V2}\"` or `\"{STANDARDS_SCHEMA}\"`; {STANDARDS_SCHEMA_V1} has no {table}"
             ),
         ));
     }

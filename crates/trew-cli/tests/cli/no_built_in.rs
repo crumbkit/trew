@@ -4,7 +4,10 @@
 //! that trew once built in. The names are spelled in parts here, so this
 //! file does not name them either. It leaves out crates/trew-cli/skill,
 //! the skill for agents, which names crumbkit's standards as ones to look
-//! for and which the binary does not embed.
+//! for and which the binary does not embed, and
+//! crates/trew-cli/tests/fixtures/compliance-results, which holds other
+//! repositories' scripts byte for byte for the golden test of `trew
+//! results from-jobs`, and their tables.
 
 use std::path::{Path, PathBuf};
 
@@ -43,9 +46,10 @@ fn no_file_under_crates_names_a_standard_or_a_pin_file_that_trew_once_built_in()
     let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
     let crates = manifest.parent().unwrap();
     let skill = manifest.join("skill");
+    let copies = manifest.join("tests/fixtures/compliance-results");
     let mut named = Vec::new();
     for file in files_under(crates) {
-        if file.starts_with(&skill) {
+        if file.starts_with(&skill) || file.starts_with(&copies) {
             continue;
         }
         let Ok(text) = std::fs::read_to_string(&file) else {

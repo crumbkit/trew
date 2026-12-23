@@ -52,7 +52,7 @@ fn without_null(schema: &mut Schema) {
     }
 }
 
-/// Returns the JSON Schema of standards.toml, `trew/standards/v2`, as an
+/// Returns the JSON Schema of standards.toml, `trew/standards/v3`, as an
 /// editor that reads TOML through JSON Schema reads it.
 #[must_use]
 pub fn standards_schema() -> Value {

@@ -1,5 +1,5 @@
 # The repository the examples of trew's help run in, whose rules all pass.
-schema = "trew/standards/v1"
+schema = "trew/standards/v3"
 repository = "acme/widgets"
 set = "acme/standards"
 
@@ -12,3 +12,12 @@ check = "scripts/check-readme, which results.json reports"
 id = "licence"
 text = "The repository has a licence."
 check = "scripts/check-licence, which results.json reports"
+
+# The CI jobs whose results `trew results from-jobs` reads from needs.json.
+[[job]]
+name = "lane"
+judges = ["local/readme"]
+
+[[job]]
+name = "docs"
+judges = ["local/licence"]

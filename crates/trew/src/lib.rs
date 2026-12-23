@@ -2,12 +2,13 @@
 //! lints that document, and turns the results a team's own scripts write
 //! into a compliance report.
 //!
-//! standards.toml (`trew/standards/v2`) names the repository and the
+//! standards.toml (`trew/standards/v3`) names the repository and the
 //! standards set, adopts files such as `acme-standards.toml` with the
 //! index of their standard, writes rules
 //! of its own, records reviews, declares the groups whose rules a results
-//! file supplies and the suites whose cases it judges, and names where
-//! plans, ADRs and docs live. A rule's
+//! file supplies, the suites whose cases it judges and the CI jobs whose
+//! results judge rules and cases, and names where plans, ADRs and docs
+//! live. A rule's
 //! `check` is text: trew never runs it.
 //!
 //! - [`read`] reads and lints standards.toml into [`Standards`], and
@@ -15,6 +16,9 @@
 //! - [`read_results`] reads `trew/results/v1` files into [`Supplied`], and
 //!   [`Supplied::add_document`] reads one from bytes. [`Found::new`] and
 //!   [`Supplied::new`] build results a caller already holds.
+//! - [`results_from_needs`] turns the result of each CI job, as GitHub
+//!   Actions gives it in `needs`, into a result for each rule and case
+//!   that the job's [`Job`] judges.
 //! - [`judge_pins`] judges each rule that has a version [`Pin`] against
 //!   the repository's files, and gives its result. [`judge_limits`] does
 //!   the same for each rule that has a word [`Limit`],
@@ -51,6 +55,7 @@ mod code;
 mod dependabot;
 mod files;
 mod git;
+mod jobs;
 mod judge;
 mod limit;
 mod pin;
@@ -64,6 +69,7 @@ mod suites;
 
 pub use self::code::{Code, InvalidCode};
 pub use self::dependabot::{Dependabot, judge_dependabot};
+pub use self::jobs::{Job, NeedsError, read_needs, results_from_needs};
 pub use self::judge::{Basis, Judged, REVIEW_WARN_DAYS, Verdict, judge};
 pub use self::limit::{Counted, CountedFile, Limit, Uncounted, judge_limits};
 pub use self::pin::{Pin, judge_pins};

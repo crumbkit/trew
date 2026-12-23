@@ -11,6 +11,7 @@ Lint a repository's standards.toml and turn its scripts' results into a complian
 - [`trew validate`](#trew-validate): Lint standards.toml and the files it adopts, running nothing
 - [`trew list`](#trew-list): List each declared rule and how it is checked
 - [`trew report`](#trew-report): Turn results files into one row per rule, failing rows first, and write the compliance report
+- [`trew results`](#trew-results): Write results files
 - [`trew commands`](#trew-commands): Explore trew's commands
 - [`trew schemas`](#trew-schemas): Explore the JSON documents that trew prints
 - [`trew self`](#trew-self): Review trew's own use, from its usage log
@@ -108,6 +109,32 @@ trew report --results results.json --gate
 Effects: additive, idempotent, closed-world.
 
 Children: one indented line under each row for each of its lines.
+
+## `trew results`
+
+Write results files
+
+### Commands
+
+- [`trew results from-jobs`](#trew-results-from-jobs): Print the trew/results/v1 document of the rules and cases that standards.toml's \[\[job\]\] entries judge, from GitHub's needs
+
+## `trew results from-jobs`
+
+Print the trew/results/v1 document of the rules and cases that standards.toml's \[\[job\]\] entries judge, from GitHub's needs
+
+### Arguments
+
+- `--needs <FILE>`: The toJSON(needs) document of the GitHub Actions job that runs trew, which gives each job's result, or `-` to read it from standard input. Required.
+
+### Examples
+
+Print the results file of each rule and case that the jobs in needs.json judge.
+
+```sh
+trew results from-jobs --needs needs.json
+```
+
+Effects: read-only, closed-world.
 
 ## `trew commands`
 

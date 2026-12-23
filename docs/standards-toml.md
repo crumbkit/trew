@@ -1,17 +1,17 @@
-# standards.toml v2
+# standards.toml v3
 
 trew reads `standards.toml` at the repository's root and runs nothing it
 names. An unknown key, a wrong value or a broken reference refuses the
-file with its line and a code, and `trew` exits with 1. So does a path
+file with its line and a code; `trew` exits with 1. So does a path
 that holds a control or invisible character other than a zero-width joiner
 or non-joiner, with `trew::standards::invalid`.
-`schemas/trew-standards-v2.schema.json` is its JSON Schema.
+`schemas/trew-standards-v3.schema.json` is its JSON Schema.
 
 ## Top level
 
 | Key | Holds |
 | --- | --- |
-| `schema` | `"trew/standards/v2"`, or `"trew/standards/v1"` without [opt-outs](standards-toml/declarations.md). |
+| `schema` | `"trew/standards/v3"`, `v2` without [jobs](standards-toml/jobs.md), `v1` without [opt-outs](standards-toml/declarations.md). |
 | `repository` | The repository's name on the compliance page, such as `acme/widgets`. |
 | `set` | The standards set the page compares against, such as `acme/standards`. The report writes it as `board.rules_from`. |
 
@@ -80,8 +80,8 @@ names, and takes the index's [pins](standards-toml/pins.md),
 A rule keeps every review. The newest has the latest `on`; of two on the
 same day, the shorter maximum age; and of two with the same age, the `by`
 that sorts first. That review's `max_age_days` applies, or else the rule's
-own. trew judges dates in UTC. A review dated after the current day
-counts as the date says, and its row warns.
+own. trew judges dates in UTC. A review dated after today counts as the
+date says, and its row warns.
 
 ## `[[group]]`: rules a results file supplies or trew judges
 

@@ -23,6 +23,7 @@ fn standards() -> Standards {
         ],
         unbound: Vec::new(),
         suites: Vec::new(),
+        jobs: Vec::new(),
         set_commit: None,
         layout: None,
         warnings: Vec::new(),

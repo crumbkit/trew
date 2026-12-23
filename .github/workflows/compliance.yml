@@ -1,7 +1,8 @@
 # The compliance job a crumbkit repository calls to publish its trew
 # report. It downloads the trew release TREW_VERSION names and checks its
 # SHA-256, runs `trew validate`, runs `trew report` with every results file
-# the caller passes, and uploads the report as the artifact `compliance`,
+# the caller passes and the one `trew results from-jobs` writes from the
+# caller's `needs`, and uploads the report as the artifact `compliance`,
 # which compliance-site's `github-artifact` source reads. `trew report`
 # judges each version pin and each word limit that the indexes the
 # repository commits, or its `[[group]]` entries, declare. docs/standards-toml.md describes
@@ -53,6 +54,32 @@
 # workflow to the commit of the tag v0.7.0 or of a newer tag. With an
 # older commit, trew refuses the index and the job fails.
 #
+# The `needs` input needs trew v0.8.0 or newer, and so does the
+# `[[job]]` table of a `trew/standards/v3` standards.toml that it reads.
+# Pin this workflow to the commit of the tag v0.8.0 or of a newer tag.
+# GitHub refuses a call that passes `needs` to an older commit, which has
+# no such input. A caller lists its lane jobs in `needs`, runs whatever
+# their results, and passes GitHub's `needs` document whole:
+#
+#   compliance:
+#     needs: [lane, contract]
+#     if: >-
+#       !cancelled()
+#       && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+#     permissions:
+#       contents: read
+#     uses: crumbkit/trew/.github/workflows/compliance.yml@<commit>
+#     with:
+#       needs: ${{ toJSON(needs) }}
+#
+# `trew results from-jobs` turns each job's result into the result of each
+# rule and suite case that the job's `[[job]]` entry judges, and the report
+# reads it beside the files of `results-artifact`. It fails when a job of
+# `needs` has no `[[job]]` entry or an entry names a job that `needs` does
+# not. The input reaches the shell only through the environment variable
+# NEEDS and trew's standard input, so no expression is interpolated into a
+# shell command.
+#
 # Moving TREW_VERSION is a trew pull request, and callers take it
 # when they move the commit they call. A caller that still passes the
 # `language-version` input of trew v0.1.0's workflow calls an older commit;
@@ -75,6 +102,14 @@ on:
           uploads no report. It needs trew v0.4.0 or newer.
         type: boolean
         default: false
+      needs:
+        description: >-
+          The caller's `toJSON(needs)`, each job's result, which `trew
+          results from-jobs` turns into a results file for the rules and
+          cases that standards.toml's `[[job]]` entries judge. Empty passes
+          none. It needs trew v0.8.0 or newer.
+        type: string
+        default: ""
 
 # The job grants only the permissions it needs.
 permissions: {}
@@ -113,6 +148,17 @@ jobs:
           path: ${{ runner.temp }}/results
       - name: validate
         run: '"$RUNNER_TEMP/trew/trew" validate'
+      # The input reaches trew only through NEEDS and standard input, so no
+      # expression is interpolated into the shell command. The file sits
+      # outside results/, so no file of results-artifact can replace it.
+      - name: results from jobs
+        if: inputs.needs != ''
+        env:
+          NEEDS: ${{ inputs.needs }}
+        run: |
+          mkdir "$RUNNER_TEMP/jobs"
+          printf '%s' "$NEEDS" | "$RUNNER_TEMP/trew/trew" results from-jobs --needs - \
+            > "$RUNNER_TEMP/jobs/results.json"
       - name: report
         env:
           GATE: ${{ inputs.gate }}
@@ -128,6 +174,9 @@ jobs:
             done <<EOF
           $(find "$RUNNER_TEMP/results" -type f -name '*.json' | sort)
           EOF
+          fi
+          if [ -f "$RUNNER_TEMP/jobs/results.json" ]; then
+            set -- "$@" --results "$RUNNER_TEMP/jobs/results.json"
           fi
           if [ "$GATE" = true ]; then
             set -- "$@" --gate

@@ -1,0 +1,12 @@
+Write results files
+
+Usage: trew results [OPTIONS] <COMMAND>
+
+Commands:
+  from-jobs  Print the trew/results/v1 document of the rules and cases that standards.toml's [[job]] entries judge, from GitHub's needs
+
+Options:
+  -h, --help  Print help (see more with '--help')
+
+Global flags: --json, --fields <FIELD>, --long, --full, --no-input. `trew results --help` describes them.
+Next: trew results <COMMAND> -h

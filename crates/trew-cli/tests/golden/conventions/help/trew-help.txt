@@ -8,6 +8,7 @@ Verbs
   report    Turn results files into one row per rule, failing rows first, and write the compliance report
 
 Commands
+  results   Write results files
   commands  Explore trew's commands
   schemas   Explore the JSON documents that trew prints
   self      Review trew's own use, from its usage log
