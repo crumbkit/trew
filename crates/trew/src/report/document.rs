@@ -2,7 +2,8 @@
 //! and `rules/report/v3`, the subset of Board's rules report that
 //! compliance-site 0.2 reads. `trew/compliance-report/v1` is `rules/report/v3` with
 //! three more results, `not_reported`, `opted_out` and `not_applicable`,
-//! and each rule's `reason`, `link` and `declared_by`. Its id is trew's own
+//! each rule's `reason`, `link` and `declared_by`, and the list `standards`
+//! of the adopted standards' versions (ADR 14). Its id is trew's own
 //! because Board owns `rules/report/v3` (ADR 11).
 
 use jiff::Timestamp;
@@ -10,7 +11,7 @@ use serde_json::{Map, Value, json};
 
 use self::budget::Budget;
 use self::suites::Counts;
-use crate::{About, Basis, Judged, JudgedSuite, Standards};
+use crate::{About, Basis, Judged, JudgedSuite, PinnedStandard, Standards};
 
 mod budget;
 mod suites;
@@ -90,7 +91,10 @@ impl Format {
 /// the three results too. A member with one of the three results does not
 /// change the group's state, so a group whose measured rules all pass stays
 /// `passing` beside a `not_reported` member, and a group with only such
-/// members and no suite is `not_reached`.
+/// members and no suite is `not_reached`. `standards` lists each
+/// [`PinnedStandard`] of `standards` with its `standard`, `source`,
+/// `version` and `commit`, the last three null when trew cannot read them,
+/// and is empty when the repository adopts no standard.
 #[must_use]
 pub fn trew_compliance_report_v1(
     about: &About,
@@ -171,7 +175,7 @@ fn document(
     judged: &[Judged],
     suites: &[JudgedSuite],
 ) -> Value {
-    json!({
+    let mut document = json!({
         "$type": format.type_id(),
         "generated": time(about.generated),
         "repository": {
@@ -197,6 +201,23 @@ fn document(
         "suites": suites.iter().map(|judged| suites::suite(about, judged)).collect::<Vec<_>>(),
         "drift": { "extra": [], "differs": [], "not_reached": [] },
         "refused": [],
+    });
+    if format == Format::TrewV1
+        && let Value::Object(fields) = &mut document
+    {
+        let pinned: Vec<Value> = standards.pinned.iter().map(pinned_standard).collect();
+        fields.insert("standards".to_owned(), Value::Array(pinned));
+    }
+    document
+}
+
+/// Returns the report's entry of the adopted standard `pinned`.
+fn pinned_standard(pinned: &PinnedStandard) -> Value {
+    json!({
+        "standard": pinned.standard,
+        "source": pinned.source,
+        "version": pinned.version,
+        "commit": pinned.commit,
     })
 }
 

@@ -8,9 +8,10 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::io;
 use std::path::{Path, PathBuf};
 
-use super::adoption::{self, Adoption, Invalid};
+use super::adoption::{self, Adoption, Invalid, MapPin};
 use super::file::{Adopt, File, line_of};
 use super::index::{self, Index, Indexed, Lookup};
+use super::pinned::{PinnedStandard, pinned};
 use super::{Inside, LOCAL_GROUP, RESERVED_GROUP, StandardsError, StandardsWarning, inside};
 use crate::Rule;
 
@@ -27,6 +28,9 @@ pub(super) struct Adopted {
     pub(super) standards: BTreeSet<String>,
     /// The index of each standard that has one, in `[[adopt]]` order.
     pub(super) indexes: Vec<AdoptedIndex>,
+    /// The version and commit of each adopted standard, in the order of the
+    /// maps that name them, each different pin of a standard once.
+    pub(super) pinned: Vec<PinnedStandard>,
     /// What each adopted standard holds and which of its profiles the maps
     /// adopt, in the order its first map came.
     pub(super) catalogues: Vec<Catalogue>,
@@ -76,6 +80,10 @@ pub(super) struct AdoptedIndex {
     standard: String,
     /// The index, from the repository's root.
     pub(super) path: PathBuf,
+    /// The repository the standard was read from.
+    source: String,
+    /// The standard's commit that the index was written from.
+    commit: String,
     /// The commit of crumbkit/standards it was written from.
     pub(super) groups_commit: String,
     /// The line of the first `[[adopt]]` entry that names it.
@@ -86,6 +94,8 @@ pub(super) struct AdoptedIndex {
 struct Map {
     /// The map's standard, from its `schema`.
     standard: String,
+    /// What the map's `standards` key names.
+    pin: Option<MapPin>,
     /// One rule per bound rule id, with the pins and the word limit that the
     /// index gives it.
     rules: Vec<Rule>,
@@ -106,10 +116,12 @@ pub(super) fn read_all(root: &Path, file: &File, text: &str) -> Result<Adopted, 
         titles: BTreeMap::new(),
         standards: BTreeSet::new(),
         indexes: Vec::new(),
+        pinned: Vec::new(),
         catalogues: Vec::new(),
         warnings: Vec::new(),
     };
     let mut names = BTreeSet::new();
+    let mut pins = Vec::new();
     let mut lines: BTreeMap<String, usize> = BTreeMap::new();
     for entry in &file.adopt {
         let line = line_of(text, entry.span().start);
@@ -119,11 +131,13 @@ pub(super) fn read_all(root: &Path, file: &File, text: &str) -> Result<Adopted, 
         };
         let Map {
             standard,
+            pin,
             rules,
             index,
             profiles,
         } = read_one(root, entry.get_ref(), &at)?;
         lines.entry(standard.clone()).or_insert(line);
+        pins.push((standard.clone(), pin));
         add_catalogue(&mut adopted.catalogues, &standard, index.as_ref(), profiles);
         match &index {
             Some((index, index_path)) => {
@@ -183,7 +197,29 @@ pub(super) fn read_all(root: &Path, file: &File, text: &str) -> Result<Adopted, 
         }
     }
     adopted.standards = lines.into_keys().collect();
+    adopted.pinned = pinned_standards(pins, &adopted.indexes);
     Ok(adopted)
+}
+
+/// Returns the pin of each map of `pins`, a standard and what its map
+/// names, joined to the index of the standard in `indexes`, which any of
+/// its maps may name. Two maps with equal pins give one.
+fn pinned_standards(
+    pins: Vec<(String, Option<MapPin>)>,
+    indexes: &[AdoptedIndex],
+) -> Vec<PinnedStandard> {
+    let mut all = Vec::new();
+    for (standard, pin) in pins {
+        let index = indexes
+            .iter()
+            .find(|index| index.standard == standard)
+            .map(|index| (index.source.as_str(), index.commit.as_str()));
+        let one = pinned(standard, pin, index);
+        if !all.contains(&one) {
+            all.push(one);
+        }
+    }
+    all
 }
 
 /// Reads the file that `entry` adopts into its standard and rules, with
@@ -239,6 +275,7 @@ fn read_one(
         )
     };
     let Adoption {
+        pin,
         profiles,
         mut rules,
         raises,
@@ -257,6 +294,7 @@ fn read_one(
     adoption::leave_out(&leaves, &mut rules).map_err(invalid)?;
     Ok(Map {
         standard: standard.to_owned(),
+        pin,
         rules,
         index,
         profiles,
@@ -390,6 +428,8 @@ fn add_index(
             indexes.push(AdoptedIndex {
                 standard: index.standard.clone(),
                 path: path.to_path_buf(),
+                source: index.source.clone(),
+                commit: index.commit.clone(),
                 groups_commit: index.groups_commit.clone(),
                 line,
             });

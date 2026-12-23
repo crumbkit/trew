@@ -2,11 +2,14 @@
 //! one rule per rule id that its `[[binding]]`s name, the word limits that
 //! an `[[exception]]` replaces (ADR 10), and the paths that an
 //! `[[exception]]` with `paths` and no `max_words` leaves out of a
-//! Dependabot ecosystems check (ADR 12). Every standard's map shares the
-//! shape of both; trew names no standard of its own (ADR 7).
+//! Dependabot ecosystems check (ADR 12). It also reads the version and the
+//! commit of the standard that the map's `standards` key names (ADR 14).
+//! Every standard's map shares the shape of these; trew names no standard
+//! of its own (ADR 7).
 
 use serde::Deserialize;
 
+use super::pinned::{is_commit, is_version};
 use crate::Rule;
 use crate::rule::is_word;
 
@@ -16,6 +19,11 @@ mod tests;
 /// The parts of an adoption map that trew reads.
 #[derive(Deserialize)]
 struct Map {
+    /// The version and the commit of the standard that the map was last
+    /// reviewed against. Any shape is read, so a value that names neither
+    /// never refuses the map.
+    #[serde(default)]
+    standards: Option<toml::Value>,
     /// The profiles the map adopts, or `None` when it names none and so
     /// adopts every rule of its standard.
     #[serde(default)]
@@ -48,6 +56,9 @@ struct Exception {
 /// An adoption map as trew reads it.
 #[derive(Debug, PartialEq, Eq)]
 pub(super) struct Adoption {
+    /// What the map's `standards` key names, or `None` when the map has no
+    /// such key.
+    pub(super) pin: Option<MapPin>,
     /// The profiles the map adopts, or `None` when it has no `profiles`.
     pub(super) profiles: Option<Vec<String>>,
     /// One rule per rule id that a `[[binding]]` names.
@@ -56,6 +67,33 @@ pub(super) struct Adoption {
     pub(super) raises: Vec<Raise>,
     /// Each path an `[[exception]]` with no `max_words` names.
     pub(super) leaves: Vec<Leave>,
+}
+
+/// What the `standards` key of an adoption map names. A part that is
+/// missing or that trew cannot read is `None`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct MapPin {
+    /// The standard's version, such as `0.1.0` or `draft`.
+    pub(super) version: Option<String>,
+    /// The standard's commit, whole or short, in lowercase hex digits.
+    pub(super) commit: Option<String>,
+}
+
+impl MapPin {
+    /// Reads `standards`, the value of a map's `standards` key.
+    fn of(standards: &toml::Value) -> Self {
+        let text = |key: &str, reads: fn(&str) -> bool| {
+            standards
+                .get(key)
+                .and_then(toml::Value::as_str)
+                .filter(|text| reads(text))
+                .map(str::to_owned)
+        };
+        Self {
+            version: text("version", is_version),
+            commit: text("commit", is_commit),
+        }
+    }
 }
 
 /// A path that an `[[exception]]` with `paths` and no `max_words` names.
@@ -134,8 +172,9 @@ pub(super) fn standard_of(schema: &str) -> Option<&str> {
 /// `acme-standards/BASE-50`, whose text is each binding's `note`, or its
 /// owners when it has none, and whose check is their `checks`, joined. Of
 /// the map's `[[exception]]`s only those with `max_words` are read, and its
-/// `profiles` is read as a list of words. Its other tables, such as
-/// decisions, are not.
+/// `profiles` is read as a list of words. Its `standards` gives the pin,
+/// and never refuses the map. Its other tables, such as decisions, are not
+/// read.
 pub(super) fn read(standard: &str, text: &str) -> Result<Adoption, Invalid> {
     let map: Map = toml::from_str(text)
         .map_err(|error| Invalid(format!("it is not an adoption map: {}", error.message())))?;
@@ -150,6 +189,7 @@ pub(super) fn read(standard: &str, text: &str) -> Result<Adoption, Invalid> {
         )));
     }
     Ok(Adoption {
+        pin: map.standards.as_ref().map(MapPin::of),
         profiles: map.profiles,
         rules: rules(standard, map.binding)?,
         raises: raises(map.exception.as_ref())?,

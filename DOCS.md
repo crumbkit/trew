@@ -12,8 +12,9 @@
 - [docs/adr/README.md](docs/adr/README.md): the architecture decision
   records.
 - [docs/standards-toml.md](docs/standards-toml.md): every key of
-  standards.toml v3, the adoption maps trew reads, the index each
-  repository commits for a standard, the concern groups an adopted rule
+  standards.toml v3, the adoption maps trew reads, the version of each
+  standard that the report names, the index each repository commits for a
+  standard, the concern groups an adopted rule
   joins, the version pins and word limits trew judges, the opt-outs and
   rules that do not apply, the suites, the CI jobs whose results judge
   rules and cases, the results file, and the secret records and checks.

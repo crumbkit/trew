@@ -26,8 +26,10 @@
 - `trew-compliance-report-v1.schema.json`: the report `trew report --out`
   writes (`trew/compliance-report/v1`): the copy of `rules/report/v3`
   below with trew's id, `board.version` as `trew <version>`, the results
-  `not_reported`, `opted_out` and `not_applicable`, each rule's `reason`, `link` and `declared_by`, and a
-  group's counts of the three results. `crates/trew/tests/schemas.rs`
+  `not_reported`, `opted_out` and `not_applicable`, each rule's `reason`, `link` and `declared_by`, a
+  group's counts of the three results, and the list `standards`, the version
+  of each adopted standard. `standards` is not required, because trew 0.8.0
+  and older wrote reports of this id without it (ADR 14). `crates/trew/tests/schemas.rs`
   writes it from that copy. The rows `trew report --json` prints are a
   different document, `trew/report/v2`, which `trew schemas show` prints.
 - `trew-report-v2.schema.json`: the rows `trew report --json` prints

@@ -41,6 +41,8 @@ mod out;
 mod outcomes;
 #[path = "cli/paths.rs"]
 mod paths;
+#[path = "cli/pinned_standards.rs"]
+mod pinned_standards;
 #[path = "cli/pins.rs"]
 mod pins;
 #[path = "cli/results.rs"]

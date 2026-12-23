@@ -74,4 +74,6 @@ A `trew/index/v2` index names no profile, so trew warns
 standard. Write the index again with `scripts/write-index`.
 
 The report is `trew/compliance-report/v1`, whose schema is
-`schemas/trew-compliance-report-v1.schema.json` (ADR 11).
+`schemas/trew-compliance-report-v1.schema.json` (ADR 11). It also names
+the version of each adopted standard, as
+[standard-versions.md](standard-versions.md) describes.
