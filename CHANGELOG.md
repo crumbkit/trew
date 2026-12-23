@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- The constants `trew::STANDARDS_SCHEMA` and `trew::STARTER` have named
+  `trew/standards/v3` since 0.8.0, and trew 0.7.0 and older refuse a file
+  written from them.
+- trew's own CI reports through the reusable compliance.yml at v0.8.0
+  with GitHub's `needs`, on main and, with `gate: true`, on each pull
+  request. Its standards.toml is `trew/standards/v3` with a `[[job]]` for
+  each lane, and scripts/compliance-results.sh is gone. A new CI job
+  checks the report compliance.yml uploads from `needs` on each pull
+  request against the report the checkout's trew writes.
+
 ## 0.8.0
 
 - standards.toml `trew/standards/v3` adds `[[job]]`: a CI job, by its id

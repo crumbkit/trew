@@ -5,7 +5,9 @@
 [profile.default]
 fail-fast = false
 retries = 0
-# The shared pull-request lane has no compliance-site binary, so a plain run
-# leaves out the test binary that starts it. CI's `contract` job installs
-# the pinned compliance-site and passes `--ignore-default-filter`.
-default-filter = "not binary(compliance_site)"
+# The shared pull-request lane has no compliance-site binary and no uploaded
+# report, so a plain run leaves out the test binaries that read them. CI's
+# `contract` job installs the pinned compliance-site, CI's
+# `needs-report-check` job downloads the report, and each passes
+# `--ignore-default-filter`.
+default-filter = "not binary(compliance_site) and not binary(uploaded_report)"

@@ -1,6 +1,6 @@
 # trew's own standards, which `trew validate` lints. docs/layout.md says
 # what the layout means.
-schema = "trew/standards/v1"
+schema = "trew/standards/v3"
 repository = "crumbkit/trew"
 set = "crumbkit/standards"
 
@@ -38,23 +38,24 @@ file = "repo-standards.toml"
 index = "standards/repo-standards.toml"
 
 # One rule for each lane of .github/workflows/ci.yml that runs on a push to
-# main. CI's `compliance` job passes each lane job's result to
-# scripts/compliance-results.sh, which writes the results file, and uploads
-# the report as the artifact `compliance` (ADR 4). A new lane gets a rule
-# and a case of the suite `gates` here, a name in the script's list and a
-# place in the job's `needs`. The
-# script also judges eight crumbkit rules with the `lane` job's result, as
-# the comment above the reviews says (ADR 8). The advisories check runs in
-# its own workflow, advisories.yml, so it has no rule here.
+# main. CI's `compliance` job passes GitHub's `needs` to trew's reusable
+# compliance.yml, whose `trew results from-jobs` gives each rule and case
+# that a lane's `[[job]]` below judges that job's result, and uploads the
+# report as the artifact `compliance` (ADR 4). A new lane gets a rule, a
+# case of the suite `gates` and a `[[job]]` here, and a place in the
+# `needs` of the `standards`, `compliance` and `needs-report` jobs. The
+# `lane` job also judges ten crumbkit rules, as the comment above the
+# reviews says (ADR 8). The advisories check runs in its own workflow,
+# advisories.yml, so it has no rule here.
 [[rule]]
 id = "lane"
 text = "The shared Rust lane passes on main: format, Clippy, tests, docs, features and dependency checks."
-check = "the `lane` job of .github/workflows/ci.yml, through scripts/compliance-results.sh"
+check = "the `lane` job of .github/workflows/ci.yml, through its `[[job]]` entry"
 
 [[rule]]
 id = "contract"
 text = "compliance-site, at the commit ci.yml pins, builds a page from a trew report."
-check = "the `contract` job of .github/workflows/ci.yml, through scripts/compliance-results.sh"
+check = "the `contract` job of .github/workflows/ci.yml, through its `[[job]]` entry"
 
 # The same lanes as one result, which the report counts in the concern
 # group Tests (ADR 9).
@@ -63,17 +64,38 @@ name = "gates"
 groups = ["testing"]
 cases = ["lane", "contract"]
 
-# The `lane` job's Clippy and tests check KIT-2, KIT-4, KIT-5, KIT-6,
-# KIT-7, KIT-8, KIT-DUR-1, KIT-DUR-2, KIT-PROC-1 and KIT-USE-2, so
-# scripts/compliance-results.sh gives each of them the `lane` job's result,
-# as it gives `local/lane` (ADR 8). No lane checks KIT-1, KIT-3 and
-# KIT-USE-1 in full, so each has a review here: the review of
-# crumbkit/trew#16, which adopted crumbkit 0.6.5's standard, checked KIT-1
-# and KIT-3 against trew's code, and the review of crumbkit/trew#39, which
-# took crumbkit 0.6.16 and started trew's usage log, checked KIT-USE-1. A
-# row turns stale after 90 days; nothing in trew asks for a new review
-# sooner, so a change to one of these rules or to the code it binds needs
-# one by hand.
+# Each lane job and the rules and cases its result judges. The `lane`
+# job's Clippy and tests check KIT-2, KIT-4, KIT-5, KIT-6, KIT-7, KIT-8,
+# KIT-DUR-1, KIT-DUR-2, KIT-PROC-1 and KIT-USE-2, so its entry gives each of
+# them the `lane` job's result, as it gives `local/lane` (ADR 8).
+[[job]]
+name = "lane"
+judges = [
+  "local/lane",
+  "crumbkit/KIT-2",
+  "crumbkit/KIT-4",
+  "crumbkit/KIT-5",
+  "crumbkit/KIT-6",
+  "crumbkit/KIT-7",
+  "crumbkit/KIT-8",
+  "crumbkit/KIT-DUR-1",
+  "crumbkit/KIT-DUR-2",
+  "crumbkit/KIT-PROC-1",
+  "crumbkit/KIT-USE-2",
+  "gates/lane",
+]
+
+[[job]]
+name = "contract"
+judges = ["local/contract", "gates/contract"]
+
+# No lane checks KIT-1, KIT-3 and KIT-USE-1 in full, so each has a review
+# here: the review of crumbkit/trew#16, which adopted crumbkit 0.6.5's
+# standard, checked KIT-1 and KIT-3 against trew's code, and the review of
+# crumbkit/trew#39, which took crumbkit 0.6.16 and started trew's usage
+# log, checked KIT-USE-1. A row turns stale after 90 days; nothing in trew
+# asks for a new review sooner, so a change to one of these rules or to the
+# code it binds needs one by hand.
 
 [[review]]
 rule = "crumbkit/KIT-1"
