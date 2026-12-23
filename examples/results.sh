@@ -1,6 +1,6 @@
 #!/bin/sh
-# Checks the two rules of docs/guide.md's standards.toml and prints what it
-# found as a trew/results/v1 document. Run it from the repository's root:
+# Checks the two rules of docs/guide/index.md's standards.toml and prints
+# what it found as a trew/results/v1 document. Run it from the repository's root:
 #
 #   sh examples/results.sh > results.json
 #   trew report --results results.json

@@ -2,8 +2,10 @@
 
 - [README.md](README.md): what trew does, how to install and run it, its
   limits and its exit codes.
-- [docs/guide.md](docs/guide.md): how a team writes its standards.toml
-  and a script that writes results, from an empty repository to a report.
+- [docs/guide/index.md](docs/guide/index.md): how a team writes its
+  standards.toml, a script that writes results, and the `[[job]]` entries
+  whose CI jobs' results trew turns into results, from an empty
+  repository to a report.
 - [docs/layout.md](docs/layout.md): where trew keeps its plans, ADRs and
   docs, and when a doc becomes a folder.
 - [docs/plans/](docs/plans/): one plan for each change.

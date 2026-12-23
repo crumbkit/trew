@@ -156,7 +156,7 @@ fn a_missing_standards_toml_exits_with_1_and_prints_a_starter_file() {
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(stderr.contains("trew::standards::missing"), "{stderr}");
     assert!(
-        stderr.contains("schema = \"trew/standards/v2\""),
+        stderr.contains("schema = \"trew/standards/v3\""),
         "{stderr}"
     );
 }

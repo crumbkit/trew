@@ -1006,3 +1006,26 @@ fn a_job_that_lists_an_id_twice_or_has_a_name_github_refuses_is_invalid() {
     }
     assert!(read_jobs("[[job]]\nname = \"_lane-2\"\njudges = []\n").is_ok());
 }
+
+#[test]
+fn the_starter_is_a_trew_standards_v3_file_that_reads() {
+    assert!(
+        super::STARTER.starts_with("schema = \"trew/standards/v3\"\n"),
+        "{}",
+        super::STARTER
+    );
+    let standards = read_files(&[("standards.toml", super::STARTER)]).unwrap();
+    assert!(standards.rule("local/readme").is_some());
+    assert_eq!(standards.warnings, []);
+}
+
+#[test]
+fn the_starter_takes_a_job_that_judges_its_rule_and_its_v2_twin_refuses_one() {
+    let job = "\n[[job]]\nname = \"lane\"\njudges = [\"local/readme\"]\n";
+    let with_job = format!("{}{job}", super::STARTER);
+    let standards = read_files(&[("standards.toml", &with_job)]).unwrap();
+    assert_eq!(standards.jobs.len(), 1);
+    let v2 = with_job.replace("trew/standards/v3", "trew/standards/v2");
+    let error = read_files(&[("standards.toml", &v2)]).unwrap_err();
+    assert_eq!(error.code.as_str(), "trew::standards::invalid");
+}

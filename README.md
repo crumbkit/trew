@@ -46,7 +46,7 @@ into the agent's skills folder:
 Write `standards.toml` at the repository's root:
 
 ```toml
-schema = "trew/standards/v2"
+schema = "trew/standards/v3"       # trew 0.8.0 or newer; v2 before it
 repository = "acme/widgets"        # its name on the compliance page
 set = "acme/standards"             # the standards set the page compares against
 
@@ -84,6 +84,10 @@ title = "Secret scan"
 name = "gates"
 groups = ["scan"]
 cases = ["lint", "test"]
+
+[[job]]                            # a CI job whose result judges a case
+name = "test"
+judges = ["gates/test"]
 ```
 
 A script writes what it found as `trew/results/v1`:
@@ -100,8 +104,9 @@ Then run trew:
 ```sh
 trew validate                                  # lint standards.toml
 trew list                                      # each rule and how it is checked
-trew report --results results.json             # one row per rule, failing rows first
-trew report --results results.json --out compliance.json   # also write the report
+trew results from-jobs --needs needs.json > jobs.json   # results from CI jobs
+trew report --results results.json --results jobs.json   # one row per rule, failing rows first
+trew report --results results.json --results jobs.json --out compliance.json   # also write the report
 ```
 
 A result of `pass` is `within` in the report, `fail` is `over` and
@@ -163,6 +168,20 @@ a build artifact.
 
 To fail a pull request on a failing rule, run
 `trew report --results ... --gate` there.
+
+A `[[job]]` names a CI job by its id in the workflow and the rules and
+suite cases its result judges. `trew results from-jobs --needs <file>`
+reads GitHub Actions' `toJSON(needs)` and prints the results file of
+those rules and cases: `success` passes, `failure` fails, and
+`cancelled`, `skipped` or `abandoned` is `not_run` with the code
+`trew::lanes::<result>`. It exits with 1 when `needs` cannot be read,
+is not an object of results or holds more than 16 MiB, holds a job with
+no `[[job]]`, lacks a job that a `[[job]]` names, names a job twice or
+holds an unknown result. trew's reusable
+[compliance.yml](.github/workflows/compliance.yml) runs it when the
+caller passes `needs: ${{ toJSON(needs) }}`; its header shows the
+caller's job. [jobs.md](docs/standards-toml/jobs.md) lists every
+refusal, and `[[job]]` needs trew 0.8.0 or newer.
 
 compliance-site's config names the workflow, the artifact and the branch
 it fetches the report from. The report's `repository` and `set` must

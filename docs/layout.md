@@ -14,8 +14,8 @@ trew's standards.toml declares this layout in its `[layout]` table, and
 `max_words` is 1200. `trew validate` warns about a Markdown file in these
 folders past 80% of it, 960 words, and trew's tests fail on that warning.
 The next step for such a file is a folder of the same name with an
-`index.md`: `docs/guide.md` becomes `docs/guide/index.md`, with its parts
-as files beside it.
+`index.md`, as `docs/guide.md` became `docs/guide/index.md`, with its
+parts as files beside it.
 
 A plan near the limit is trimmed, or continued in a new plan file in
 `docs/plans/`. It never becomes a folder, because the change that tracks
