@@ -134,9 +134,9 @@ them. Past 10 MB, the next run keeps the newest 5 MB.
 `trew self usage`, `trew self runs list`, `trew self runs export` and
 `trew self figures list` read the log back.
 
-`TREW_USAGE_LOG=off` turns the log off, and so does any value other than
-`1`, `on`, `true` or `yes`. trew then writes no line and creates no
-folder.
+`TREW_USAGE_LOG=off` turns the log off, and so does any non-empty value
+other than `1`, `on`, `true` or `yes`, in any letter case. trew then
+writes no line and creates no folder.
 
 ## Limits
 

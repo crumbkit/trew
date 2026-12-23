@@ -51,32 +51,74 @@ fn one_run_leaves_exactly_one_line_in_trews_usage_log() {
     assert_eq!(line["exit"], 0, "{line:#}");
 }
 
+/// The variables that each run of the planted test is given, each holding
+/// `PLANTED`. Two fields of a line copy an environment value on purpose,
+/// and these plants are values those fields refuse: `program` holds
+/// TREW_PROGRAM only when it is a valid program name (1 to 32 lower-case
+/// letters, digits, `-` and `_`), so the upper-case `PLANTED` is refused,
+/// and `trace` and `parent` hold the trace id and parent span id of a valid
+/// TRACEPARENT, so the malformed one here is refused.
+const PLANTED_VARIABLES: [(&str, &str); 4] = [
+    ("PLANTED_UNRELATED", "PLANTED"),
+    ("TRACESTATE", "vendor=PLANTED"),
+    ("TREW_PROGRAM", "PLANTED"),
+    ("TRACEPARENT", "00-PLANTED-PLANTED-01"),
+];
+
+/// The command lines of the planted test: values as positional words, as
+/// separate flag values, and as `--flag=PLANTED` for each flag of trew's
+/// commands that takes a value.
+const PLANTED_RUNS: [&[&str]; 19] = [
+    &[
+        "report",
+        "--results",
+        "PLANTED-results.json",
+        "--out",
+        "PLANTED-out.json",
+    ],
+    &["report", "--results=PLANTED-results.json"],
+    &["report", "--out=PLANTED-out.json"],
+    &["schemas", "show", "PLANTED/schema"],
+    &["schemas", "list", "--limit=PLANTED"],
+    &["commands", "list", "--limit=PLANTED"],
+    &["list", "--limit", "PLANTED"],
+    &["list", "--limit=PLANTED"],
+    &["list", "--fields=PLANTED"],
+    &["self", "usage", "--since=PLANTED"],
+    &["self", "usage", "--log=PLANTED-log"],
+    &["self", "usage", "--exclude-program=PLANTED"],
+    &["self", "figures", "list", "--context=PLANTED"],
+    &["self", "figures", "list", "--limit=PLANTED"],
+    &["self", "runs", "list", "--context=PLANTED"],
+    &["self", "runs", "list", "--since=PLANTED"],
+    &["self", "runs", "export", "--after=PLANTED"],
+    &["self", "runs", "export", "--log=PLANTED-log"],
+    &["validate", "PLANTED-word"],
+];
+
 #[test]
-fn values_planted_in_the_arguments_and_the_directory_never_reach_the_log() {
+fn values_planted_in_the_arguments_the_environment_and_the_directory_never_reach_the_log() {
     let repository = fixture_repository();
     let planted = repository.path().join("PLANTED-folder");
     std::fs::create_dir(&planted).unwrap();
     let state = tempfile::tempdir().unwrap();
-    let runs: [(&Path, &[&str]); 4] = [
-        (
-            repository.path(),
-            &[
-                "report",
-                "--results",
-                "PLANTED-results.json",
-                "--out",
-                "PLANTED-out.json",
-            ],
-        ),
-        (repository.path(), &["schemas", "show", "PLANTED/schema"]),
-        (repository.path(), &["list", "--limit", "PLANTED"]),
-        (&planted, &["validate", "PLANTED-word"]),
-    ];
-    for (dir, args) in runs {
-        run_logged(dir, state.path(), args);
+    for (index, args) in PLANTED_RUNS.iter().enumerate() {
+        // The last run starts in the planted folder.
+        let dir = if index + 1 == PLANTED_RUNS.len() {
+            planted.as_path()
+        } else {
+            repository.path()
+        };
+        let mut command = logged(dir, state.path(), args);
+        command.envs(PLANTED_VARIABLES);
+        command.output().unwrap();
     }
     let text = log_text(state.path());
-    assert_eq!(text.lines().count(), 4, "each run writes one line: {text}");
+    assert_eq!(
+        text.lines().count(),
+        PLANTED_RUNS.len(),
+        "each run writes one line: {text}"
+    );
     assert!(
         !text.contains("PLANTED"),
         "the log holds a value a run was given: {text}"
