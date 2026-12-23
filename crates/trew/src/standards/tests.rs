@@ -227,6 +227,14 @@ fn a_review_of_an_undeclared_rule_is_refused_and_its_twin_of_a_declared_rule_is_
         refusal(&body("local/licence")),
         ("trew::standards::unknown_rule".to_owned(), Some(8))
     );
+    // `trew list` reads the same refused file, so the message must not
+    // send the caller there.
+    let message = read_body(&body("local/licence")).unwrap_err().message;
+    assert!(!message.contains("trew list"), "{message}");
+    assert!(
+        message.contains("by its full name, such as local/readme"),
+        "{message}"
+    );
     let declarations = read_body(&body("local/readme")).unwrap();
     let rule = declarations.rules.first().unwrap();
     assert_eq!(rule.newest_review().unwrap().by, "a");
