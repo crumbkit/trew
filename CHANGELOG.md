@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- A `[[review]]` that names an undeclared rule is refused with
+  `trew::standards::unknown_rule` and a message that says to name the rule
+  by its full name, such as `local/readme`. The message used to tell the
+  caller to name a rule as `trew list` prints it, but `trew list` reads the
+  same refused standards.toml and fails with the same code.
+
 ## 0.6.2
 
 - trew refuses a path of standards.toml, such as a layout folder, an

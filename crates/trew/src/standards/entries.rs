@@ -274,7 +274,7 @@ pub(super) fn apply_reviews(
                 start,
                 "unknown_rule",
                 format!(
-                    "the review names {}, which standards.toml and its adopted files do not declare; name a rule as `trew list` prints it",
+                    "the review names {}, which standards.toml and its adopted files do not declare; name a rule by its full name, such as local/readme for a `[[rule]]` entry or acme-standards/BASE-50 for a rule of an adopted standard",
                     review.rule
                 ),
             ));
