@@ -128,13 +128,14 @@ When a shared rule covers the pin:
    `[[adopt]]` table of standards.toml: `file` is the adoption map and
    `index` is the index. A new standards.toml also needs three keys, once
    at the top of the file. `schema` names the format of standards.toml
-   that trew reads, which is `trew/standards/v2`. `repository` is the
+   that trew reads, which is `trew/standards/v3` from trew 0.8.0 and
+   `trew/standards/v2` before it. `repository` is the
    repository's name on the compliance page, such as `acme/widgets`.
    `set` is the standards set the compliance page compares the repository
    against, which is `crumbkit/standards` for crumbkit's standards.
 
    ```toml
-   schema = "trew/standards/v2"
+   schema = "trew/standards/v3"
    repository = "acme/widgets"
    set = "crumbkit/standards"
 
@@ -163,7 +164,7 @@ Give a reason that a reader can check, and a link to the decision or
 issue where there is one:
 
 ```toml
-schema = "trew/standards/v2"
+schema = "trew/standards/v3"
 
 [[opt_out]]                 # the rule applies, and the repository chooses not to meet it
 rule = "rust-standards/LIB-7"
@@ -175,7 +176,8 @@ rule = "rust-standards/BASE-24"
 reason = "The code holds no secrets."
 ```
 
-Both tables need `schema = "trew/standards/v2"` and trew 0.5.0 or newer.
+Both tables need `schema = "trew/standards/v2"` or `"trew/standards/v3"`,
+and trew 0.5.0 or newer.
 A repository that calls trew's compliance.yml moves it to the tag v0.5.0
 or newer in the same pull request. `rule` is `<standard>/<id>`, and it
 must be a rule of an adopted profile that no `[[binding]]` names.
@@ -228,7 +230,66 @@ saying in words how it is checked. The step is done when the pin is
 declared once, and a shared proposal exists for every pin that two
 repositories of the group share.
 
-### 6. Check and report
+### 6. Report the results of CI jobs
+
+A pin that a CI job checks, such as "the test suite passes", needs no
+script to write its result. Declare the rule, or bind the shared rule,
+and add a `[[job]]` to standards.toml. `name` is the job's id in the
+workflow, and `judges` lists the full name of each rule and suite case
+that the job's result judges:
+
+```toml
+[[rule]]
+id = "tests"
+text = "The test suite passes."
+check = "the lane job of .github/workflows/ci.yml"
+
+[[job]]
+name = "lane"
+judges = ["local/tests"]
+```
+
+`[[job]]` needs `schema = "trew/standards/v3"` and trew 0.8.0 or newer.
+`trew validate` refuses an id in `judges` that is neither a declared rule
+nor a suite case (`trew::standards::unknown_rule`). It refuses an id
+listed twice, a name that is not a job id, and a rule with a version pin,
+a word limit, a Dependabot check or a secrets check, which trew judges
+itself (`trew::standards::invalid`). It refuses two entries with one name
+(`trew::standards::duplicate_id`).
+
+The job that runs trew lists the jobs in its `needs`, runs whatever their
+results are, and passes GitHub's `needs` document whole to trew's
+compliance.yml at the commit of the tag v0.8.0 or of a newer one:
+
+```yaml
+compliance:
+  needs: [lane]
+  if: ${{ !cancelled() }}
+  permissions:
+    contents: read
+  uses: crumbkit/trew/.github/workflows/compliance.yml@<commit>
+  with:
+    needs: ${{ toJSON(needs) }}
+```
+
+The workflow runs `trew results from-jobs --needs <file>`, which turns
+each job's result into a result for each id the job's `[[job]]` judges.
+`success` is `pass` and `failure` is `fail`. `cancelled`, `skipped` and
+`abandoned` are `not_run` with the code `trew::lanes::<result>`, such as
+`trew::lanes::cancelled`. The command exits with 1, and the compliance
+job fails, when `needs` names a job that no `[[job]]` names
+(`trew::jobs::unknown_job`), lacks a job that a `[[job]]` names
+(`trew::jobs::missing_job`), names a job twice
+(`trew::jobs::duplicate_job`) or holds an unknown result
+(`trew::jobs::unknown_result`). So add the `[[job]]` in the same change
+that adds a job to `needs`. A repository that wrote these results with a
+script of its own, such as a copied compliance-results.sh, deletes the
+script in that change.
+
+The step is done when `trew validate` passes and every job in `needs`
+has a `[[job]]`.
+
+### 7. Check and report
 
 ```sh
 trew validate
@@ -239,7 +300,8 @@ trew report --results results.json --gate
 
 `trew validate` lints standards.toml and every file it adopts. A pin that
 trew does not judge itself needs a result in a `trew/results/v1` file that
-the repository's script writes; a rule with neither a result nor a review
+the repository's script writes, or that `trew results from-jobs` writes
+from the jobs of step 6; a rule with neither a result nor a review
 reports `no_run`. `--gate` exits with 1 when a rule is `failing` or
 `not_readable`, which is what a pull request check runs. The step is done
 when `trew report` shows every pin, and none is `no_run` without a reason
@@ -254,4 +316,6 @@ you can name.
   docs/standards-toml/.
 - trew's reusable workflow `.github/workflows/compliance.yml` runs
   `trew validate` and `trew report` in CI; `gate: true` fails a pull
-  request on a failing pin.
+  request on a failing pin, and `needs` reports the results of CI jobs.
+- docs/standards-toml/jobs.md in crumbkit/trew describes `[[job]]` and
+  every refusal of `trew results from-jobs`.

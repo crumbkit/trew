@@ -1,14 +1,16 @@
-//! What docs/guide.md shows a team: its standards.toml example validates,
-//! and examples/results.sh writes a results file that the results schema
-//! and `trew report` accept. Each test has a twin that is refused or
+//! What the guide in docs/guide/ shows a team: its standards.toml example
+//! validates, examples/results.sh writes a results file that the results
+//! schema and `trew report` accept, and its `[[job]]` and `needs` examples
+//! give the results file it shows. Each test has a twin that is refused or
 //! fails.
 
+use std::io::Write as _;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Output, Stdio};
 
 use serde_json::Value;
 
-use crate::support::{assert_exit, clone_of, json_of, repository, trew};
+use crate::support::{assert_exit, clone_of, command, json_of, repository, trew};
 
 /// Returns the path of `relative` from the repository's root.
 fn root_file(relative: &str) -> PathBuf {
@@ -22,9 +24,16 @@ fn root_text(relative: &str) -> String {
     std::fs::read_to_string(root_file(relative)).unwrap()
 }
 
-/// Returns each fenced block of `language` in docs/guide.md, in order.
+/// The guide's parts, in the order a reader takes them.
+const GUIDE_PARTS: [&str; 3] = [
+    "docs/guide/index.md",
+    "docs/guide/results.md",
+    "docs/guide/jobs.md",
+];
+
+/// Returns each fenced block of `language` in the guide's parts, in order.
 fn guide_blocks(language: &str) -> Vec<String> {
-    let guide = root_text("docs/guide.md");
+    let guide: String = GUIDE_PARTS.iter().map(|part| root_text(part)).collect();
     let fence = format!("```{language}\n");
     let mut blocks = Vec::new();
     let mut rest = guide.as_str();
@@ -37,20 +46,20 @@ fn guide_blocks(language: &str) -> Vec<String> {
     blocks
 }
 
-/// Returns the first fenced block of `language` in docs/guide.md that
-/// starts with `first_line`.
+/// Returns the first fenced block of `language` in the guide that starts
+/// with `first_line`.
 fn guide_block(language: &str, first_line: &str) -> String {
     guide_blocks(language)
         .into_iter()
         .find(|block| block.starts_with(first_line))
         .unwrap_or_else(|| {
-            panic!("docs/guide.md has no {language} block that starts with {first_line:?}")
+            panic!("the guide has no {language} block that starts with {first_line:?}")
         })
 }
 
 /// The guide's standards.toml example.
 fn guide_standards() -> String {
-    guide_block("toml", "schema = \"trew/standards/v2\"")
+    guide_block("toml", "schema = \"trew/standards/v3\"")
 }
 
 /// The smallest adoption map, as the guide shows it.
@@ -281,4 +290,94 @@ fn without_a_readme_the_script_reports_the_readme_rule_as_failing() {
     let rows = json_of(&output);
     assert_eq!(state_of(&rows, "local/readme"), "failing");
     assert_eq!(state_of(&rows, "local/licence"), "current");
+}
+
+/// The guide's `[[rule]]` and `[[job]]` of the `lane` job.
+fn guide_job() -> String {
+    guide_block("toml", "[[rule]]\nid = \"tests\"")
+}
+
+/// The guide's `needs` document.
+fn guide_needs() -> String {
+    guide_block("json", "{\"lane\"")
+}
+
+/// The results file the guide shows `trew results from-jobs` printing.
+fn guide_from_jobs_results() -> Value {
+    serde_json::from_str(&guide_block(
+        "json",
+        "{\n  \"schema\": \"trew/results/v1\",\n  \"rules\": [\n    {\"id\": \"local/tests\"",
+    ))
+    .unwrap()
+}
+
+/// A repository with the guide's standards.toml example of the schema
+/// `schema`, the guide's `[[rule]]` and `[[job]]` entries appended, and
+/// its layout folders, adoption map and index.
+fn job_repository(schema: &str) -> tempfile::TempDir {
+    let standards = format!("{}\n{}", guide_standards(), guide_job()).replace(
+        "schema = \"trew/standards/v3\"",
+        &format!("schema = \"{schema}\""),
+    );
+    let map = guide_adoption_map();
+    let index = guide_index();
+    repository(&[
+        ("standards.toml", standards.as_str()),
+        ("acme-standards.toml", map.as_str()),
+        ("standards/acme-standards.toml", index.as_str()),
+        ("docs/plans/README.md", "plans\n"),
+        ("docs/adr/README.md", "decisions\n"),
+    ])
+}
+
+/// Runs `trew results from-jobs --needs -` in `dir` with `needs` on its
+/// standard input.
+fn from_jobs(dir: &Path, needs: &str) -> Output {
+    let mut child = command(dir, &["results", "from-jobs", "--needs", "-"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(needs.as_bytes())
+        .unwrap();
+    child.wait_with_output().unwrap()
+}
+
+#[test]
+fn the_guides_job_example_validates_in_a_v3_file() {
+    let dir = job_repository("trew/standards/v3");
+    let output = trew(dir.path(), &["validate"]);
+    assert_exit(&output, 0);
+}
+
+#[test]
+fn the_guides_job_example_in_a_v2_file_is_refused() {
+    let dir = job_repository("trew/standards/v2");
+    let output = trew(dir.path(), &["validate"]);
+    assert_exit(&output, 1);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("trew::standards::invalid"), "{stderr}");
+}
+
+#[test]
+fn the_guides_needs_document_gives_the_results_the_guide_shows() {
+    let dir = job_repository("trew/standards/v3");
+    let output = from_jobs(dir.path(), &guide_needs());
+    assert_exit(&output, 0);
+    assert_eq!(json_of(&output), guide_from_jobs_results());
+}
+
+#[test]
+fn the_guides_needs_document_without_its_job_is_refused_as_missing_job() {
+    let dir = job_repository("trew/standards/v3");
+    let output = from_jobs(dir.path(), "{}");
+    assert_exit(&output, 1);
+    assert!(output.stdout.is_empty());
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("trew::jobs::missing_job"), "{stderr}");
 }

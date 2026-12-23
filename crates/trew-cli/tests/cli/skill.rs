@@ -4,11 +4,15 @@
 //! names no standard itself: the standard's name comes from the adopted
 //! file and the pin's file from the binding. The index stands in for the
 //! one `scripts/write-index` writes, with one rule and its pin. Step 5's
-//! local pin, read the same way, is judged from standards.toml alone.
+//! local pin, read the same way, is judged from standards.toml alone, and
+//! step 6's `[[job]]` turns a job's result into its rule's result.
 
 use std::path::Path;
 
-use crate::support::{assert_exit, repository, trew};
+use std::io::Write as _;
+use std::process::Stdio;
+
+use crate::support::{assert_exit, command, json_of, repository, trew};
 
 /// What step 3 of the skill shows: the adoption map's binding and the
 /// standards.toml that adopts the map.
@@ -145,11 +149,59 @@ fn the_skills_step_five_local_pin_is_current_from_standards_toml_alone() {
     let rule = entry["rule"].as_str().unwrap();
     let file = entry["file"].as_str().unwrap();
     let standards = format!(
-        "schema = \"trew/standards/v2\"\nrepository = \"acme/widgets\"\nset = \"crumbkit/standards\"\n\n{local}"
+        "schema = \"trew/standards/v3\"\nrepository = \"acme/widgets\"\nset = \"crumbkit/standards\"\n\n{local}"
     );
     let dir = repository(&[("standards.toml", &standards), (file, "1.0.0\n")]);
     let validate = trew(dir.path(), &["validate"]);
     assert_exit(&validate, 0);
     let line = report_line(dir.path(), &format!("{group}/{rule}"));
     assert!(line.starts_with("current"), "{line}");
+}
+
+/// Returns a repository whose standards.toml is a head of `schema` and
+/// step 6's `[[rule]]` and `[[job]]`, with the job's name.
+fn job_adopter(schema: &str) -> (tempfile::TempDir, String) {
+    let [jobs]: [String; 1] = toml_blocks(6)
+        .try_into()
+        .unwrap_or_else(|blocks| panic!("step 6 holds {blocks:?}, not one toml block"));
+    let table: toml::Table = toml::from_str(&jobs).unwrap();
+    let name = first(&table, "job", "name");
+    let standards = format!(
+        "schema = \"{schema}\"\nrepository = \"acme/widgets\"\nset = \"crumbkit/standards\"\n\n{jobs}"
+    );
+    (repository(&[("standards.toml", &standards)]), name)
+}
+
+#[test]
+fn the_skills_step_six_job_turns_its_jobs_failure_into_its_rules_failure() {
+    let (dir, name) = job_adopter("trew/standards/v3");
+    let validate = trew(dir.path(), &["validate"]);
+    assert_exit(&validate, 0);
+    let mut child = command(dir.path(), &["results", "from-jobs", "--needs", "-"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let needs = format!("{{\"{name}\": {{\"result\": \"failure\", \"outputs\": {{}}}}}}");
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(needs.as_bytes())
+        .unwrap();
+    let output = child.wait_with_output().unwrap();
+    assert_exit(&output, 0);
+    let rules = &json_of(&output)["rules"];
+    assert_eq!(rules[0]["id"], "local/tests", "{rules:#}");
+    assert_eq!(rules[0]["result"], "fail", "{rules:#}");
+}
+
+#[test]
+fn the_skills_step_six_job_in_a_v2_file_is_refused() {
+    let (dir, _) = job_adopter("trew/standards/v2");
+    let validate = trew(dir.path(), &["validate"]);
+    assert_exit(&validate, 1);
+    let stderr = String::from_utf8_lossy(&validate.stderr);
+    assert!(stderr.contains("trew::standards::invalid"), "{stderr}");
 }

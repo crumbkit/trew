@@ -26,6 +26,17 @@
   `toJSON(needs)`, and reports with the results `trew results from-jobs`
   writes from it. It reaches the shell only through an environment
   variable. It needs the commit of the tag v0.8.0 or of a newer one.
+- The starter standards.toml that trew prints when a repository has none
+  now writes `trew/standards/v3`.
+- The agent skill, README.md and the guide describe
+  `trew/standards/v3`, `[[job]]` and its refusals, and
+  `trew results from-jobs --needs <file>`, with its results, its
+  `trew::lanes::<result>` code and its refusals. They also show how a
+  caller passes `needs: ${{ toJSON(needs) }}` to compliance.yml. The
+  skill's new step 6 tells an agent to delete a copied
+  compliance-results.sh once `[[job]]` entries replace it. The guide is
+  now a folder: docs/guide/index.md, with results.md and the new jobs.md
+  beside it.
 
 ## 0.7.0
 
