@@ -133,7 +133,7 @@ fn cargo_metadata(extra: &[&str]) -> serde_json::Value {
     serde_json::from_slice(&output.stdout).unwrap()
 }
 
-/// The crumbkit crates that have a profile at crumbkit 0.8.1. A crumbkit
+/// The crumbkit crates that have a profile at crumbkit 0.9.0. A crumbkit
 /// crate outside this list has no rules for trew to adopt.
 const PROFILED_CRATES: [&str; 5] = [
     "crumbkit",
