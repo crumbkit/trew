@@ -71,8 +71,8 @@ note = "trew releases one binary, `trew`, whose main starts crumbkit-usage's log
 [[binding]]
 rule = "KIT-9"
 owners = ["crates/trew/src/git.rs"]
-checks = ["check_process_starts, through crumbkit_test::conventions! in crates/trew-cli/tests/conventions.rs, which reads the source under crates/trew-cli/src"]
-note = "git.rs runs git, the one child trew starts, through crumbkit_process::run with a 30-second deadline. trew-cli starts no child. The check does not read the trew package, where git.rs is."
+checks = ["check_process_starts in crates/trew-cli/tests/conventions.rs, which reads the source under crates/trew-cli/src through crumbkit_test::conventions! and the source under crates/trew/src, where git.rs is, through the test the_trew_package_starts_each_child_through_crumbkit_process"]
+note = "git.rs runs git, the one child trew starts, through crumbkit_process::run with a 30-second deadline. trew-cli starts no child. The check reads the source of both packages, so it fails if git.rs builds its RunOptions without a deadline, or starts a child outside crumbkit_process::run without a marked reason."
 
 [[binding]]
 rule = "KIT-DUR-1"

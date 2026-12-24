@@ -242,6 +242,14 @@ const SUITE: Suite<'_> = Suite::new(|| (Cli::command(), TOOL))
 
 crumbkit_test::conventions!(SUITE);
 
+/// `conventions!` checks the process starts of trew-cli's own source, which
+/// starts no child. trew's one child, git, starts in the trew package's
+/// git.rs, so this test checks that package's source too (KIT-9).
+#[test]
+fn the_trew_package_starts_each_child_through_crumbkit_process() {
+    crumbkit_test::check_process_starts(concat!(env!("CARGO_MANIFEST_DIR"), "/../trew"));
+}
+
 /// The short month names that crumbkit-usage prints in a day such as
 /// `16 Dec`.
 const MONTHS: [&str; 12] = [

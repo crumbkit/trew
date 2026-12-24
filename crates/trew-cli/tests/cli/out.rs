@@ -158,6 +158,37 @@ fn a_write_that_fails_leaves_the_earlier_report_and_exits_with_1_and_its_writabl
 }
 
 #[test]
+fn a_failed_out_names_the_given_path_and_the_absolute_path_trew_wrote_to() {
+    let dir = fixture_repository();
+    let output = trew(
+        dir.path(),
+        &[
+            "report",
+            "--results",
+            "results.json",
+            "--json",
+            "--out",
+            "nowhere/compliance.json",
+        ],
+    );
+    assert_exit(&output, 1);
+    let failure = json_of(&output);
+    assert_eq!(failure["code"], "trew::reports::out_failed", "{failure}");
+    let target = dir
+        .path()
+        .canonicalize()
+        .unwrap()
+        .join("nowhere/compliance.json");
+    assert_eq!(
+        failure["fields"],
+        serde_json::json!({
+            "file": "nowhere/compliance.json",
+            "target": target.display().to_string(),
+        })
+    );
+}
+
+#[test]
 fn a_run_outside_git_writes_a_report_whose_commit_is_null() {
     let dir = tempfile::tempdir().unwrap();
     std::fs::write(
