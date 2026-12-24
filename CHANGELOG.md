@@ -2,9 +2,10 @@
 
 ## Unreleased
 
-- The crumbkit crates move to 0.8.1. trew's adoption map and its index
-  name crumbkit 0.8.1, the index is `trew/index/v5`, and the map binds
+- The crumbkit crates move to 0.9.0. trew's adoption map and its index
+  name crumbkit 0.9.0, the index is `trew/index/v5`, and the map binds
   crumbkit's process-start rule, KIT-9, which the `lane` job judges.
+  trew's help, documents, failures and recoveries stay the same.
 - A failure of `trew validate`, `trew list`, `trew report` or `trew results
   from-jobs` that names a file carries it in the JSON field `file`. A
   missing standards.toml also carries the run's directory in `dir`, and a
