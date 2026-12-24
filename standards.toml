@@ -44,7 +44,7 @@ index = "standards/repo-standards.toml"
 # report as the artifact `compliance` (ADR 4). A new lane gets a rule, a
 # case of the suite `gates` and a `[[job]]` here, and a place in the
 # `needs` of the `standards`, `compliance` and `needs-report` jobs. The
-# `lane` job also judges ten crumbkit rules, as the comment above the
+# `lane` job also judges eleven crumbkit rules, as the comment above the
 # reviews says (ADR 8). The advisories check runs in its own workflow,
 # advisories.yml, so it has no rule here.
 [[rule]]
@@ -66,7 +66,7 @@ cases = ["lane", "contract"]
 
 # Each lane job and the rules and cases its result judges. The `lane`
 # job's Clippy and tests check KIT-2, KIT-4, KIT-5, KIT-6, KIT-7, KIT-8,
-# KIT-DUR-1, KIT-DUR-2, KIT-PROC-1 and KIT-USE-2, so its entry gives each of
+# KIT-9, KIT-DUR-1, KIT-DUR-2, KIT-PROC-1 and KIT-USE-2, so its entry gives each of
 # them the `lane` job's result, as it gives `local/lane` (ADR 8).
 [[job]]
 name = "lane"
@@ -78,6 +78,7 @@ judges = [
   "crumbkit/KIT-6",
   "crumbkit/KIT-7",
   "crumbkit/KIT-8",
+  "crumbkit/KIT-9",
   "crumbkit/KIT-DUR-1",
   "crumbkit/KIT-DUR-2",
   "crumbkit/KIT-PROC-1",
