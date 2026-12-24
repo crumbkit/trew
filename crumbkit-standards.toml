@@ -6,7 +6,7 @@
 # together.
 
 schema = "crumbkit/adoption/v1"
-standards = { version = "0.6.16", commit = "b514cabb69a00712cfe6fa0ef389aac39b3ebe06" }
+standards = { version = "0.8.1", commit = "ea450274b8bdad58b55e95a178a93b00dbb3f569" }
 
 # trew-cli names crumbkit and crumbkit-usage, and crumbkit-test as a
 # dev-dependency, which the crumbkit profile covers. trew names
@@ -41,8 +41,8 @@ note = "CliError implements crumbkit's Failure by hand, and each code's area is 
 [[binding]]
 rule = "KIT-4"
 owners = ["crates/trew-cli/tests/golden/conventions/schemas"]
-checks = ["check_schema_goldens, through crumbkit_test::conventions! in crates/trew-cli/tests/conventions.rs"]
-note = "Each document's schema is pinned in a golden file under crates/trew-cli/tests/golden/conventions/schemas. docs/adr/0014-the-report-names-each-adopted-standards-version-under-the-same-id.md gives the dated reason why trew/compliance-report/v1, whose schema refuses unknown fields, gained the optional list `standards` under its id."
+checks = ["check_schema_goldens and check_released_shapes, through crumbkit_test::conventions! in crates/trew-cli/tests/conventions.rs"]
+note = "Each document's schema is pinned in a golden file under crates/trew-cli/tests/golden/conventions/schemas, and crates/trew-cli/tests/released holds the schemas of the last release, v0.9.0, which each later schema may only extend with an optional field. docs/adr/0014-the-report-names-each-adopted-standards-version-under-the-same-id.md gives the dated reason why trew/compliance-report/v1, whose schema refuses unknown fields, gained the optional list `standards` under its id."
 
 [[binding]]
 rule = "KIT-5"
@@ -67,6 +67,12 @@ rule = "KIT-8"
 owners = ["crates/trew-cli/src/main.rs"]
 checks = ["crates/trew-cli/tests/cli/usage.rs runs the built `trew` once with `XDG_STATE_HOME` set to a temporary folder and reads exactly one line from `<folder>/trew/usage.jsonl`"]
 note = "trew releases one binary, `trew`, whose main starts crumbkit-usage's log."
+
+[[binding]]
+rule = "KIT-9"
+owners = ["crates/trew/src/git.rs"]
+checks = ["check_process_starts, through crumbkit_test::conventions! in crates/trew-cli/tests/conventions.rs, which reads the source under crates/trew-cli/src"]
+note = "git.rs runs git, the one child trew starts, through crumbkit_process::run with a 30-second deadline. trew-cli starts no child. The check does not read the trew package, where git.rs is."
 
 [[binding]]
 rule = "KIT-DUR-1"

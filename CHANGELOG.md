@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- The crumbkit crates move to 0.8.1. trew's adoption map and its index
+  name crumbkit 0.8.1, the index is `trew/index/v5`, and the map binds
+  crumbkit's process-start rule, KIT-9, which the `lane` job judges.
+- A failure of `trew validate`, `trew list`, `trew report` or `trew results
+  from-jobs` that names a file carries it in the JSON field `file`. A
+  missing standards.toml also carries the run's directory in `dir`, and a
+  report that `--out` cannot write carries the file it tried to replace in
+  `target`. The text output is unchanged.
+- crates/trew-cli/tests/released holds the schemas of v0.9.0, which the
+  released shape check compares each document's schema with.
+
 ## 0.9.0
 
 - The constants `trew::STANDARDS_SCHEMA` and `trew::STARTER` have named

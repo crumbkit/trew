@@ -20,15 +20,15 @@ use crate::support::{
 const LANES: [&str; 2] = ["lane", "contract"];
 
 /// The rules of crumbkit's standard that the `lane` job's Clippy and tests
-/// check, which its `[[job]]` judges with that job's result, after
-/// `local/lane`.
-const LANE_CRUMBKIT_RULES: [&str; 10] = [
+/// check, which its `[[job]]` judges with that job's result, after `local/lane`.
+const LANE_CRUMBKIT_RULES: [&str; 11] = [
     "crumbkit/KIT-2",
     "crumbkit/KIT-4",
     "crumbkit/KIT-5",
     "crumbkit/KIT-6",
     "crumbkit/KIT-7",
     "crumbkit/KIT-8",
+    "crumbkit/KIT-9",
     "crumbkit/KIT-DUR-1",
     "crumbkit/KIT-DUR-2",
     "crumbkit/KIT-PROC-1",

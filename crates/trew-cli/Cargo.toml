@@ -28,11 +28,14 @@ doc = false
 # report.
 trew = { workspace = true }
 # crumbkit parses the command line and prints every result.
-crumbkit = { version = "0.6.16", default-features = false, features = ["derive"] }
+crumbkit = { version = "0.8.1", default-features = false, features = ["derive"] }
 # crumbkit-usage keeps trew's usage log, one line per run in usage.jsonl
 # under trew's folder of the state directory, and gives the `self` commands
 # that read it back.
-crumbkit-usage = { version = "0.6.16", default-features = false }
+crumbkit-usage = { version = "0.8.1", default-features = false }
+# crumbkit-durable's WriteError names the file that a failed `report --out`
+# tried to replace, which the failure carries in its `target` field.
+crumbkit-durable = { version = "0.8.1", default-features = false }
 # clap's derive API declares the command tree. The binary chooses clap's
 # user-facing features: help, usage lines, error context and suggestions
 # for mistyped commands.
@@ -58,7 +61,7 @@ serde_json = { version = "1.0.151", default-features = false, features = ["std"]
 [dev-dependencies]
 # crumbkit-test holds the command tree, help, failure codes, recoveries,
 # twins and command reference to crumbkit's conventions.
-crumbkit-test = { version = "0.6.16", default-features = false }
+crumbkit-test = { version = "0.8.1", default-features = false }
 # The report test checks the report against the trew/compliance-report/v1
 # schema, which uses draft 2020-12.
 jsonschema = { version = "0.66.1", default-features = false }

@@ -158,7 +158,7 @@ impl fmt::Display for Validated {
 
 /// Reads standards.toml in the run's directory.
 fn standards(environment: &Environment) -> Result<Standards, CliError> {
-    trew::read(&environment.dir).map_err(CliError::Standards)
+    trew::read(&environment.dir).map_err(CliError::reading(&environment.dir))
 }
 
 /// Runs `trew validate`.
