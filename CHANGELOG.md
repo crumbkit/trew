@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- trew's own CI calls compliance.yml of v0.9.0, so trew's report lists the
+  version of each standard it adopts. The skill and the guide name v0.9.0 as
+  the release to pin.
 - The crumbkit crates move to 0.9.0. trew's adoption map and its index
   name crumbkit 0.9.0, the index is `trew/index/v5`, and the map binds
   crumbkit's process-start rule, KIT-9, which the `lane` job judges.
