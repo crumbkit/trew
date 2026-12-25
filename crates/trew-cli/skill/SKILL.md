@@ -268,8 +268,9 @@ itself (`trew::standards::invalid`). It refuses two entries with one name
 
 The job that runs trew lists the jobs in its `needs`, runs whatever their
 results are, and passes GitHub's `needs` document whole to trew's
-compliance.yml at the commit of the tag v0.8.0 or of a newer one. This
-job publishes the report, so it runs only on main, as the header of
+compliance.yml at the commit of the tag v0.9.0 or of a newer one. v0.8.0
+also reads `needs`, but its report lists no standard's version. This job
+publishes the report, so it runs only on main, as the header of
 compliance.yml shows:
 
 ```yaml
