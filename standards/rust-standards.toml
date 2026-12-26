@@ -6,7 +6,7 @@
 schema = "trew/index/v2"
 standard = "rust-standards"
 source = "crumbkit/rust-standards"
-commit = "d7213853f146f375c77d75fd4e7116414db745e3"
+commit = "7ad4ffecb47e47e3f975d8434d66f67a6d9697f6"
 groups_commit = "177cb9c6615183ea607c649c181918b8943abf2e"
 
 [groups]
@@ -45,6 +45,8 @@ groups_commit = "177cb9c6615183ea607c649c181918b8943abf2e"
 "BASE-18" = "dependencies"
 "BASE-19" = "dependencies"
 "BASE-20" = "testing"
+"BASE-59" = "build"
+"BASE-60" = "build"
 "BASE-21" = "size"
 "BASE-22" = "testing"
 "BASE-23" = "dependencies"

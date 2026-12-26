@@ -5,7 +5,7 @@
 # committed index, standards/rust-standards.toml.
 
 schema = "rust-standards/adoption/v1"
-standards = { version = "draft", commit = "d7213853f146f375c77d75fd4e7116414db745e3" }
+standards = { version = "draft", commit = "7ad4ffecb47e47e3f975d8434d66f67a6d9697f6" }
 
 # trew is a library, crates/trew, which reads standards.toml and results
 # files and writes the report, and the `trew` command, crates/trew-cli. It
