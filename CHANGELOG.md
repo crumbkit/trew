@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- trew's rust-standards index is `trew/index/v5` at the same commit, so
+  trew's own report lists every rule of the profiles it adopts, BASE-59 and
+  BASE-60 among them.
 - trew's lane moves to rust-standards 7ad4ffe, whose `debug profile` and
   `rebuild` steps check BASE-59 and BASE-60, and development and test builds
   keep line tables only.
