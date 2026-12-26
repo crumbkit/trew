@@ -9,13 +9,15 @@ use std::collections::BTreeSet;
 use std::ffi::OsStr;
 use std::os::unix::ffi::OsStrExt as _;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::time::{Duration, Instant};
 
-use crumbkit_process::{Capture, Escalation, Outcome, RunOptions, Signal, Status};
+use crumbkit_process::{Escalation, Git, GitOutput, Signal};
 use jiff::Timestamp;
 
 use crate::About;
+
+#[cfg(test)]
+mod tests;
 
 /// The time git has to answer before it is stopped.
 const DEADLINE: Duration = Duration::from_secs(30);
@@ -135,9 +137,12 @@ fn git(root: &Path, args: &[&str]) -> Option<String> {
 ///   module's own code passes; no shell reads them. The one value from a
 ///   file is the name that [`files_named`] puts in a pathspec after `--`.
 /// - Environment: the child inherits trew's whole environment, so git reads
-///   its usual configuration.
-/// - Streams and deadline: standard input is the null device; each stream
-///   is kept up to `limit` bytes; the deadline is 30 seconds.
+///   its usual configuration, plus crumbkit-process's
+///   [`QUIET`](crumbkit_process::QUIET) variables, which make git's and
+///   ssh's password questions fail at once.
+/// - Streams and deadline: standard input is the null device; standard
+///   output is kept up to `limit` bytes and so is the end of standard
+///   error; the deadline is 30 seconds.
 /// - End: crumbkit-process starts git in a process group of its own, sends
 ///   the group SIGTERM at the deadline or the output limit, then SIGKILL
 ///   after two seconds, and reaps it. git only reads, so it leaves nothing
@@ -145,28 +150,31 @@ fn git(root: &Path, args: &[&str]) -> Option<String> {
 ///   so git can outlive trew by up to its 30-second deadline; that is
 ///   accepted because git only reads and then exits.
 fn run(root: &Path, args: &[&str], limit: usize) -> Option<Vec<u8>> {
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "PROC-1: git.rs is the process owner"
-    )]
-    let mut command = Command::new("git");
-    command.arg("-C").arg(root).args(args);
+    output(&settings(root, limit), args)
+}
+
+/// Returns the settings of one run of git in `root` that keeps `limit`
+/// bytes of each stream, with its deadline 30 seconds from now.
+fn settings(root: &Path, limit: usize) -> Git {
     #[expect(
         clippy::disallowed_methods,
         reason = "BASE-5: git.rs owns the deadline of its child"
     )]
     let now = Instant::now();
-    let options = RunOptions::new()
-        .stdout(Capture::whole(limit))
-        .stderr(Capture::whole(limit))
+    Git::new()
+        .dir(root)
+        .stdout_limit(limit)
+        .stderr_limit(limit)
         .deadline(now + DEADLINE)
-        .escalation(Escalation::default().step(Signal::Terminate, TERMINATE_GRACE));
-    let finished = crumbkit_process::run(command, &options).ok()?;
-    match finished.outcome() {
-        Outcome::Ended(Status::Code(0)) => {
-            let (stdout, _) = finished.into_output();
-            Some(stdout.into_bytes())
-        }
-        Outcome::Ended(_) | Outcome::TimedOut | Outcome::Stopped(_) | _ => None,
-    }
+        .escalation(Escalation::default().step(Signal::Terminate, TERMINATE_GRACE))
+}
+
+/// Runs `git` with `args` and returns its standard output when it exited
+/// with 0, or `None` when it could not start, failed, outlived its deadline
+/// or printed past its stdout limit, even when it exited with 0 first.
+fn output(git: &Git, args: &[&str]) -> Option<Vec<u8>> {
+    git.run(args)
+        .ok()
+        .filter(GitOutput::success)
+        .map(|output| output.stdout)
 }

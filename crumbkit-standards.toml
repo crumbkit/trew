@@ -6,7 +6,7 @@
 # together.
 
 schema = "crumbkit/adoption/v1"
-standards = { version = "0.9.0", commit = "1227473298dc32eeee2e0d7819ff1fe0c5f4279c" }
+standards = { version = "0.9.2", commit = "4cc0ece547e1e26ca53d204e1b5733aa7c92192d" }
 
 # trew-cli names crumbkit and crumbkit-usage, and crumbkit-test as a
 # dev-dependency, which the crumbkit profile covers. trew names
@@ -71,8 +71,11 @@ note = "trew releases one binary, `trew`, whose main starts crumbkit-usage's log
 [[binding]]
 rule = "KIT-9"
 owners = ["crates/trew/src/git.rs"]
-checks = ["check_process_starts in crates/trew-cli/tests/conventions.rs, which reads the source under crates/trew-cli/src through crumbkit_test::conventions! and the source under crates/trew/src, where git.rs is, through the test the_trew_package_starts_each_child_through_crumbkit_process"]
-note = "git.rs runs git, the one child trew starts, through crumbkit_process::run with a 30-second deadline. trew-cli starts no child. The check reads the source of both packages, so it fails if git.rs builds its RunOptions without a deadline, or starts a child outside crumbkit_process::run without a marked reason."
+checks = [
+  "check_process_starts in crates/trew-cli/tests/conventions.rs, which reads the source under crates/trew-cli/src through crumbkit_test::conventions! and the source under crates/trew/src, where git.rs is, through the test the_trew_package_starts_each_child_through_crumbkit_process",
+  "the_settings_of_every_run_carry_a_deadline_and_the_limit in crates/trew/src/git/tests.rs",
+]
+note = "git.rs runs git, the one child trew starts, through crumbkit-process's Git runner with a 30-second deadline. trew-cli starts no child. The check reads the source of both packages, so it fails if either starts a child outside crumbkit-process without a marked reason. It cannot see the Git runner's deadline, so the test the_settings_of_every_run_carry_a_deadline_and_the_limit in crates/trew/src/git/tests.rs fails if git.rs sets none."
 
 [[binding]]
 rule = "KIT-DUR-1"
@@ -90,7 +93,7 @@ note = "trew takes no file lock, and clippy.toml refuses one outside crumbkit_du
 rule = "KIT-PROC-1"
 owners = ["crates/trew/src/git.rs"]
 checks = ["the PROC-1 entries of clippy.toml, which also refuse Command::new outside git.rs"]
-note = "git.rs runs git, the one child trew starts, through crumbkit_process::run."
+note = "git.rs runs git, the one child trew starts, through crumbkit-process's Git runner."
 
 [[binding]]
 rule = "KIT-USE-1"
