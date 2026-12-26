@@ -23,7 +23,8 @@ pub struct About {
     pub set: String,
     /// When the run began.
     pub generated: Timestamp,
-    /// The commit `HEAD` names, or `None` outside git.
+    /// The commit `HEAD` names, or `None` outside git or when `git status`
+    /// fails.
     pub commit: Option<String>,
     /// When that commit was made.
     pub committed: Option<Timestamp>,

@@ -36,7 +36,9 @@ const TERMINATE_GRACE: Duration = Duration::from_secs(2);
 impl About {
     /// Returns the facts with the commit that `HEAD` names in `root`, when
     /// it was made and whether a tracked file differs from it. Outside a
-    /// git repository, or without git, the commit stays `None`.
+    /// git repository, without git, or when `git status` fails, the commit
+    /// stays `None`, so a report never calls a tree clean that git did not
+    /// read.
     #[must_use]
     pub fn read_git(mut self, root: &Path) -> Self {
         let commit = git(root, &["rev-parse", "--verify", "HEAD"]).filter(|commit| {
@@ -48,11 +50,13 @@ impl About {
         let Some(commit) = commit else {
             return self;
         };
+        let Some(status) = git(root, &["status", "--porcelain", "--untracked-files=no"]) else {
+            return self;
+        };
         self.committed = git(root, &["log", "-1", "--format=%ct", &commit])
             .and_then(|seconds| seconds.parse::<i64>().ok())
             .and_then(|seconds| Timestamp::from_second(seconds).ok());
-        self.uncommitted = git(root, &["status", "--porcelain", "--untracked-files=no"])
-            .is_some_and(|status| !status.is_empty());
+        self.uncommitted = !status.is_empty();
         self.commit = Some(commit);
         self
     }
