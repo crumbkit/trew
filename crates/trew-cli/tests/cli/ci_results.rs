@@ -35,6 +35,11 @@ const LANE_CRUMBKIT_RULES: [&str; 11] = [
     "crumbkit/KIT-USE-2",
 ];
 
+/// The rules that a ci.yml job outside the lanes checks on each pull
+/// request, which no `[[job]]`, pin, limit or review judges in trew's
+/// report: REPO-12, which the `file-size` job checks.
+const PULL_REQUEST_ONLY_RULES: [&str; 1] = ["repo-standards/REPO-12"];
+
 /// The ci.yml jobs that call trew's compliance.yml with `needs`.
 const CALLERS: [&str; 3] = ["standards", "compliance", "needs-report"];
 
@@ -328,6 +333,7 @@ fn trews_standards_toml_declares_the_rules_its_jobs_judge_and_otherwise_only_pin
         .cloned()
         .chain(pinned_or_limited_rules())
         .chain(reviewed)
+        .chain(PULL_REQUEST_ONLY_RULES.map(str::to_owned))
         .collect();
     expected.sort();
     assert_eq!(declared, expected);
