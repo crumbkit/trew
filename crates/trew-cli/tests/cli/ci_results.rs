@@ -35,6 +35,11 @@ const LANE_CRUMBKIT_RULES: [&str; 11] = [
     "crumbkit/KIT-USE-2",
 ];
 
+/// The rules that a ci.yml job outside the lanes checks on each pull
+/// request, which no `[[job]]`, pin, limit or review judges in trew's
+/// report: REPO-12, which the `file-size` job checks.
+const PULL_REQUEST_ONLY_RULES: [&str; 1] = ["repo-standards/REPO-12"];
+
 /// The ci.yml jobs that call trew's compliance.yml with `needs`.
 const CALLERS: [&str; 3] = ["standards", "compliance", "needs-report"];
 
@@ -328,6 +333,7 @@ fn trews_standards_toml_declares_the_rules_its_jobs_judge_and_otherwise_only_pin
         .cloned()
         .chain(pinned_or_limited_rules())
         .chain(reviewed)
+        .chain(PULL_REQUEST_ONLY_RULES.map(str::to_owned))
         .collect();
     expected.sort();
     assert_eq!(declared, expected);
@@ -629,5 +635,30 @@ fn trew_has_no_copied_compliance_results_script() {
     assert!(
         !root().join("scripts/compliance-results.sh").exists(),
         "trew results from-jobs replaces the script"
+    );
+}
+
+/// REPO-12: the `file-size` job runs crumbkit/standards' file-size.yml on
+/// each pull request. That workflow downloads bin/file-size from the commit
+/// that standards/repo-standards.toml names, so the job pins file-size.yml
+/// at the same commit, and the index lists REPO-12.
+#[test]
+fn the_file_size_job_runs_on_each_pull_request_at_the_index_commit() {
+    let index = std::fs::read_to_string(root().join("standards/repo-standards.toml")).unwrap();
+    let commit = index
+        .lines()
+        .find_map(|line| line.strip_prefix("commit = \""))
+        .and_then(|rest| rest.strip_suffix('"'))
+        .expect("the index names a commit");
+    assert!(
+        index.contains("\n\"REPO-12\" = "),
+        "the index lists REPO-12"
+    );
+    let job = ci_job("file-size");
+    assert_eq!(job["if"], "github.event_name == 'pull_request'");
+    assert_eq!(job["permissions"], json!({"contents": "read"}));
+    assert_eq!(
+        job["uses"],
+        format!("crumbkit/standards/.github/workflows/file-size.yml@{commit}").as_str()
     );
 }

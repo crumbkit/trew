@@ -2,9 +2,12 @@
 
 ## Unreleased
 
-- trew's rust-standards index is `trew/index/v5` at the same commit, so
+- trew's rust-standards index is `trew/index/v5` at rust-standards 7ad4ffe, so
   trew's own report lists every rule of the profiles it adopts, BASE-59 and
   BASE-60 among them.
+- A pull request to trew fails when it adds a source file over 400 lines,
+  takes one past 400, or grows one already over 400 (REPO-12). trew's
+  repo-standards index is `trew/index/v5` at crumbkit/standards b32c7266.
 - trew's lane moves to rust-standards 7ad4ffe, whose `debug profile` and
   `rebuild` steps check BASE-59 and BASE-60, and development and test builds
   keep line tables only.
