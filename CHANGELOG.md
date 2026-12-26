@@ -4,9 +4,9 @@
 
 - The crumbkit crates move to 0.9.2, and trew's adoption map and its
   crumbkit index name 0.9.2. trew runs git through crumbkit-process's Git
-  runner, so git's and ssh's password questions fail at once, and a git
-  listing that passes its output limit counts as failed even when git
-  exited with 0.
+  runner, so most of git's and ssh's password questions fail at once, and
+  git output past its limit counts as failed even when git exited with 0.
+  git takes no index lock, and a flood of standard error no longer stops it.
 - trew's rust-standards index is `trew/index/v5` at rust-standards 7ad4ffe, so
   trew's own report lists every rule of the profiles it adopts, BASE-59 and
   BASE-60 among them.

@@ -73,9 +73,9 @@ rule = "KIT-9"
 owners = ["crates/trew/src/git.rs"]
 checks = [
   "check_process_starts in crates/trew-cli/tests/conventions.rs, which reads the source under crates/trew-cli/src through crumbkit_test::conventions! and the source under crates/trew/src, where git.rs is, through the test the_trew_package_starts_each_child_through_crumbkit_process",
-  "the_settings_of_every_run_carry_a_deadline_and_the_limit in crates/trew/src/git/tests.rs",
+  "the_settings_of_every_run_carry_a_deadline_the_limits_and_no_index_lock in crates/trew/src/git/tests.rs",
 ]
-note = "git.rs runs git, the one child trew starts, through crumbkit-process's Git runner with a 30-second deadline. trew-cli starts no child. The check reads the source of both packages, so it fails if either starts a child outside crumbkit-process without a marked reason. It cannot see the Git runner's deadline, so the test the_settings_of_every_run_carry_a_deadline_and_the_limit in crates/trew/src/git/tests.rs fails if git.rs sets none."
+note = "git.rs runs git, the one child trew starts, through crumbkit-process's Git runner with a 30-second deadline. trew-cli starts no child. The check reads the source of both packages, so it fails if either starts a child outside crumbkit-process without a marked reason. It cannot see the Git runner's deadline, so the test the_settings_of_every_run_carry_a_deadline_the_limits_and_no_index_lock in crates/trew/src/git/tests.rs fails if settings() in git.rs sets none."
 
 [[binding]]
 rule = "KIT-DUR-1"
