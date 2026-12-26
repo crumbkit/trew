@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- trew's lane moves to rust-standards 7ad4ffe, whose `debug profile` and
+  `rebuild` steps check BASE-59 and BASE-60, and development and test builds
+  keep line tables only.
 - trew's own CI calls compliance.yml of v0.9.0, so trew's report lists the
   version of each standard it adopts. The skill and the guide name v0.9.0 as
   the release to pin.
