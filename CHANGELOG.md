@@ -3,7 +3,7 @@
 ## Unreleased
 
 - When `git status` fails, trew's report gives the repository's commit and
-  its time as null, as outside git, and no longer reports the tree as
+  its time as null, as it does outside git, and no longer reports the tree as
   matching the commit.
 - The crumbkit crates move to 0.9.2, and trew's adoption map and its
   crumbkit index name 0.9.2. trew runs git through crumbkit-process's Git

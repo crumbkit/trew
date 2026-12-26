@@ -234,6 +234,7 @@ fn a_run_whose_git_status_fails_writes_a_report_whose_commit_is_null() {
     let report = json_file(&dir.path().join("report.json"));
     assert!(report["repository"]["commit"].is_null(), "{report:#}");
     assert!(report["repository"]["committed"].is_null(), "{report:#}");
+    assert_eq!(report["repository"]["uncommitted"], false, "{report:#}");
 }
 
 #[test]
