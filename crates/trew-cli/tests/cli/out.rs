@@ -212,6 +212,30 @@ fn a_run_inside_git_writes_a_report_with_its_commit() {
     assert!(report["repository"]["committed"].is_string(), "{report:#}");
 }
 
+/// A stand-in git, first on the `PATH`, that fails `git status` and runs
+/// the real git for everything else, so trew can read the commit but not
+/// whether the tree differs from it.
+#[test]
+fn a_run_whose_git_status_fails_writes_a_report_whose_commit_is_null() {
+    let dir = standards(&rule("readme"));
+    let bin = tempfile::tempdir().unwrap();
+    let stand_in = bin.path().join("git");
+    std::fs::write(
+        &stand_in,
+        "#!/bin/sh\nfor arg; do [ \"$arg\" = status ] && exit 128; done\nexec /usr/bin/git \"$@\"\n",
+    )
+    .unwrap();
+    std::fs::set_permissions(&stand_in, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let output = command(dir.path(), &["report", "--out", "report.json"])
+        .env("PATH", format!("{}:/usr/bin:/bin", bin.path().display()))
+        .output()
+        .unwrap();
+    assert_exit(&output, 0);
+    let report = json_file(&dir.path().join("report.json"));
+    assert!(report["repository"]["commit"].is_null(), "{report:#}");
+    assert!(report["repository"]["committed"].is_null(), "{report:#}");
+}
+
 #[test]
 fn the_report_of_the_fixture_repository_matches_its_golden_file() {
     let dir = fixture_repository();
