@@ -3,10 +3,6 @@
 //! the text, build or parse results, judge them and write the report bytes.
 
 #![cfg(test)]
-#![expect(
-    clippy::disallowed_methods,
-    reason = "the tests write their fixture repositories"
-)]
 
 use std::path::Path;
 

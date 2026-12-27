@@ -27,10 +27,6 @@ fn read_with(head: &str, body: &str, map: &str, index: &str) -> Result<Standards
         ("r.toml", map.to_owned()),
         ("r-index.toml", index.to_owned()),
     ] {
-        #[expect(
-            clippy::disallowed_methods,
-            reason = "the test writes its fixture files"
-        )]
         std::fs::write(dir.path().join(path), text).unwrap();
     }
     read(dir.path())

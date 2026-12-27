@@ -8,10 +8,6 @@
 //! and .config/nextest.toml leaves this test binary out of a plain run.
 
 #![cfg(test)]
-#![expect(
-    clippy::disallowed_methods,
-    reason = "the test starts trew, git and compliance-site, and writes fixture files"
-)]
 
 #[path = "cli/support.rs"]
 #[expect(dead_code, reason = "the CLI tests use the rest of the helpers")]

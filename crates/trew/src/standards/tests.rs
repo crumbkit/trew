@@ -14,10 +14,6 @@ fn read_files(files: &[(&str, &str)]) -> Result<Standards, StandardsError> {
     for (path, text) in files {
         let path = dir.path().join(path);
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-        #[expect(
-            clippy::disallowed_methods,
-            reason = "the test writes its fixture files"
-        )]
         std::fs::write(path, text).unwrap();
     }
     read(dir.path())
@@ -395,10 +391,6 @@ fn sizes(files: &[(&str, &str)]) -> Vec<(String, usize)> {
     for (path, text) in &files {
         let path = dir.path().join(path);
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-        #[expect(
-            clippy::disallowed_methods,
-            reason = "the test writes its fixture files"
-        )]
         std::fs::write(path, text).unwrap();
     }
     let layout = read(dir.path()).unwrap().layout.unwrap();
@@ -451,10 +443,6 @@ const MAP: &str = "schema = \"example-standards/adoption/v1\"\n[[binding]]\nrule
 fn an_adopted_file_with_an_absolute_path_is_refused_as_outside_and_its_relative_twin_is_read() {
     let outside = tempfile::tempdir().unwrap();
     let map = outside.path().join("example-standards.toml");
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "the test writes its fixture files"
-    )]
     std::fs::write(&map, MAP).unwrap();
     let body = format!("[[adopt]]\nfile = {:?}\n", map.display().to_string());
     assert_eq!(
@@ -491,24 +479,12 @@ fn an_adopted_file_with_a_parent_component_is_refused_as_outside_even_when_it_co
 #[test]
 fn an_adopted_file_behind_a_link_that_leaves_the_root_is_refused_and_a_link_inside_is_read() {
     let outside = tempfile::tempdir().unwrap();
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "the test writes its fixture files"
-    )]
     std::fs::write(outside.path().join("example-standards.toml"), MAP).unwrap();
     let dir = tempfile::tempdir().unwrap();
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "the test writes its fixture files"
-    )]
     std::fs::write(dir.path().join("inside.toml"), MAP).unwrap();
     std::os::unix::fs::symlink(outside.path(), dir.path().join("shared")).unwrap();
     std::os::unix::fs::symlink("inside.toml", dir.path().join("linked.toml")).unwrap();
     let write = |file: &str| {
-        #[expect(
-            clippy::disallowed_methods,
-            reason = "the test writes its fixture files"
-        )]
         std::fs::write(
             dir.path().join("standards.toml"),
             format!("{HEAD}[[adopt]]\nfile = \"{file}\"\n"),

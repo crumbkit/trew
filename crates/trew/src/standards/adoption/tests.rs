@@ -7,7 +7,6 @@ use crate::Rule;
 fn fixture() -> Vec<Rule> {
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("tests/fixtures/adoption/example-standards.toml");
-    #[expect(clippy::disallowed_methods, reason = "the test reads its fixture file")]
     let text = std::fs::read_to_string(&path).unwrap();
     read("example-standards", &text).unwrap().rules
 }

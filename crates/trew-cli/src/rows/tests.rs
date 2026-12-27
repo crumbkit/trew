@@ -59,10 +59,6 @@ fn review(on: Option<Date>, days_left: Option<i64>) -> Basis {
 /// Returns empty standards with the group `local`.
 fn standards() -> trew::Standards {
     let dir = tempfile::tempdir().unwrap();
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "the test writes its fixture file"
-    )]
     std::fs::write(
         dir.path().join("standards.toml"),
         "schema = \"trew/standards/v1\"\nrepository = \"acme/widgets\"\nset = \"acme/standards\"\n",

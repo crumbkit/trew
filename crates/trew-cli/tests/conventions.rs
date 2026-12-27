@@ -308,10 +308,6 @@ fn names_a_day_finds_a_day_and_month_and_nothing_else() {
 /// byte for byte on every run, so a golden that names a day, such as the
 /// first day of `self usage`'s 7-day window, fails once that day moves.
 #[test]
-#[expect(
-    clippy::disallowed_methods,
-    reason = "the test reads the checked-in example goldens"
-)]
 fn no_example_golden_names_a_calendar_day() {
     let dir = std::path::Path::new("tests/golden/conventions/examples");
     let mut dated = Vec::new();

@@ -36,10 +36,6 @@ fn standards() -> Standards {
 fn read(files: &[(&str, &[u8])]) -> Result<Supplied, ResultsError> {
     let dir = tempfile::tempdir().unwrap();
     for (name, bytes) in files {
-        #[expect(
-            clippy::disallowed_methods,
-            reason = "the test writes its fixture files"
-        )]
         std::fs::write(dir.path().join(name), bytes).unwrap();
     }
     let names: Vec<PathBuf> = files.iter().map(|(name, _)| PathBuf::from(name)).collect();
