@@ -195,7 +195,7 @@ pub const TOOL: Tool = Tool::new().help(
                 .examples(&[
                     Example::new(
                         &["--results", "results.json"],
-                        "Print one row per rule from a script's results, failing rows first",
+                        "Print the rules that need attention in a script's results, failing rows first",
                     ),
                     Example::new(
                         &["--results", "results.json", "--out", "compliance.json"],

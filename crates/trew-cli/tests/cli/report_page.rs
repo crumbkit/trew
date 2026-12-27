@@ -129,6 +129,16 @@ fn report_text_of_30_failing_rules_prints_17_of_them() {
 }
 
 #[test]
+fn report_text_with_a_typed_limit_of_1000_prints_17_rows_as_its_default_does() {
+    let dir = twenty_five_rules();
+    let output = report(dir.path(), &["--limit", "1000"]);
+    assert_exit(&output, 0);
+    assert_eq!(printed(&output).len(), 19);
+    let output = report(dir.path(), &["--limit", "999"]);
+    assert_eq!(printed(&output).len(), 27);
+}
+
+#[test]
 fn report_text_of_current_rules_prints_the_summary_alone_and_a_count_line_of_0() {
     let dir = repository(&[
         (

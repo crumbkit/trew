@@ -39,7 +39,7 @@ Options:
 
 Examples:
   trew report --results results.json
-          Print one row per rule from a script's results, failing rows first
+          Print the rules that need attention in a script's results, failing rows first
 
   trew report --results results.json --out compliance.json
           Also write the trew/compliance-report/v1 document that compliance-site builds its page from

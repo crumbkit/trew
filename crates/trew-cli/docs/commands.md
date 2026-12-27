@@ -83,7 +83,7 @@ Turn results files into one row per rule, failing rows first, and write the comp
 
 ### Examples
 
-Print one row per rule from a script's results, failing rows first.
+Print the rules that need attention in a script's results, failing rows first.
 
 ```sh
 trew report --results results.json
