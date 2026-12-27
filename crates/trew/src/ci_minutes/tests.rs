@@ -153,7 +153,15 @@ fn the_median_takes_only_the_newest_counted_commits() {
         .map(|n| {
             // The five oldest commits take 100 minutes, the rest 10.
             let length = if n < 5 { 100 } else { 10 };
-            job("test", "feature", &format!("c{n}"), (u64::from(n), 1), n * 30, length, "success")
+            job(
+                "test",
+                "feature",
+                &format!("c{n}"),
+                (u64::from(n), 1),
+                n * 30,
+                length,
+                "success",
+            )
         })
         .collect();
     let minutes = counted(&lines, "main", &["test"]);

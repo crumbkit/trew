@@ -1,0 +1,4 @@
+median: 60.0 minutes over 1 commits
+COMMIT  BRANCH   MINUTES  RERUN_MINUTES  COUNTED
+b2      feature  60.0     30.0           false
+a1      feature  60.0     0.0            true

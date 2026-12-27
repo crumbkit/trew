@@ -6,6 +6,8 @@
 
 #[path = "cli/ci_cost.rs"]
 mod ci_cost;
+#[path = "cli/ci_minutes.rs"]
+mod ci_minutes;
 #[path = "cli/ci_results.rs"]
 mod ci_results;
 #[path = "cli/commands.rs"]

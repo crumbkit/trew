@@ -282,7 +282,9 @@ pub(crate) fn open_records(
     if size > CI_JOBS_MAX_BYTES {
         return Err(too_large());
     }
-    Ok(BufReader::new(crate::files::open(&path).map_err(unreadable)?))
+    Ok(BufReader::new(
+        crate::files::open(&path).map_err(unreadable)?,
+    ))
 }
 
 /// Returns the refusal of job records past [`CI_JOBS_MAX_BYTES`].

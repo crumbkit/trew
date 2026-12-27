@@ -111,7 +111,10 @@ struct Gathering {
 /// # Errors
 ///
 /// Returns the errors of [`crate::ci_cost`].
-pub fn ci_minutes(reader: impl BufRead, options: &MinutesOptions) -> Result<CiMinutes, CiJobsError> {
+pub fn ci_minutes(
+    reader: impl BufRead,
+    options: &MinutesOptions,
+) -> Result<CiMinutes, CiJobsError> {
     let mut commits: BTreeMap<(String, String), Gathering> = BTreeMap::new();
     let mut running = 0;
     each_record(reader, |record: JobRecord| {
@@ -136,7 +139,11 @@ pub fn ci_minutes(reader: impl BufRead, options: &MinutesOptions) -> Result<CiMi
         }
         if let (Some((_, completed)), Some(started)) = (done, record.started_at) {
             let run = u64::try_from(completed.as_second() - started.as_second()).unwrap_or(0);
-            let total = if first { &mut commit.seconds } else { &mut commit.rerun_seconds };
+            let total = if first {
+                &mut commit.seconds
+            } else {
+                &mut commit.rerun_seconds
+            };
             *total = total.saturating_add(run);
         }
     })?;
@@ -154,7 +161,11 @@ pub fn ci_minutes(reader: impl BufRead, options: &MinutesOptions) -> Result<CiMi
             rerun_seconds: gathered.rerun_seconds,
         })
         .collect();
-    commits.sort_by(|a, b| b.started.cmp(&a.started).then_with(|| a.commit.cmp(&b.commit)));
+    commits.sort_by(|a, b| {
+        b.started
+            .cmp(&a.started)
+            .then_with(|| a.commit.cmp(&b.commit))
+    });
     let mut counted: Vec<u64> = commits
         .iter()
         .filter(|commit| commit.counted)

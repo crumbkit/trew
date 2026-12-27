@@ -193,8 +193,8 @@ const TOO_LARGE: &str = "It needs a results file over 16 MiB, which the fixture 
 /// The reason that oversized job records have no start here.
 const JOBS_TOO_LARGE: &str = "It needs job records over 64 MiB, which the fixture does not carry; tests/cli/ci_cost.rs writes a file one byte past the limit.";
 
-/// The reason that `--exclude` takes no commas.
-const JOB_NAMES: &str = "GitHub job names hold commas, such as test (ubuntu, stable), so each --exclude names one whole check.";
+/// The reason that `--exclude` and `--check` take no commas.
+const JOB_NAMES: &str = "GitHub job names hold commas, such as test (ubuntu, stable), so each --exclude or --check names one whole check.";
 
 /// The codes that no start of this suite provokes.
 const UNPROVOKED: &[Unprovoked<'_>] = &[
@@ -232,6 +232,7 @@ const ALLOW: &[Allow] = &[
     Allow::untwinned(NO_STANDARDS, NO_STANDARDS_FILE),
     Allow::new(Rule::RowsWhole, "report", REPORT_WHOLE),
     Allow::option(Rule::RepeatsAndCommas, "ci cost", "--exclude", JOB_NAMES),
+    Allow::option(Rule::RepeatsAndCommas, "ci minutes", "--check", JOB_NAMES),
     Allow::example("self usage", &[], DATED),
     Allow::example("self usage", &["--since", "1d"], DATED),
     Allow::example("self figures list", &[], DATED),
@@ -259,8 +260,9 @@ const SUITE: Suite<'_> = Suite::new(|| (Cli::command(), TOOL))
     // `self usage` and `self runs export` are crumbkit-usage's commands,
     // mounted at the paths crumbkit fixes for them.
     // `from-jobs` names the source of the results file it writes, and
-    // `cost` the measure that `ci cost` prints.
-    .verbs(&["usage", "export", "from-jobs", "cost"])
+    // `cost` and `minutes` the measures that `ci cost` and `ci minutes`
+    // print.
+    .verbs(&["usage", "export", "from-jobs", "cost", "minutes"])
     .goldens("tests/golden/conventions")
     .examples(EXAMPLES)
     .recoveries(RECOVERIES)

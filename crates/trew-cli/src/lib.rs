@@ -1,5 +1,5 @@
 //! trew's command line: `trew validate`, `trew list`, `trew report`,
-//! `trew results from-jobs` and `trew ci cost`, with the `self` commands
+//! `trew results from-jobs`, `trew ci cost` and `trew ci minutes`, with the `self` commands
 //! that read trew's usage log, built on crumbkit.
 //! `main.rs` starts the usage log, reads the process's arguments,
 //! directory, clock and environment once and calls [`run_from`].
@@ -7,6 +7,7 @@
 #![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 
 mod ci_cost;
+mod ci_minutes;
 pub mod codes;
 mod commands;
 mod failure;
@@ -27,6 +28,8 @@ use crumbkit_usage::{SELF_FIGURES_LIST, SELF_RUNS_EXPORT, SELF_RUNS_LIST};
 
 pub use self::ci_cost::CiCostLine;
 use self::ci_cost::{CiCommand, TREW_CI_COST};
+use self::ci_minutes::TREW_CI_MINUTES;
+pub use self::ci_minutes::{CiMinutesLine, Median};
 pub use self::codes::CODES;
 pub use self::commands::{RuleLine, SizeLine, Validated};
 use self::commands::{TREW_LIST, TREW_REPORT, TREW_VALIDATE};
@@ -205,6 +208,7 @@ pub const TOOL: Tool = Tool::new().help(
                 .effects(Effects::read_only())
                 .document(TREW_RESULTS_FROM_JOBS),
             ci_cost::LEAF,
+            ci_minutes::LEAF,
             Leaf::new(&["commands", "list"])
                 .examples(&[Example::new(&[], "List every command")])
                 .effects(Effects::read_only())
@@ -326,6 +330,12 @@ where
         } => {
             let result = ci_cost::cost(&args, environment, json).map_err(|error| error.shown(json));
             crumbkit::finish(run, TREW_CI_COST, result)
+        }
+        Resource::Ci {
+            command: CiCommand::Minutes(args),
+        } => {
+            let result = ci_minutes::minutes(&args, environment, json).map_err(|e| e.shown(json));
+            crumbkit::finish(run, TREW_CI_MINUTES, result)
         }
         Resource::Commands {
             command: CommandsCommand::List(args),
