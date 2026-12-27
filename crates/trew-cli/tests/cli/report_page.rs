@@ -1,6 +1,6 @@
 //! `trew report` pages its rows with `--limit` and `--all`: the text
 //! prints at most 20 rows, failing rows first, and a count line names the
-//! command that prints every one, while `--json` keeps every row.
+//! command that prints every one, while `--json` keeps up to 1,000 rows.
 
 use std::path::Path;
 use std::process::Output;
@@ -85,7 +85,7 @@ fn report_with_a_typed_limit_prints_that_many_rows() {
 }
 
 #[test]
-fn report_json_keeps_every_rule_without_limit_or_all() {
+fn report_json_keeps_all_25_rules_without_limit_or_all_as_its_page_holds_1000() {
     let dir = twenty_five_rules();
     let json = json_of(&report(dir.path(), &["--json"]));
     assert_eq!(json["data"].as_array().unwrap().len(), 25);

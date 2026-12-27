@@ -8,8 +8,10 @@
   `--gate` read every rule.
 - The crumbkit crates move to 0.9.4, and trew's adoption map and its
   crumbkit index name 0.9.4. `trew commands list` prints one row per
-  command group, and `trew schemas list` one id per line; `--all` and
-  `--long` print the full tables.
+  command group, and `trew schemas list` one id per line;
+  `trew commands list --all` and `trew schemas list --long` print the full
+  tables. `trew self usage` takes `--limit` and `--all`, and its text
+  prints at most 20 rows.
 
 ## 0.10.0
 
