@@ -136,7 +136,7 @@ fn the_text_starts_with_the_median_and_lists_the_commits() {
     let text = String::from_utf8(output.stdout).unwrap();
     golden("tests/golden/ci-minutes/text.txt", &text);
     assert!(
-        text.starts_with("median: 60.0 minutes over 1 commits\n"),
+        text.starts_with("median: 60.0 minutes over 1 commit\n"),
         "{text}"
     );
 }

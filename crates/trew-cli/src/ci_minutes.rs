@@ -114,11 +114,14 @@ pub struct Median {
 impl fmt::Display for Median {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self.median_minutes {
-            Some(minutes) => write!(
-                f,
-                "median: {minutes:.1} minutes over {} commits",
-                self.commits
-            ),
+            Some(minutes) => {
+                let plural = if self.commits == 1 { "" } else { "s" };
+                write!(
+                    f,
+                    "median: {minutes:.1} minutes over {} commit{plural}",
+                    self.commits
+                )
+            }
             None => f.write_str("median: none, no commit passed the first attempt of every check"),
         }
     }

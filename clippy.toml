@@ -17,7 +17,7 @@
 # - the standard streams: crumbkit, which prints every result, and
 #   crates/trew-cli/src/from_jobs.rs and crates/trew-cli/src/ci_cost.rs,
 #   which read standard input for `trew results from-jobs --needs -` and
-#   `trew ci cost --jobs -`.
+#   `trew ci cost --jobs -` and `trew ci minutes --jobs -`.
 #
 # Code built only for tests may make these calls with no exception: each
 # library crate root and each integration test file allows

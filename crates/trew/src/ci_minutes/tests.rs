@@ -151,8 +151,9 @@ fn the_median_of_an_even_count_is_the_mean_of_the_middle_two() {
 fn the_median_takes_only_the_newest_counted_commits() {
     let lines: Vec<String> = (0..25_u32)
         .map(|n| {
-            // The five oldest commits take 100 minutes, the rest 10.
-            let length = if n < 5 { 100 } else { 10 };
+            // The ten oldest commits take 100 minutes, the rest 10, so the
+            // oldest 20 would give 55 and the newest 20 give 10.
+            let length = if n < 10 { 100 } else { 10 };
             job(
                 "test",
                 "feature",
