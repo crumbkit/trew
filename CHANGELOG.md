@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.10.0
+
 - Test code may call the methods that clippy.toml refuses with no
   exception, as BASE-5 at crumbkit/rust-standards 1fe58c69 allows; production
   code keeps its 8 exceptions.
@@ -43,8 +45,11 @@
   missing standards.toml also carries the run's directory in `dir`, and a
   report that `--out` cannot write carries the file it tried to replace in
   `target`. The text output is unchanged.
-- crates/trew-cli/tests/released holds the schemas of v0.9.0, which the
-  released shape check compares each document's schema with.
+- crates/trew-cli/tests/released holds the schemas of the last release,
+  which the released shape check compares each document's schema with.
+- The reusable workflow `.github/workflows/compliance.yml` still runs trew
+  v0.9.0: it runs no command this release adds, and no report schema
+  changes.
 
 ## 0.9.0
 
