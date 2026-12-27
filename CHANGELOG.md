@@ -48,7 +48,8 @@
 - crates/trew-cli/tests/released holds the schemas of the last release,
   which the released shape check compares each document's schema with.
 - The reusable workflow `.github/workflows/compliance.yml` still runs trew
-  v0.9.0, as this release changes no report.
+  v0.9.0: it runs no command this release adds, and no report schema
+  changes.
 
 ## 0.9.0
 
