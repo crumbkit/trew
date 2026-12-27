@@ -98,8 +98,8 @@ pub struct CiCostLine {
     /// of the same branch passed it.
     #[row(column)]
     pub sole_catches: usize,
-    /// The commits where it failed and a rerun of the same commit passed
-    /// it. These never count as catches.
+    /// The commits where it failed and a later attempt of the same run
+    /// passed it. These never count as catches.
     #[row(column)]
     pub flaky: usize,
     /// The sum of each job's run time, branch and main runs together,

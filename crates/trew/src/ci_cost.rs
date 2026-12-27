@@ -57,7 +57,7 @@ pub struct CheckCost {
     /// The commits where it was the only failing check and a later commit
     /// of the same branch passed it.
     pub sole_catches: usize,
-    /// The commits where it failed and a later run of the same commit
+    /// The commits where it failed and a later attempt of the same run
     /// passed it. These are never catches.
     pub flaky: usize,
     /// The sum of each job's run time, completed minus started, in

@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- `trew ci cost --jobs <FILE>` reads an export of GitHub Actions jobs and
+- `trew ci cost --jobs <FILE|->` reads an export of GitHub Actions jobs and
   prints, for each check, its runner hours and the commits where it alone
   failed and a later commit passed it. DOCS.md gives the export recipe.
 - The crumbkit crates move to 0.9.3, and trew's adoption map and its

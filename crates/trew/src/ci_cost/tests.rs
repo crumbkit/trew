@@ -320,3 +320,18 @@ fn a_failure_in_a_later_attempt_after_a_pass_is_no_catch() {
     );
     assert_eq!(counts(&cost, "lint"), (2, 1, 0, 0));
 }
+
+#[test]
+fn a_later_commit_where_one_part_still_fails_does_not_pass_the_check() {
+    let cost = counted(
+        &[
+            job("test (1/2)", "feature", "a1", (1, 1), 0, 30, "failure"),
+            job("test (2/2)", "feature", "a1", (1, 1), 1, 30, "success"),
+            job("test (1/2)", "feature", "b2", (2, 1), 60, 30, "success"),
+            job("test (2/2)", "feature", "b2", (2, 1), 61, 30, "failure"),
+        ],
+        "main",
+        &[],
+    );
+    assert_eq!(counts(&cost, "test"), (2, 2, 0, 0));
+}
