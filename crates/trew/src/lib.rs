@@ -53,6 +53,8 @@
 //! sorting by [`Verdict`] puts the worst measured rules first, and the
 //! rules that no binding measures after them.
 
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
+
 mod characters;
 mod ci_cost;
 mod code;

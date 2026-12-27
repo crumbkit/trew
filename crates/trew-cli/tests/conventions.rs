@@ -8,6 +8,7 @@
 //! trew-cli --test conventions` writes and rewrites the golden files.
 
 #![cfg(test)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 
 use clap::CommandFactory as _;
 use crumbkit_test::{

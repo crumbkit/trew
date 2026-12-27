@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Test code may call the methods that clippy.toml refuses with no
+  exception, as BASE-5 at crumbkit/rust-standards 1fe58c69 allows; production
+  code keeps its 8 exceptions.
 - `trew ci cost --jobs <FILE|->` reads an export of GitHub Actions jobs and
   prints, for each check, its runner hours and the commits where it alone
   failed and a later commit passed it. DOCS.md gives the export recipe.

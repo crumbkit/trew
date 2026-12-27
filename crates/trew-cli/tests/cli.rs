@@ -2,6 +2,7 @@
 //! writes into a temporary directory.
 
 #![cfg(test)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 
 #[path = "cli/ci_cost.rs"]
 mod ci_cost;

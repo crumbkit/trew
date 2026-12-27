@@ -12,6 +12,7 @@
 //! a plain run.
 
 #![cfg(test)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 
 #[path = "cli/support.rs"]
 #[expect(dead_code, reason = "the CLI tests use the rest of the helpers")]

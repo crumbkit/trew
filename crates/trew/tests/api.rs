@@ -3,6 +3,7 @@
 //! the text, build or parse results, judge them and write the report bytes.
 
 #![cfg(test)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 
 use std::path::Path;
 
