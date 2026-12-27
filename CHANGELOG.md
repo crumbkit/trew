@@ -45,8 +45,10 @@
   missing standards.toml also carries the run's directory in `dir`, and a
   report that `--out` cannot write carries the file it tried to replace in
   `target`. The text output is unchanged.
-- crates/trew-cli/tests/released holds the schemas of v0.9.0, which the
-  released shape check compares each document's schema with.
+- crates/trew-cli/tests/released holds the schemas of the last release,
+  which the released shape check compares each document's schema with.
+- The reusable workflow `.github/workflows/compliance.yml` still runs trew
+  v0.9.0, as this release changes no report.
 
 ## 0.9.0
 
