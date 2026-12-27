@@ -19,6 +19,9 @@
 //! - [`results_from_needs`] turns the result of each CI job, as GitHub
 //!   Actions gives it in `needs`, into a result for each rule and case
 //!   that the job's [`Job`] judges.
+//! - [`ci_cost`] and [`read_ci_cost`] read an export of GitHub Actions
+//!   job records and count what each check cost in runner time and how
+//!   often it alone caught a failure, as [`CiCost`].
 //! - [`judge_pins`] judges each rule that has a version [`Pin`] against
 //!   the repository's files, and gives its result. [`judge_limits`] does
 //!   the same for each rule that has a word [`Limit`],
@@ -51,6 +54,7 @@
 //! rules that no binding measures after them.
 
 mod characters;
+mod ci_cost;
 mod code;
 mod dependabot;
 mod files;
@@ -67,6 +71,9 @@ mod secrets;
 mod standards;
 mod suites;
 
+pub use self::ci_cost::{
+    CI_JOBS_MAX_BYTES, CheckCost, CiCost, CiJobsError, CostOptions, ci_cost, read_ci_cost,
+};
 pub use self::code::{Code, InvalidCode};
 pub use self::dependabot::{Dependabot, judge_dependabot};
 pub use self::jobs::{Job, NeedsError, read_needs, results_from_needs};

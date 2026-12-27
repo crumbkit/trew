@@ -1,0 +1,71 @@
+Print what each CI check cost in runner hours and how often it alone caught a failure that a later commit fixed
+
+Usage: trew ci cost [OPTIONS] --jobs <FILE>
+
+Options:
+      --jobs <FILE>
+          A file of GitHub Actions job records, one JSON object per line, or `-` to read standard input. This gh recipe exports the jobs of the runs created since SINCE, a date such as 30 days ago:
+          
+            gh api --paginate 'repos/OWNER/REPO/actions/runs?created=>=SINCE&per_page=100' --jq '.workflow_runs[].id' | while read -r run; do gh api --paginate "repos/OWNER/REPO/actions/runs/$run/jobs?filter=all&per_page=100" --jq '.jobs[] | {name, head_sha, head_branch, run_id, run_attempt, conclusion, started_at, completed_at}'; done > jobs.jsonl
+          
+          Each run costs one API call, so a busy repository takes a later SINCE. filter=all keeps every attempt, so a rerun that passed shows as flaky, and the --jq keeps only the fields trew reads.
+
+      --exclude <CHECK>
+          A check to leave out, such as a final gate job that only repeats the other jobs' results. Repeat it to leave out several
+
+      --main <BRANCH>
+          The main branch, whose commits are no pull request's
+          
+          [default: main]
+
+      --limit <N>
+          Print at most this many rows
+          
+          [default: 20]
+
+      --all
+          Print every row
+
+      --json
+          Print the result as a JSON document. The default prints text.
+
+      --fields <FIELD>
+          Print only these comma-separated fields, in this order. The default prints the compact columns.
+
+      --long
+          Add the long columns after the compact ones. The default prints only the compact columns.
+
+      --full
+          With --json, print every field of every row. The default prints only the fields of the columns.
+
+      --no-input
+          Fail instead of asking a question
+
+  -h, --help
+          Print help (see a summary with '-h')
+
+Examples:
+  trew ci cost --jobs jobs.jsonl
+          Print the 20 checks that caught the fewest failures for their runner time
+
+  trew ci cost --jobs jobs.jsonl --exclude gate --all
+          Leave out a final gate job that repeats the other jobs' results, and print every check
+
+Notes:
+  A renamed job counts as two checks; `--help` gives the gh recipe that exports the jobs.
+
+Columns:
+  check          The job's name, with a numbered part such as ` (1/3)` taken off.
+  commits        The pull request commits it passed or failed on.
+  failed         The pull request commits it failed on, flaky ones included.
+  sole_catches   The commits where it was the only failing check and a later commit of the same branch passed it.
+  flaky          The commits where it failed and a rerun of the same commit passed it. These never count as catches.
+  runner_hours   The sum of each job's run time, branch and main runs together, before GitHub's rounding and runner multipliers.
+  per_100_hours  Sole catches per 100 runner hours; null when it used no runner time.
+
+Columns that --long adds:
+  main_runs   The main branch commits it ran on.
+  first_seen  When its first job started.
+  last_seen   When its last job started.
+
+Effects: read-only, closed-world.

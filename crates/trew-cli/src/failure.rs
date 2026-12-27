@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 use crumbkit::{Call, Code, Failure, Field, Recovery, Then};
 use trew::__private::escaped;
-use trew::{NeedsError, ResultsError, STARTER, StandardsError};
+use trew::{CiJobsError, NeedsError, ResultsError, STARTER, StandardsError};
 
 /// Why a run of trew's command line ended without a result. Every one
 /// exits with 1 and leaves any earlier report.
@@ -29,6 +29,13 @@ pub enum CliError {
         path: PathBuf,
         /// Why.
         error: NeedsError,
+    },
+    /// The job records of `trew ci cost` are refused.
+    CiJobs {
+        /// The file `--jobs` named, `-` for standard input.
+        path: PathBuf,
+        /// Why.
+        error: CiJobsError,
     },
     /// Standard input, which `--needs -` names, could not be read.
     StdinUnreadable {
@@ -87,6 +94,10 @@ impl CliError {
                     *file = path(file);
                     error.message = escaped(&error.message).into_owned();
                 }
+                Self::CiJobs { path: file, error } => {
+                    *file = path(file);
+                    error.message = escaped(&error.message).into_owned();
+                }
                 Self::StdinUnreadable { error } => {
                     let says = escaped(&error.to_string()).into_owned();
                     *error = std::io::Error::new(error.kind(), says);
@@ -108,6 +119,7 @@ impl fmt::Display for CliError {
             Self::Standards(error) | Self::NoStandards { error, .. } => write!(f, "{error}"),
             Self::Results(error) => write!(f, "{error}"),
             Self::Needs { path, error } => write!(f, "{}: {error}", path.display()),
+            Self::CiJobs { path, error } => write!(f, "{}: {error}", path.display()),
             Self::StdinUnreadable { error } => {
                 write!(
                     f,
@@ -131,6 +143,7 @@ impl Failure for CliError {
             }
             Self::Results(error) => Code::from_spelling(error.code.as_str()),
             Self::Needs { error, .. } => Code::from_spelling(error.code.as_str()),
+            Self::CiJobs { error, .. } => Code::from_spelling(error.code.as_str()),
             Self::StdinUnreadable { .. } => super::codes::JOBS_UNREADABLE,
             Self::Out { .. } => super::codes::OUT_FAILED,
         }
@@ -146,6 +159,7 @@ impl Failure for CliError {
             Self::Standards(_)
             | Self::Results(_)
             | Self::Needs { .. }
+            | Self::CiJobs { .. }
             | Self::StdinUnreadable { .. }
             | Self::Out { .. } => Vec::new(),
         }
@@ -183,6 +197,16 @@ impl Failure for CliError {
                 "pass GitHub's toJSON(needs) of the job that runs trew, as the message says",
                 Then::Retry,
             ),
+            Self::CiJobs { error, .. } if error.code.as_str() == "trew::ci::too_large" => {
+                Recovery::after(
+                    "export a shorter window of jobs, with a later SINCE in the gh recipe that the help of --jobs gives",
+                    Then::Retry,
+                )
+            }
+            Self::CiJobs { .. } => Recovery::after(
+                "export the jobs with the gh recipe that the help of --jobs gives, one GitHub job object per line",
+                Then::Retry,
+            ),
             Self::Out { .. } => Recovery::after(
                 "create the file's folder or make it writable; the earlier report is unchanged",
                 Then::Retry,
@@ -199,6 +223,11 @@ impl Failure for CliError {
             ],
             Self::Results(error) => vec![Field::new("file", error.file.to_string_lossy())],
             Self::Needs { path, .. } => vec![Field::new("file", path.to_string_lossy())],
+            Self::CiJobs { path, error } => {
+                std::iter::once(Field::new("file", path.to_string_lossy()))
+                    .chain(error.line.map(|line| Field::new("line", line)))
+                    .collect()
+            }
             Self::StdinUnreadable { .. } => Vec::new(),
             Self::Out { path, error } => {
                 let target = error

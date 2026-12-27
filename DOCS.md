@@ -30,3 +30,29 @@
   release binary, or to check a pull request, with its inputs and example
   jobs in its header.
 - [CHANGELOG.md](CHANGELOG.md): the changes in each release.
+
+## Exporting CI jobs for `trew ci cost`
+
+`trew ci cost --jobs jobs.jsonl` reads one GitHub Actions job object per
+line. trew makes no network call, so export the jobs with `gh` first. This
+recipe exports the jobs of every run created since `SINCE`, a date such as
+30 days ago, in the repository `OWNER/REPO`:
+
+```sh
+gh api --paginate 'repos/OWNER/REPO/actions/runs?created=>=SINCE&per_page=100' \
+  --jq '.workflow_runs[].id' |
+while read -r run; do
+  gh api --paginate "repos/OWNER/REPO/actions/runs/$run/jobs?filter=all&per_page=100" \
+    --jq '.jobs[] | {name, head_sha, head_branch, run_id, run_attempt, conclusion, started_at, completed_at}'
+done > jobs.jsonl
+```
+
+- Each run costs one API call, so a busy repository takes a later `SINCE`.
+- `filter=all` keeps every attempt of a job. Without it GitHub returns only
+  the last attempt, and a rerun that passed would not show as flaky.
+- The `--jq` keeps only the fields trew reads. A full job object is about
+  2.8 KB, and trew reads at most 64 MiB.
+- `runner_hours` is each job's wall time, before GitHub's rounding and
+  runner multipliers. A renamed job counts as two checks.
+- Pass `--exclude <CHECK>` for a final job that only repeats the other
+  jobs' results; otherwise no check can be the only one failing.

@@ -1,0 +1,4 @@
+CHECK  COMMITS  FAILED  SOLE_CATCHES  FLAKY  RUNNER_HOURS  PER_100_HOURS
+test   2        1       0             1      3.5           0.0
+lint   2        1       0             0      0.3           0.0
+gate   2        1       0             0      0.05          0.0

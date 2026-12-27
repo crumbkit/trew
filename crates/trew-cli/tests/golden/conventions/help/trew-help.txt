@@ -9,6 +9,7 @@ Verbs
 
 Commands
   results   Write results files
+  ci        Measure CI checks
   commands  Explore trew's commands
   schemas   Explore the JSON documents that trew prints
   self      Review trew's own use, from its usage log

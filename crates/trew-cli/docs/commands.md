@@ -12,6 +12,7 @@ Lint a repository's standards.toml and turn its scripts' results into a complian
 - [`trew list`](#trew-list): List each declared rule and how it is checked
 - [`trew report`](#trew-report): Turn results files into one row per rule, failing rows first, and write the compliance report
 - [`trew results`](#trew-results): Write results files
+- [`trew ci`](#trew-ci): Measure CI checks
 - [`trew commands`](#trew-commands): Explore trew's commands
 - [`trew schemas`](#trew-schemas): Explore the JSON documents that trew prints
 - [`trew self`](#trew-self): Review trew's own use, from its usage log
@@ -133,6 +134,62 @@ Print the results file of each rule and case that the jobs in needs.json judge.
 ```sh
 trew results from-jobs --needs needs.json
 ```
+
+Effects: read-only, closed-world.
+
+## `trew ci`
+
+Measure CI checks
+
+### Commands
+
+- [`trew ci cost`](#trew-ci-cost): Print what each CI check cost in runner hours and how often it alone caught a failure that a later commit fixed
+
+## `trew ci cost`
+
+Print what each CI check cost in runner hours and how often it alone caught a failure that a later commit fixed
+
+### Arguments
+
+- `--jobs <FILE>`: A file of GitHub Actions job records, one JSON object per line, or `-` to read standard input. This gh recipe exports the jobs of the runs created since SINCE, a date such as 30 days ago:
+
+  gh api --paginate 'repos/OWNER/REPO/actions/runs?created=\>=SINCE\&per\_page=100' --jq '.workflow\_runs\[\].id' | while read -r run; do gh api --paginate "repos/OWNER/REPO/actions/runs/$run/jobs?filter=all\&per\_page=100" --jq '.jobs\[\] | {name, head\_sha, head\_branch, run\_id, run\_attempt, conclusion, started\_at, completed\_at}'; done \> jobs.jsonl
+
+  Each run costs one API call, so a busy repository takes a later SINCE. filter=all keeps every attempt, so a rerun that passed shows as flaky, and the --jq keeps only the fields trew reads. Required.
+- `--exclude <CHECK>`: A check to leave out, such as a final gate job that only repeats the other jobs' results. Repeat it to leave out several. Takes more than one value.
+- `--main <BRANCH>`: The main branch, whose commits are no pull request's. Default: `main`.
+- `--limit <N>`: Print at most this many rows. Default: `20`.
+- `--all`: Print every row
+
+### Examples
+
+Print the 20 checks that caught the fewest failures for their runner time.
+
+```sh
+trew ci cost --jobs jobs.jsonl
+```
+
+Leave out a final gate job that repeats the other jobs' results, and print every check.
+
+```sh
+trew ci cost --jobs jobs.jsonl --exclude gate --all
+```
+
+### Columns
+
+- `check`: The job's name, with a numbered part such as ` (1/3)` taken off.
+- `commits`: The pull request commits it passed or failed on.
+- `failed`: The pull request commits it failed on, flaky ones included.
+- `sole_catches`: The commits where it was the only failing check and a later commit of the same branch passed it.
+- `flaky`: The commits where it failed and a rerun of the same commit passed it. These never count as catches.
+- `runner_hours`: The sum of each job's run time, branch and main runs together, before GitHub's rounding and runner multipliers.
+- `per_100_hours`: Sole catches per 100 runner hours; null when it used no runner time.
+
+### Columns that `--long` adds
+
+- `main_runs`: The main branch commits it ran on.
+- `first_seen`: When its first job started.
+- `last_seen`: When its last job started.
 
 Effects: read-only, closed-world.
 

@@ -5,6 +5,8 @@ trew list               List each declared rule and how it is checked
 trew report             Turn results files into one row per rule, failing rows first, and write the compliance report
 trew results            Write results files
 trew results from-jobs  Print the trew/results/v1 document of the rules and cases that standards.toml's [[job]] entries judge, from GitHub's needs
+trew ci                 Measure CI checks
+trew ci cost            Print what each CI check cost in runner hours and how often it alone caught a failure that a later commit fixed
 trew commands           Explore trew's commands
 trew commands list      List a branch of trew's commands with their arguments, examples and columns
 trew schemas            Explore the JSON documents that trew prints
