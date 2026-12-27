@@ -1,0 +1,181 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "trew/ci-cost/v1",
+  "description": "One row per CI check with the pull request commits it ran and failed on, the commits where it alone failed and a later commit passed it, its flaky failures and its runner hours, the fewest catches per 100 runner hours first.",
+  "type": "object",
+  "properties": {
+    "cut": {
+      "description": "Present when the output budget cut the result short, so data holds only its first rows.",
+      "type": "object",
+      "properties": {
+        "budget": {
+          "description": "The most bytes that the run printed on standard output.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "code": {
+          "description": "The over-budget code.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "code",
+        "budget"
+      ]
+    },
+    "data": {
+      "description": "The rows of the page, up to the limit.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/CiCostLine"
+      }
+    },
+    "dry_run": {
+      "description": "Present, and true, when the run was a dry run that changed nothing.",
+      "const": true
+    },
+    "next": {
+      "description": "The next steps, in the order the text prints them. It is absent when there are none.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "commands": {
+            "description": "The commands that carry out the step, in order.",
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "call": {
+                      "description": "A command line of this tool.",
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": false,
+                  "required": [
+                    "call"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "run": {
+                      "description": "A command line of another program.",
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": false,
+                  "required": [
+                    "run"
+                  ]
+                }
+              ]
+            }
+          },
+          "text": {
+            "description": "The sentence or phrase that the text prints for the step.",
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "text",
+          "commands"
+        ]
+      }
+    },
+    "schema": {
+      "description": "The id of this document.",
+      "const": "trew/ci-cost/v1"
+    },
+    "total": {
+      "description": "The number of rows that matched, of which data holds one page. It is absent when the tool did not count the rows.",
+      "type": "integer",
+      "minimum": 0
+    },
+    "truncated": {
+      "description": "True when the document leaves out rows that matched, because of the limit or the output budget, and false when data holds every row.",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "schema",
+    "data",
+    "truncated"
+  ],
+  "$defs": {
+    "CiCostLine": {
+      "description": "One check, as `trew ci cost` prints it.",
+      "type": "object",
+      "properties": {
+        "check": {
+          "description": "The job's name, with a numbered part such as ` (1/3)` taken off.",
+          "type": "string"
+        },
+        "commits": {
+          "description": "The pull request commits it passed or failed on.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "failed": {
+          "description": "The pull request commits it failed on, flaky ones included.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "first_seen": {
+          "description": "When its first job started.",
+          "type": "string"
+        },
+        "flaky": {
+          "description": "The commits where it failed and a later attempt of the same run\npassed it. These never count as catches.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "last_seen": {
+          "description": "When its last job started.",
+          "type": "string"
+        },
+        "main_runs": {
+          "description": "The main branch commits it ran on.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "per_100_hours": {
+          "description": "Sole catches per 100 runner hours; null when it used no runner\ntime.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double"
+        },
+        "runner_hours": {
+          "description": "The sum of each job's run time, branch and main runs together,\nbefore GitHub's rounding and runner multipliers.",
+          "type": "number",
+          "format": "double"
+        },
+        "sole_catches": {
+          "description": "The commits where it was the only failing check and a later commit\nof the same branch passed it.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "check",
+        "commits",
+        "failed",
+        "sole_catches",
+        "flaky",
+        "runner_hours",
+        "per_100_hours"
+      ]
+    }
+  }
+}

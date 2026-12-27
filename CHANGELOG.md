@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.10.0
+
 - Test code may call the methods that clippy.toml refuses with no
   exception, as BASE-5 at crumbkit/rust-standards 1fe58c69 allows; production
   code keeps its 8 exceptions.
