@@ -7,6 +7,8 @@
     reason = "the tests start trew and git, and write fixture files"
 )]
 
+#[path = "cli/ci_cost.rs"]
+mod ci_cost;
 #[path = "cli/ci_results.rs"]
 mod ci_results;
 #[path = "cli/commands.rs"]

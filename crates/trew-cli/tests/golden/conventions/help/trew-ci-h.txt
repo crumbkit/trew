@@ -1,0 +1,12 @@
+Measure CI checks
+
+Usage: trew ci [OPTIONS] <COMMAND>
+
+Commands:
+  cost  Print each CI check's runner hours and how often it was the only failing check and a later commit passed it
+
+Options:
+  -h, --help  Print help (see more with '--help')
+
+Global flags: --json, --fields <FIELD>, --long, --full, --no-input. `trew ci --help` describes them.
+Next: trew ci <COMMAND> -h

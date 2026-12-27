@@ -1,0 +1,22 @@
+Print each CI check's runner hours and how often it was the only failing check and a later commit passed it
+
+Usage: trew ci cost [OPTIONS] --jobs <FILE>
+
+Options:
+      --jobs <FILE>      A file of GitHub Actions job records, one JSON object per line, or `-` to read standard input
+      --exclude <CHECK>  A check to leave out, such as a final gate job that only repeats the other jobs' results. Repeat it to leave out several
+      --main <BRANCH>    The main branch, whose commits are no pull request's [default: main]
+      --limit <N>        Print at most this many rows [default: 20]
+      --all              Print every row
+  -h, --help             Print help (see more with '--help')
+
+Examples:
+  trew ci cost --jobs jobs.jsonl
+  trew ci cost --jobs jobs.jsonl --exclude gate --all
+
+Notes:
+  A renamed job counts as two checks; `--help` gives the gh recipe that exports the jobs.
+
+Effects: read-only, closed-world.
+Global flags: --json, --fields <FIELD>, --long, --full, --no-input. `trew ci cost --help` describes them.
+Next: trew ci cost --help explains each column.

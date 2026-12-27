@@ -22,6 +22,15 @@ pub(crate) fn read_bytes(path: &Path) -> io::Result<Vec<u8>> {
     std::fs::read(path)
 }
 
+/// Opens the file at `path` for reading.
+pub(crate) fn open(path: &Path) -> io::Result<std::fs::File> {
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "BASE-5: files.rs is the file system owner"
+    )]
+    std::fs::File::open(path)
+}
+
 /// Returns the size in bytes of the file at `path`.
 pub(crate) fn size(path: &Path) -> io::Result<u64> {
     std::fs::metadata(path).map(|metadata| metadata.len())
