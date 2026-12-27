@@ -9,7 +9,7 @@ use std::collections::BTreeSet;
 use std::ffi::OsStr;
 use std::os::unix::ffi::OsStrExt as _;
 use std::path::{Path, PathBuf};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use crumbkit_process::{Escalation, Git, GitOutput, Signal};
 use jiff::Timestamp;
@@ -166,17 +166,12 @@ fn run(root: &Path, args: &[&str], limit: usize) -> Option<Vec<u8>> {
 /// Returns the settings of one run of git in `root` that keeps `limit`
 /// bytes of standard output, with its deadline 30 seconds from now.
 fn settings(root: &Path, limit: usize) -> Git {
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "BASE-5: git.rs owns the deadline of its child"
-    )]
-    let now = Instant::now();
     Git::new()
         .dir(root)
         .env("GIT_OPTIONAL_LOCKS", "0")
         .stdout_limit(limit)
         .stderr_limit(OUTPUT_LIMIT)
-        .deadline(now + DEADLINE)
+        .deadline(crumbkit_clock::deadline_in(DEADLINE))
         .escalation(Escalation::default().step(Signal::Terminate, TERMINATE_GRACE))
 }
 
