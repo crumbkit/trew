@@ -76,10 +76,10 @@ test keeps equal.
   group of its own with a 30-second deadline. Its doc comment states how
   it runs, ends and how much output it keeps.
 - **Files.** `files.rs` is the one module that reads or writes a file.
-- **Time and environment.** The library reads no clock and no
-  environment variable. `crates/trew-cli/src/main.rs` reads the
-  directory, the clock and the environment once and passes them down as
-  an `Environment`.
+- **Time and environment.** `crumbkit_clock` reads the clock. The
+  library reads no environment variable. `crates/trew-cli/src/main.rs`
+  reads the directory, the time and the environment once and passes
+  them down as an `Environment`.
 
 ## The command line
 

@@ -1,5 +1,5 @@
 use std::path::Path;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use crumbkit_process::Git;
 
@@ -9,12 +9,10 @@ use super::{output, settings};
 /// a test's arguments reach the shell as `-c <script>`, and a deadline that
 /// fails a hung script.
 fn shell(limit: usize) -> Git {
-    #[expect(clippy::disallowed_methods, reason = "the test bounds its own child")]
-    let now = Instant::now();
     Git::new()
         .program("/bin/sh")
         .stdout_limit(limit)
-        .deadline(now + Duration::from_secs(10))
+        .deadline(crumbkit_clock::deadline_in(Duration::from_secs(10)))
 }
 
 #[test]

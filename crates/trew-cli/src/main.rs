@@ -22,11 +22,8 @@ fn main() -> ExitCode {
         reason = "BASE-6: main.rs is the entry point, which reads the directory once"
     )]
     let dir = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "BASE-5: main.rs is the entry point, which reads the clock once"
-    )]
-    let now = jiff::Timestamp::now();
+    // crumbkit_clock reads the clock (BASE-5); main.rs takes the time once.
+    let now = crumbkit_clock::timestamp();
     trew_cli::run_from(
         std::env::args_os(),
         &trew_cli::Environment::new(&dir, now, vars),

@@ -6,11 +6,14 @@
 # out. Each effect belongs to one owning module, which suppresses the lint
 # with #[expect] and a reason (BASE-5):
 #
-# - the environment, the working directory and the clock: the entry point,
+# - the environment and the working directory: the entry point,
 #   crates/trew-cli/src/main.rs, which reads them once and passes values down;
+# - the clock: the crumbkit_clock crate, so no production module of trew
+#   suppresses these lints; main.rs takes the time from it once, and git.rs
+#   each deadline;
 # - the file system: crates/trew/src/files.rs;
-# - child processes and their deadlines: crates/trew/src/git.rs, which runs
-#   git, the one child trew starts;
+# - child processes: crates/trew/src/git.rs, which runs git, the one child
+#   trew starts;
 # - the standard streams: crumbkit, which prints every result, and
 #   crates/trew-cli/src/from_jobs.rs, which reads standard input for
 #   `trew results from-jobs --needs -`.
@@ -34,9 +37,9 @@ disallowed-methods = [
     { path = "std::env::current_dir", reason = "take the directory from main.rs" },
     { path = "std::env::set_current_dir", reason = "pass the directory to the operation instead" },
     # BASE-5: the clock
-    { path = "std::time::Instant::now", reason = "read the time in git.rs, which owns deadlines" },
-    { path = "std::time::SystemTime::now", reason = "take the time from main.rs" },
-    { path = "jiff::Timestamp::now", reason = "take the time from main.rs" },
+    { path = "std::time::Instant::now", reason = "read the time through crumbkit_clock" },
+    { path = "std::time::SystemTime::now", reason = "read the time through crumbkit_clock" },
+    { path = "jiff::Timestamp::now", reason = "read the time through crumbkit_clock" },
     # BASE-5: the file system
     { path = "std::fs::read", reason = "read files through files.rs" },
     { path = "std::fs::read_to_string", reason = "read files through files.rs" },
@@ -54,7 +57,7 @@ disallowed-methods = [
     # BASE-7
     { path = "std::process::exit", reason = "return the exit code from main so destructors run" },
     # BASE-11
-    { path = "std::thread::sleep", reason = "wait for an observable signal" },
+    { path = "std::thread::sleep", reason = "wait for an observable signal, or pause through crumbkit_clock" },
     # KIT-DUR-1
     { path = "std::fs::copy", reason = "write files through files.rs, which calls crumbkit_durable::write_atomically" },
     { path = "std::fs::hard_link", reason = "write files through files.rs, which calls crumbkit_durable::write_atomically" },
