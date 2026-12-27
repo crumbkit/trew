@@ -7,6 +7,7 @@ trew results            Write results files
 trew results from-jobs  Print the trew/results/v1 document of the rules and cases that standards.toml's [[job]] entries judge, from GitHub's needs
 trew ci                 Measure CI checks
 trew ci cost            Print each CI check's runner hours and how often it was the only failing check and a later commit passed it
+trew ci minutes         Print each pull request commit's test minutes and their median
 trew commands           Explore trew's commands
 trew commands list      List a branch of trew's commands with their arguments, examples and columns
 trew schemas            Explore the JSON documents that trew prints

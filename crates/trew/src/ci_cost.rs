@@ -125,7 +125,7 @@ pub struct CiJobsError {
 
 impl CiJobsError {
     /// Returns the error `trew::ci::<reason>`.
-    fn new(reason: &str, line: Option<usize>, message: String) -> Self {
+    pub(crate) fn new(reason: &str, line: Option<usize>, message: String) -> Self {
         Self {
             code: Code::trew("ci", reason),
             line,
@@ -147,16 +147,16 @@ impl std::error::Error for CiJobsError {}
 
 /// The fields of a GitHub Actions job object that [`ci_cost`] reads.
 #[derive(Deserialize)]
-struct JobRecord {
-    name: String,
-    head_sha: String,
-    head_branch: Option<String>,
-    run_id: u64,
+pub(crate) struct JobRecord {
+    pub(crate) name: String,
+    pub(crate) head_sha: String,
+    pub(crate) head_branch: Option<String>,
+    pub(crate) run_id: u64,
     #[serde(default = "first_attempt")]
-    run_attempt: u32,
-    conclusion: Option<String>,
-    started_at: Option<Timestamp>,
-    completed_at: Option<Timestamp>,
+    pub(crate) run_attempt: u32,
+    pub(crate) conclusion: Option<String>,
+    pub(crate) started_at: Option<Timestamp>,
+    pub(crate) completed_at: Option<Timestamp>,
 }
 
 /// The attempt of a job record that gives none.
@@ -216,36 +216,8 @@ struct Totals {
 /// not a job record, `trew::ci::too_large` when the records pass
 /// [`CI_JOBS_MAX_BYTES`], and `trew::ci::unreadable` when `reader` fails.
 pub fn ci_cost(reader: impl BufRead, options: &CostOptions) -> Result<CiCost, CiJobsError> {
-    let mut reader = reader.take(CI_JOBS_MAX_BYTES + 1);
     let mut gathered = Gathered::default();
-    let mut line = Vec::new();
-    let mut read: u64 = 0;
-    let mut number = 0;
-    loop {
-        line.clear();
-        let bytes = reader.read_until(b'\n', &mut line).map_err(|error| {
-            CiJobsError::new("unreadable", None, format!("cannot be read: {error}"))
-        })?;
-        if bytes == 0 {
-            break;
-        }
-        read = read.saturating_add(u64::try_from(bytes).unwrap_or(u64::MAX));
-        if read > CI_JOBS_MAX_BYTES {
-            return Err(too_large());
-        }
-        number += 1;
-        if line.iter().all(u8::is_ascii_whitespace) {
-            continue;
-        }
-        let record: JobRecord = serde_json::from_slice(&line).map_err(|error| {
-            CiJobsError::new(
-                "invalid",
-                Some(number),
-                format!("is not a GitHub Actions job record: {error}"),
-            )
-        })?;
-        gathered.add(record, options);
-    }
+    each_record(reader, |record| gathered.add(record, options))?;
     Ok(gathered.count())
 }
 
@@ -256,6 +228,52 @@ pub fn ci_cost(reader: impl BufRead, options: &CostOptions) -> Result<CiCost, Ci
 /// Returns the errors of [`ci_cost`], and `trew::ci::too_large` before
 /// reading a file larger than [`CI_JOBS_MAX_BYTES`].
 pub fn read_ci_cost(dir: &Path, file: &Path, options: &CostOptions) -> Result<CiCost, CiJobsError> {
+    ci_cost(open_records(dir, file)?, options)
+}
+
+/// Reads job records from `reader`, one per line, skipping blank lines,
+/// and hands each to `add`. It refuses a line that is not a job record and
+/// records past [`CI_JOBS_MAX_BYTES`].
+pub(crate) fn each_record(
+    reader: impl BufRead,
+    mut add: impl FnMut(JobRecord),
+) -> Result<(), CiJobsError> {
+    let mut reader = reader.take(CI_JOBS_MAX_BYTES + 1);
+    let mut line = Vec::new();
+    let mut read: u64 = 0;
+    let mut number = 0;
+    loop {
+        line.clear();
+        let bytes = reader.read_until(b'\n', &mut line).map_err(|error| {
+            CiJobsError::new("unreadable", None, format!("cannot be read: {error}"))
+        })?;
+        if bytes == 0 {
+            return Ok(());
+        }
+        read = read.saturating_add(u64::try_from(bytes).unwrap_or(u64::MAX));
+        if read > CI_JOBS_MAX_BYTES {
+            return Err(too_large());
+        }
+        number += 1;
+        if line.iter().all(u8::is_ascii_whitespace) {
+            continue;
+        }
+        add(serde_json::from_slice(&line).map_err(|error| {
+            CiJobsError::new(
+                "invalid",
+                Some(number),
+                format!("is not a GitHub Actions job record: {error}"),
+            )
+        })?);
+    }
+}
+
+/// Opens the job records in `file`, from `dir`, refusing a file larger
+/// than [`CI_JOBS_MAX_BYTES`] before reading it.
+pub(crate) fn open_records(
+    dir: &Path,
+    file: &Path,
+) -> Result<BufReader<std::fs::File>, CiJobsError> {
     let path = dir.join(file);
     let unreadable = |error: std::io::Error| {
         CiJobsError::new("unreadable", None, format!("cannot be read: {error}"))
@@ -264,8 +282,9 @@ pub fn read_ci_cost(dir: &Path, file: &Path, options: &CostOptions) -> Result<Ci
     if size > CI_JOBS_MAX_BYTES {
         return Err(too_large());
     }
-    let reader = crate::files::open(&path).map_err(unreadable)?;
-    ci_cost(BufReader::new(reader), options)
+    Ok(BufReader::new(
+        crate::files::open(&path).map_err(unreadable)?,
+    ))
 }
 
 /// Returns the refusal of job records past [`CI_JOBS_MAX_BYTES`].
@@ -281,7 +300,7 @@ fn too_large() -> CiJobsError {
 
 /// Returns the check that the job `name` belongs to: `name` without a
 /// numbered part such as ` (1/3)`.
-fn check_of(name: &str) -> &str {
+pub(crate) fn check_of(name: &str) -> &str {
     let Some((check, rest)) = name.rsplit_once(" (") else {
         return name;
     };

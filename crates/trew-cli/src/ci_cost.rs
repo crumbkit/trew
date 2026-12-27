@@ -9,7 +9,7 @@ use crumbkit::{Document, Listing, Page};
 use schemars::JsonSchema;
 use serde::Serialize;
 use trew::__private::escaped;
-use trew::{CheckCost, CostOptions};
+use trew::{CheckCost, CiJobsError, CostOptions};
 
 use super::{CliError, Environment};
 
@@ -29,7 +29,7 @@ const CLOSING: &str = "A check that rarely fails may still prevent mistakes; the
 
 /// The long help of `--jobs`, which gives the recipe that exports the
 /// job records.
-const JOBS_HELP: &str = "A file of GitHub Actions job records, one JSON object per line, or `-` to read standard input. This gh recipe exports the jobs of the runs created since SINCE, a date such as 30 days ago:
+pub(super) const JOBS_HELP: &str = "A file of GitHub Actions job records, one JSON object per line, or `-` to read standard input. This gh recipe exports the jobs of the runs created since SINCE, a date such as 30 days ago:
 
   gh api --paginate 'repos/OWNER/REPO/actions/runs?created=>=SINCE&per_page=100' --jq '.workflow_runs[].id' | while read -r run; do gh api --paginate \"repos/OWNER/REPO/actions/runs/$run/jobs?filter=all&per_page=100\" --jq '.jobs[] | {name, head_sha, head_branch, run_id, run_attempt, conclusion, started_at, completed_at}'; done > jobs.jsonl
 
@@ -57,6 +57,8 @@ pub(super) enum CiCommand {
     /// Print each CI check's runner hours and how often it was the only
     /// failing check and a later commit passed it.
     Cost(CostArgs),
+    /// Print each pull request commit's test minutes and their median.
+    Minutes(super::ci_minutes::MinutesArgs),
 }
 
 /// The arguments of `trew ci cost`.
@@ -147,21 +149,11 @@ pub(super) fn cost(
     json: bool,
 ) -> Result<Listing<CiCostLine>, CliError> {
     let options = CostOptions::new(args.main.clone(), args.exclude.clone());
-    let file = args.jobs.as_path();
-    let counted = if file == Path::new(STDIN) {
-        #[expect(
-            clippy::disallowed_methods,
-            reason = "BASE-5: `--jobs -` reads the job records from standard input, which crumbkit does not read"
-        )]
-        let stdin = std::io::stdin();
-        trew::ci_cost(stdin.lock(), &options)
-    } else {
-        trew::read_ci_cost(&environment.dir, file, &options)
-    }
-    .map_err(|error| CliError::CiJobs {
-        path: file.to_path_buf(),
-        error,
-    })?;
+    let counted = read_jobs(
+        &args.jobs,
+        |stdin| trew::ci_cost(stdin, &options),
+        || trew::read_ci_cost(&environment.dir, &args.jobs, &options),
+    )?;
     let mut lines: Vec<CiCostLine> = counted.checks.iter().map(CiCostLine::from).collect();
     if !json {
         for line in &mut lines {
@@ -182,4 +174,27 @@ pub(super) fn cost(
         .first_of(lines)
         .described("checks")
         .note(notes.join(" ")))
+}
+
+/// Reads the job records that `--jobs` names: with `stdin` from standard
+/// input when it is `-`, and otherwise with `read`.
+pub(super) fn read_jobs<T>(
+    file: &Path,
+    stdin: impl FnOnce(std::io::StdinLock<'static>) -> Result<T, CiJobsError>,
+    read: impl FnOnce() -> Result<T, CiJobsError>,
+) -> Result<T, CliError> {
+    if file == Path::new(STDIN) {
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "BASE-5: `--jobs -` reads the job records from standard input, which crumbkit does not read"
+        )]
+        let input = std::io::stdin();
+        stdin(input.lock())
+    } else {
+        read()
+    }
+    .map_err(|error| CliError::CiJobs {
+        path: file.to_path_buf(),
+        error,
+    })
 }

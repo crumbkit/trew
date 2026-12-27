@@ -31,7 +31,7 @@
   jobs in its header.
 - [CHANGELOG.md](CHANGELOG.md): the changes in each release.
 
-## Exporting CI jobs for `trew ci cost`
+## Exporting CI jobs for `trew ci cost` and `trew ci minutes`
 
 `trew ci cost --jobs jobs.jsonl` reads one GitHub Actions job object per
 line. trew makes no network call, so export the jobs with `gh` first. This
@@ -63,3 +63,11 @@ done > jobs.jsonl
   as main.
 - Pass `--exclude <CHECK>` for a final job that only repeats the other
   jobs' results; otherwise no check can be the only one failing.
+
+`trew ci minutes --jobs jobs.jsonl --check test` reads the same export and
+adds up, for each pull request commit, the minutes of the first attempts of
+the named checks; later attempts go in `rerun_minutes`. A commit counts
+toward the median only when the first attempt of every named check passed.
+The median covers the newest 20 counted commits, and `--json` holds it under
+`summary`. Add `event=pull_request&` to the runs query to export pull
+request runs alone.

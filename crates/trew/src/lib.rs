@@ -21,7 +21,8 @@
 //!   that the job's [`Job`] judges.
 //! - [`ci_cost`] and [`read_ci_cost`] read an export of GitHub Actions
 //!   job records and count what each check cost in runner time and how
-//!   often it alone caught a failure, as [`CiCost`].
+//!   often it alone caught a failure, as [`CiCost`]. [`ci_minutes`] reads
+//!   the same records and adds up each pull request commit's test minutes.
 //! - [`judge_pins`] judges each rule that has a version [`Pin`] against
 //!   the repository's files, and gives its result. [`judge_limits`] does
 //!   the same for each rule that has a word [`Limit`],
@@ -57,6 +58,7 @@
 
 mod characters;
 mod ci_cost;
+mod ci_minutes;
 mod code;
 mod dependabot;
 mod files;
@@ -75,6 +77,9 @@ mod suites;
 
 pub use self::ci_cost::{
     CI_JOBS_MAX_BYTES, CheckCost, CiCost, CiJobsError, CostOptions, ci_cost, read_ci_cost,
+};
+pub use self::ci_minutes::{
+    CiMinutes, CommitMinutes, MEDIAN_COMMITS, MinutesOptions, ci_minutes, read_ci_minutes,
 };
 pub use self::code::{Code, InvalidCode};
 pub use self::dependabot::{Dependabot, judge_dependabot};

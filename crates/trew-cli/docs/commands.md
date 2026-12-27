@@ -144,6 +144,7 @@ Measure CI checks
 ### Commands
 
 - [`trew ci cost`](#trew-ci-cost): Print each CI check's runner hours and how often it was the only failing check and a later commit passed it
+- [`trew ci minutes`](#trew-ci-minutes): Print each pull request commit's test minutes and their median
 
 ## `trew ci cost`
 
@@ -190,6 +191,50 @@ trew ci cost --jobs jobs.jsonl --exclude gate --all
 - `main_runs`: The main branch commits it ran on.
 - `first_seen`: When its first job started.
 - `last_seen`: When its last job started.
+
+Effects: read-only, closed-world.
+
+## `trew ci minutes`
+
+Print each pull request commit's test minutes and their median
+
+### Arguments
+
+- `--jobs <FILE>`: A file of GitHub Actions job records, one JSON object per line, or `-` to read standard input. This gh recipe exports the jobs of the runs created since SINCE, a date such as 30 days ago:
+
+  gh api --paginate 'repos/OWNER/REPO/actions/runs?created=\>=SINCE\&per\_page=100' --jq '.workflow\_runs\[\].id' | while read -r run; do gh api --paginate "repos/OWNER/REPO/actions/runs/$run/jobs?filter=all\&per\_page=100" --jq '.jobs\[\] | {name, head\_sha, head\_branch, run\_id, run\_attempt, conclusion, started\_at, completed\_at}'; done \> jobs.jsonl
+
+  Each run costs one API call, and GitHub lists at most 1,000 runs for a created filter, so a busy repository takes a later SINCE. filter=all keeps every attempt, so a rerun that passed shows as flaky, and the --jq keeps only the fields trew reads. Required.
+- `--check <CHECK>`: A check whose minutes count, such as `test`; its numbered parts, such as `test (1/3)`, count as one. Repeat it to count several. Required. Takes more than one value.
+- `--main <BRANCH>`: The main branch, whose commits are no pull request's. Default: `main`.
+- `--limit <N>`: Print at most this many rows. Default: `20`.
+- `--all`: Print every row
+
+### Examples
+
+Print the test minutes of the 20 newest pull request commits and their median.
+
+```sh
+trew ci minutes --jobs jobs.jsonl --check test
+```
+
+Count two checks, and print every commit.
+
+```sh
+trew ci minutes --jobs jobs.jsonl --check test --check lint --all
+```
+
+### Columns
+
+- `commit`: The commit.
+- `branch`: The branch it ran on.
+- `minutes`: The runner minutes of the named checks' first attempts, before GitHub's rounding and runner multipliers.
+- `rerun_minutes`: The runner minutes of the named checks' later attempts.
+- `counted`: Whether the first attempt of every named check passed, so the commit counts toward the median.
+
+### Columns that `--long` adds
+
+- `started`: When its first test job started; null when no job gives a start.
 
 Effects: read-only, closed-world.
 
