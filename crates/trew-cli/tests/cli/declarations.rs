@@ -125,7 +125,9 @@ fn the_report_gives_each_rule_of_the_index_a_result_and_passes_the_trew_complian
         stderr.contains("Wrote trew/compliance-report/v1 to report.json."),
         "{stderr}"
     );
-    assert!(stderr.contains("1 is not_reported"), "{stderr}");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let summary = stdout.lines().next().unwrap_or_default();
+    assert!(summary.contains(", 1 not reported"), "{summary}");
     let report = json_file(&dir.path().join("report.json"));
     assert_valid_report(&report);
     let results: Vec<(&str, &str, &Value)> = report["rules"]

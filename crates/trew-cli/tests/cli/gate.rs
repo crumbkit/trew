@@ -42,17 +42,15 @@ fn gate_exits_with_1_for_a_failing_or_not_readable_rule_and_without_it_the_exit_
         assert_exit(&gated, 1);
         assert_eq!(
             said(&gated),
-            format!(
-                "note: 1 of the rules reports a problem, so the command exits with 1.\n1 rule is {word}.\n"
-            )
+            "note: 1 of the rules reports a problem, so the command exits with 1.\n"
         );
         let twin = report(dir.path(), &[]);
         assert_exit(&twin, 0);
-        assert_eq!(
-            said(&twin),
-            format!(
-                "1 rule is {word}. trew report exits with 0 whatever state the rules are in; pass --gate to exit with 1 when a rule is failing or not_readable.\n"
-            )
+        assert_eq!(said(&twin), "");
+        let summary = format!("1 rule: 1 {}\n", word.replace('_', " "));
+        assert!(
+            String::from_utf8_lossy(&twin.stdout).starts_with(&summary),
+            "{summary}"
         );
         assert_eq!(gated.stdout, twin.stdout);
         assert_exit(&report(dir.path(), &["--gate", "--json"]), 1);
@@ -68,7 +66,8 @@ fn gate_exits_with_0_for_a_current_rule_and_for_a_stale_one() {
     let dir = repository(&[("standards.toml", &format!("{HEAD}{}", rule("lints")))]);
     let stale = trew(dir.path(), &["report", "--gate"]);
     assert_exit(&stale, 0);
-    assert_eq!(said(&stale), "1 rule is stale.\n");
+    assert_eq!(said(&stale), "");
+    assert!(String::from_utf8_lossy(&stale.stdout).starts_with("1 rule: 1 stale\n"));
     let json = json_of(&trew(dir.path(), &["report", "--gate", "--json"]));
     assert_eq!(json["data"][0]["state"], "stale");
 }

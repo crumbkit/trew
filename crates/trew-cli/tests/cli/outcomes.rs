@@ -162,7 +162,7 @@ fn a_review_with_14_days_left_warns_on_its_row_and_its_twin_with_15_days_left_do
 }
 
 #[test]
-fn the_text_names_failing_and_stale_rules_by_state_and_its_passing_twin_has_no_such_note() {
+fn the_summary_counts_failing_and_stale_rules_by_state_and_its_passing_twin_counts_one_current() {
     let dir = repository(&[
         (
             "standards.toml",
@@ -175,11 +175,9 @@ fn the_text_names_failing_and_stale_rules_by_state_and_its_passing_twin_has_no_s
     ]);
     let output = trew(dir.path(), &["report", "--results", "results.json"]);
     assert_exit(&output, 0);
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.starts_with("2 rules: 1 failing, 1 stale\n"), "{stdout}");
     let stderr = String::from_utf8_lossy(&output.stderr);
-    assert!(
-        stderr.contains("1 rule is failing and 1 is stale."),
-        "{stderr}"
-    );
     assert!(!stderr.contains("report a warning"), "{stderr}");
     let twin = repository(&[
         ("standards.toml", &format!("{HEAD}{}", rule("lints"))),
@@ -190,8 +188,8 @@ fn the_text_names_failing_and_stale_rules_by_state_and_its_passing_twin_has_no_s
     ]);
     let output = trew(twin.path(), &["report", "--results", "results.json"]);
     assert_exit(&output, 0);
-    let stderr = String::from_utf8_lossy(&output.stderr);
-    assert!(!stderr.contains("failing"), "{stderr}");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert_eq!(stdout, "1 rule: 1 current\n");
 }
 
 #[test]
