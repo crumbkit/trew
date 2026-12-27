@@ -1,6 +1,7 @@
-//! `trew report` pages its rows with `--limit` and `--all`: the text
-//! prints at most 20 rows, failing rows first, and a count line names the
-//! command that prints every one, while `--json` keeps up to 1,000 rows.
+//! `trew report` opens its text with a summary of every rule by state and
+//! lists only the rules that need attention, at most 17 without `--limit`
+//! or `--all`, and a count line names the command that prints every rule,
+//! while `--json` keeps up to 1,000 rows and the summary.
 
 use std::path::Path;
 use std::process::Output;
@@ -49,27 +50,33 @@ fn first_said(output: &Output) -> String {
 }
 
 #[test]
-fn report_text_prints_the_failing_rule_first_and_20_rows_with_a_count_line_naming_all() {
+fn report_text_of_25_rules_that_need_attention_prints_the_summary_and_17_of_them_with_a_count_line_naming_all()
+ {
     let dir = twenty_five_rules();
     let output = report(dir.path(), &[]);
     assert_exit(&output, 0);
     let lines = printed(&output);
-    assert_eq!(lines.len(), 21, "a header and 20 rows: {lines:?}");
-    assert!(lines[1].starts_with("failing"), "{lines:?}");
-    assert!(lines[1].contains("local/rule-24"), "{lines:?}");
+    assert_eq!(lines[0], "25 rules: 1 failing, 24 stale");
+    assert_eq!(
+        lines.len(),
+        19,
+        "a summary, a header and 17 rows: {lines:?}"
+    );
+    assert!(lines[2].starts_with("failing"), "{lines:?}");
+    assert!(lines[2].contains("local/rule-24"), "{lines:?}");
     assert_eq!(
         first_said(&output),
-        "20 of 25 rules; `trew report --results results.json --all` prints every one"
+        "17 of 25 rules; `trew report --results results.json --all` prints every one"
     );
 }
 
 #[test]
-fn report_with_all_prints_every_rule_and_no_count_line() {
+fn report_with_all_prints_the_summary_and_every_rule_and_no_count_line() {
     let dir = twenty_five_rules();
     let output = report(dir.path(), &["--all"]);
     assert_exit(&output, 0);
-    assert_eq!(printed(&output).len(), 26);
-    assert!(first_said(&output).starts_with("1 rule is failing and 24 are stale."));
+    assert_eq!(printed(&output).len(), 27);
+    assert_eq!(String::from_utf8_lossy(&output.stderr), "");
 }
 
 #[test]
@@ -77,7 +84,7 @@ fn report_with_a_typed_limit_prints_that_many_rows() {
     let dir = twenty_five_rules();
     let output = report(dir.path(), &["--limit", "3"]);
     assert_exit(&output, 0);
-    assert_eq!(printed(&output).len(), 4);
+    assert_eq!(printed(&output).len(), 5);
     assert_eq!(
         first_said(&output),
         "3 of 25 rules; `trew report --results results.json --all` prints every one"
@@ -98,6 +105,63 @@ fn report_gate_exits_with_1_for_a_failing_rule_whatever_the_limit() {
     let dir = twenty_five_rules();
     assert_exit(&report(dir.path(), &["--gate", "--limit", "1"]), 1);
     assert_exit(&report(dir.path(), &["--gate"]), 1);
+}
+
+#[test]
+fn report_text_of_30_failing_rules_prints_17_of_them() {
+    let rules: String = (0..30).map(|n| rule(&format!("rule-{n:02}"))).collect();
+    let entries: Vec<String> = (0..30)
+        .map(|n| format!("{{\"id\": \"local/rule-{n:02}\", \"result\": \"fail\"}}"))
+        .collect();
+    let dir = repository(&[
+        ("standards.toml", &format!("{HEAD}{rules}")),
+        ("results.json", &results(&entries.join(", "))),
+    ]);
+    let output = report(dir.path(), &[]);
+    assert_exit(&output, 0);
+    let lines = printed(&output);
+    assert_eq!(lines[0], "30 rules: 30 failing");
+    assert_eq!(lines.len(), 19, "{lines:?}");
+    assert_eq!(
+        first_said(&output),
+        "17 of 30 rules; `trew report --results results.json --all` prints every one"
+    );
+}
+
+#[test]
+fn report_text_with_a_typed_limit_of_1000_prints_17_rows_as_its_default_does() {
+    let dir = twenty_five_rules();
+    let output = report(dir.path(), &["--limit", "1000"]);
+    assert_exit(&output, 0);
+    assert_eq!(printed(&output).len(), 19);
+    let output = report(dir.path(), &["--limit", "999"]);
+    assert_eq!(printed(&output).len(), 27);
+}
+
+#[test]
+fn report_text_of_current_rules_prints_the_summary_alone_and_a_count_line_of_0() {
+    let dir = repository(&[
+        (
+            "standards.toml",
+            &format!("{HEAD}{}{}", rule("lints"), rule("docs")),
+        ),
+        (
+            "results.json",
+            &results(
+                r#"{"id": "local/lints", "result": "pass"}, {"id": "local/docs", "result": "pass"}"#,
+            ),
+        ),
+    ]);
+    let output = report(dir.path(), &[]);
+    assert_exit(&output, 0);
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        "2 rules: 2 current\n"
+    );
+    assert_eq!(
+        String::from_utf8_lossy(&output.stderr),
+        "0 of 2 rules; `trew report --results results.json --all` prints every one\n"
+    );
 }
 
 /// The head of a standards.toml that adopts the example standard, whose
@@ -147,8 +211,7 @@ fn every_rule(dir: &Path) -> Vec<(String, String)> {
 }
 
 #[test]
-fn report_text_cut_to_20_rules_shows_failing_rules_then_every_other_rule_that_needs_attention_before_current_ones()
- {
+fn report_text_opens_with_the_summary_and_lists_only_the_rules_that_need_attention() {
     let dir = mixed_rules();
     let all = every_rule(dir.path());
     assert_eq!(all.len(), 26, "{all:?}");
@@ -157,13 +220,15 @@ fn report_text_cut_to_20_rules_shows_failing_rules_then_every_other_rule_that_ne
         .filter(|(_, state)| !matches!(state.as_str(), "current" | "opted_out" | "not_applicable"))
         .map(|(rule, _)| rule)
         .collect();
-    assert!(
-        all.iter().any(|(_, state)| state == "not_reported"),
-        "{all:?}"
-    );
     let output = report(dir.path(), &[]);
     assert_exit(&output, 0);
-    let shown: Vec<(String, String)> = printed(&output)[1..]
+    let lines = printed(&output);
+    assert_eq!(
+        lines[0],
+        "26 rules: 21 current, 2 failing, 1 stale, 2 not reported"
+    );
+    assert!(lines[1].starts_with("STATE"), "{lines:?}");
+    let shown: Vec<(String, String)> = lines[2..]
         .iter()
         .map(|line| {
             let mut words = line.split_whitespace();
@@ -171,23 +236,62 @@ fn report_text_cut_to_20_rules_shows_failing_rules_then_every_other_rule_that_ne
             (state, words.next().unwrap().to_owned())
         })
         .collect();
-    assert_eq!(shown.len(), 20, "{shown:?}");
+    assert_eq!(shown.len(), attention.len(), "{shown:?}");
     assert_eq!(shown[0].0, "failing");
     assert_eq!(shown[1].0, "failing");
-    let first_current = shown
-        .iter()
-        .position(|(state, _)| state == "current")
-        .unwrap();
-    assert_eq!(first_current, attention.len(), "{shown:?}");
+    assert!(
+        shown.iter().all(|(state, _)| state != "current"),
+        "{shown:?}"
+    );
     for rule in attention {
         assert!(
-            shown[..first_current].iter().any(|(_, name)| name == rule),
-            "{rule} is not shown before the current rules: {shown:?}"
+            shown.iter().any(|(_, name)| name == rule),
+            "{rule} is not shown: {shown:?}"
         );
     }
+    let said: Vec<String> = String::from_utf8_lossy(&output.stderr)
+        .lines()
+        .map(str::to_owned)
+        .collect();
+    assert_eq!(
+        said,
+        [
+            "5 of 26 rules; `trew report --results results.json --all` prints every one",
+            "Bind each not_reported rule in its adoption map, or name it in [[opt_out]] or [[not_applicable]] in standards.toml with a reason.",
+        ]
+    );
+}
+
+#[test]
+fn report_with_limit_1_says_the_count_line_first() {
+    let dir = mixed_rules();
+    let output = report(dir.path(), &["--limit", "1"]);
+    assert_exit(&output, 0);
+    assert_eq!(printed(&output).len(), 3);
     assert_eq!(
         first_said(&output),
-        "20 of 26 rules; `trew report --results results.json --all` prints every one"
+        "1 of 26 rules; `trew report --results results.json --all` prints every one"
+    );
+}
+
+#[test]
+fn report_json_holds_the_summary_counts_and_every_rule_as_trew_report_v3() {
+    let dir = mixed_rules();
+    let json = json_of(&report(dir.path(), &["--json"]));
+    assert_eq!(json["schema"], "trew/report/v3");
+    assert_eq!(json["data"].as_array().unwrap().len(), 26);
+    assert_eq!(
+        json["summary"],
+        serde_json::json!({
+            "rules": 26,
+            "current": 21,
+            "failing": 2,
+            "not_readable": 0,
+            "stale": 1,
+            "not_reported": 2,
+            "opted_out": 0,
+            "not_applicable": 0,
+        })
     );
 }
 
@@ -196,8 +300,11 @@ fn report_gate_and_out_read_every_rule_when_the_text_shows_one() {
     let dir = mixed_rules();
     let gated = report(dir.path(), &["--gate", "--limit", "1", "--out", "one.json"]);
     assert_exit(&gated, 1);
-    let said = String::from_utf8_lossy(&gated.stderr);
-    assert!(said.contains("2 of the rules"), "{said}");
+    let summary = String::from_utf8_lossy(&gated.stdout);
+    assert!(
+        summary.starts_with("26 rules: 21 current, 2 failing,"),
+        "{summary}"
+    );
     assert_exit(&report(dir.path(), &["--all", "--out", "all.json"]), 0);
     let ids = |file: &str| -> Vec<String> {
         crate::support::json_file(&dir.path().join(file))["rules"]

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "trew/report/v2",
-  "description": "One row per rule with what the results files and reviews say, failing rows first.",
+  "title": "trew/report/v3",
+  "description": "One row per rule with what the results files and reviews say, failing rows first, and the count of rules in each state.",
   "type": "object",
   "properties": {
     "cut": {
@@ -89,7 +89,10 @@
     },
     "schema": {
       "description": "The id of this document.",
-      "const": "trew/report/v2"
+      "const": "trew/report/v3"
+    },
+    "summary": {
+      "$ref": "#/$defs/ReportSummary"
     },
     "total": {
       "description": "The number of rows that matched, of which data holds one page. It is absent when the tool did not count the rows.",
@@ -104,7 +107,8 @@
   "required": [
     "schema",
     "data",
-    "truncated"
+    "truncated",
+    "summary"
   ],
   "$defs": {
     "LimitedFile": {
@@ -195,6 +199,70 @@
         "detail",
         "lines",
         "days_left"
+      ]
+    },
+    "ReportSummary": {
+      "description": "How many rules the report judged, and how many are in each state. The\ntext counts every rule, also those that the rows leave out.",
+      "type": "object",
+      "properties": {
+        "current": {
+          "description": "The rules that pass, or whose review is in date.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "failing": {
+          "description": "The rules that a results file, a version pin or a word limit fails.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "not_applicable": {
+          "description": "The rules that `[[not_applicable]]` names, or whose profile no map\nadopts.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "not_readable": {
+          "description": "The rules that could not be judged.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "not_reported": {
+          "description": "The rules of an adopted profile that nothing accounts for.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "opted_out": {
+          "description": "The rules that `[[opt_out]]` names.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "rules": {
+          "description": "How many rules the report judged.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "stale": {
+          "description": "The rules whose review is out of date, or that have none and no\nresult.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "rules",
+        "current",
+        "failing",
+        "not_readable",
+        "stale",
+        "not_reported",
+        "opted_out",
+        "not_applicable"
       ]
     },
     "RowLimit": {

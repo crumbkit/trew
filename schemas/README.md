@@ -31,11 +31,13 @@
   of each adopted standard. `standards` is not required, because trew 0.8.0
   and older wrote reports of this id without it (ADR 14). `crates/trew/tests/schemas.rs`
   writes it from that copy. The rows `trew report --json` prints are a
-  different document, `trew/report/v2`, which `trew schemas show` prints.
-- `trew-report-v2.schema.json`: the rows `trew report --json` prints
-  (`trew/report/v2`), with the states `not_reported`, `opted_out` and
-  `not_applicable`. It equals what `trew schemas show trew/report/v2`
-  prints; `crates/trew-cli/tests/cli/out.rs` checks both.
+  different document, `trew/report/v3`, which `trew schemas show` prints.
+- `trew-report-v3.schema.json`: the rows `trew report --json` prints
+  (`trew/report/v3`), with `summary`, the count of rules in each state.
+  It equals what `trew schemas show trew/report/v3` prints;
+  `crates/trew-cli/tests/cli/out.rs` checks both.
+- `trew-report-v2.schema.json`: the earlier rows, without `summary`, kept
+  as trew 0.10.0 printed them. trew no longer prints them.
 - `trew-report-v1.schema.json`: the earlier rows, with four states, kept
   as trew 0.4.0 printed them. trew no longer prints them.
 - `rules-report-v3.schema.json`: the report trew wrote before 0.5.0,

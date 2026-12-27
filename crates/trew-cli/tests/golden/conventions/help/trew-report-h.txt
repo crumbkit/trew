@@ -5,7 +5,7 @@ Usage: trew report [OPTIONS]
 Options:
       --results <FILE>  A trew/results/v1 file that a script wrote. Repeat --results, or separate the files with commas, to read several
       --out <FILE>      Also write the trew/compliance-report/v1 document to this file, replacing it only once the whole report is ready
-      --gate            Exit with 1 when a rule is failing or not_readable, after printing the rows and writing --out. A stale rule does not change the exit code
+      --gate            Exit with 1 when a rule is failing or not_readable
       --limit <N>       Print at most this many rows; without it, text prints at most 20 [default: 1000]
       --all             Print every row
   -h, --help            Print help (see more with '--help')
@@ -14,6 +14,9 @@ Examples:
   trew report --results results.json
   trew report --results results.json --out compliance.json
   trew report --results results.json --gate
+
+Notes:
+  Text lists only the rules that need attention; pass --all to print every rule.
 
 Effects: additive, idempotent, closed-world.
 Children: one indented line under each row for each of its lines.

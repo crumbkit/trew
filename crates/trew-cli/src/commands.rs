@@ -10,8 +10,8 @@ use serde::Serialize;
 use trew::__private::escaped;
 use trew::{About, RESULTS_WARN_BYTES, SourceRun, Standards, StandardsWarning};
 
-use super::{CliError, Environment, ListArgs, ReportArgs};
-use crate::rows::{ReportRow, State, rows};
+use super::{CliError, Environment, ListArgs, REPORT_LIMIT, ReportArgs};
+use crate::rows::{ReportRow, ReportSummary, State, rows};
 
 /// The document that `trew validate` prints.
 pub(super) const TREW_VALIDATE: Document<Prose<Validated>> = Document::new(
@@ -30,12 +30,18 @@ pub(super) const TREW_LIST: Document<Listing<RuleLine>> = Document::new(
 );
 
 /// The document that `trew report` prints.
-pub(super) const TREW_REPORT: Document<Listing<ReportRow>> = Document::new(
+pub(super) const TREW_REPORT: Document<Listing<ReportRow, ReportSummary>> = Document::new(
     "trew",
     "report",
-    2,
-    "One row per rule with what the results files and reviews say, failing rows first.",
+    3,
+    "One row per rule with what the results files and reviews say, failing rows first, and the count of rules in each state.",
 );
+
+/// The most rules that the text lists when `--limit` keeps its default, so
+/// that the summary, the header, the rows, the count line and a note fit
+/// one screen. crumbkit's `Page` gives a typed `--limit 1000` as the
+/// default, so it lists at most this many too.
+const TEXT_ROWS: usize = 17;
 
 /// One rule, or one group of supplied rules, as `trew list` prints it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema, crumbkit::Row)]
@@ -241,14 +247,16 @@ pub(super) fn list(
     Ok(args.page.first_of(lines).described("rules"))
 }
 
-/// Runs `trew report`. The notes, which only the text output prints, show
-/// each path with its control and invisible characters escaped, and so do
-/// the rows unless the output is `json`.
+/// Runs `trew report`. The text lists only the rows that need attention,
+/// or every row with `--all`, under a summary that counts every rule. The
+/// notes, which only the text output prints, show each path with its
+/// control and invisible characters escaped, and so do the rows unless the
+/// output is `json`.
 pub(super) fn report(
     args: &ReportArgs,
     environment: &Environment,
     json: bool,
-) -> Result<Listing<ReportRow>, CliError> {
+) -> Result<Listing<ReportRow, ReportSummary>, CliError> {
     let standards = standards(environment)?;
     let mut supplied = trew::read_results(&environment.dir, &args.results, &standards)
         .map_err(CliError::Results)?;
@@ -309,13 +317,24 @@ pub(super) fn report(
         ));
     }
     let rows = rows(&judged, today, args.gate, json);
-    if let Some(note) = states_note(&rows, args.gate) {
-        notes.push(note);
-    }
     if rows.iter().any(|row| row.state == State::NotReported) {
         notes.push(NOT_REPORTED_HINT.to_owned());
     }
-    let listing = args.page.first_of(rows).described("rules");
+    let summary = ReportSummary::of(&rows);
+    let listing = match args.page.limit() {
+        Some(limit) if !json => {
+            let limit = if limit == REPORT_LIMIT {
+                TEXT_ROWS
+            } else {
+                limit
+            };
+            let total = rows.len();
+            let shown = rows.into_iter().filter(ReportRow::needs_attention);
+            Listing::new(shown.take(limit).collect(), total)
+        }
+        _ => args.page.first_of(rows),
+    };
+    let listing = listing.described("rules").summary(summary);
     Ok(if notes.is_empty() {
         listing
     } else {
@@ -326,42 +345,3 @@ pub(super) fn report(
 /// What the note says once when some rule is `not_reported`, in place of
 /// lines under each such row.
 const NOT_REPORTED_HINT: &str = "Bind each not_reported rule in its adoption map, or name it in [[opt_out]] or [[not_applicable]] in standards.toml with a reason.";
-
-/// Returns the note that counts the rows that are not current by their
-/// state, such as `1 rule is failing and 2 are stale.`, or `None` when every
-/// row is current. Unless the run is `gated`, it also says that the exit code
-/// does not follow them.
-fn states_note(rows: &[ReportRow], gated: bool) -> Option<String> {
-    let counts: Vec<(usize, &str)> = [
-        (State::Failing, "failing"),
-        (State::NotReadable, "not_readable"),
-        (State::Stale, "stale"),
-        (State::NotReported, "not_reported"),
-    ]
-    .into_iter()
-    .map(|(state, word)| (rows.iter().filter(|row| row.state == state).count(), word))
-    .filter(|(count, _)| *count > 0)
-    .collect();
-    let mut parts = Vec::new();
-    for (index, (count, word)) in counts.iter().enumerate() {
-        let verb = match (index, count) {
-            (0, 1) => "rule is",
-            (0, _) => "rules are",
-            (_, 1) => "is",
-            _ => "are",
-        };
-        parts.push(format!("{count} {verb} {word}"));
-    }
-    let list = match parts.split_last() {
-        None => return None,
-        Some((last, [])) => last.clone(),
-        Some((last, rest)) => format!("{} and {last}", rest.join(", ")),
-    };
-    Some(if gated {
-        format!("{list}.")
-    } else {
-        format!(
-            "{list}. trew report exits with 0 whatever state the rules are in; pass --gate to exit with 1 when a rule is failing or not_readable."
-        )
-    })
-}
