@@ -263,7 +263,7 @@ fn trew_stops_quietly_with_0_when_its_standard_output_closes_and_its_twin_that_i
  {
     let rules: String = (0..2_000).map(|id| rule(&format!("rule-{id}"))).collect();
     let dir = standards(&rules);
-    let mut child = command(dir.path(), &["report"])
+    let mut child = command(dir.path(), &["report", "--all"])
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
@@ -278,7 +278,7 @@ fn trew_stops_quietly_with_0_when_its_standard_output_closes_and_its_twin_that_i
         "{}",
         String::from_utf8_lossy(&output.stderr)
     );
-    let read = trew(dir.path(), &["report"]);
+    let read = trew(dir.path(), &["report", "--all"]);
     assert_exit(&read, 0);
     assert!(read.stdout.len() > 64 * 1024, "{}", read.stdout.len());
 }

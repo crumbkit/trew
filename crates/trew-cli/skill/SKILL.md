@@ -322,7 +322,7 @@ the repository's script writes, or that `trew results from-jobs` writes
 from the jobs of step 6; a rule with neither a result nor a review
 reports `no_run`. `--gate` exits with 1 when a rule is `failing` or
 `not_readable`, which is what a pull request check runs. The step is done
-when `trew report` shows every pin, and none is `no_run` without a reason
+when `trew report --all` shows every pin, and none is `no_run` without a reason
 you can name.
 
 ## Reference

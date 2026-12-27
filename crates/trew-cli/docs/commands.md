@@ -45,7 +45,7 @@ List each declared rule and how it is checked
 
 ### Arguments
 
-- `--limit <N>`: Print at most this many rows. Default: `100`.
+- `--limit <N>`: Print at most this many rows; without it, text prints at most 20. Default: `100`.
 - `--all`: Print every row
 
 ### Examples
@@ -76,6 +76,8 @@ Turn results files into one row per rule, failing rows first, and write the comp
 - `--results <FILE>`: A trew/results/v1 file that a script wrote. Repeat --results, or separate the files with commas, to read several. Takes more than one value.
 - `--out <FILE>`: Also write the trew/compliance-report/v1 document to this file, replacing it only once the whole report is ready
 - `--gate`: Exit with 1 when a rule is failing or not\_readable, after printing the rows and writing --out. A stale rule does not change the exit code
+- `--limit <N>`: Print at most this many rows; without it, text prints at most 20. Default: `1000`.
+- `--all`: Print every row
 
 ### Examples
 
@@ -159,7 +161,7 @@ Print each CI check's runner hours and how often it was the only failing check a
   Each run costs one API call, and GitHub lists at most 1,000 runs for a created filter, so a busy repository takes a later SINCE. filter=all keeps every attempt, so a rerun that passed shows as flaky, and the --jq keeps only the fields trew reads. Required.
 - `--exclude <CHECK>`: A check to leave out, such as a final gate job that only repeats the other jobs' results. Repeat it to leave out several. Takes more than one value.
 - `--main <BRANCH>`: The main branch, whose commits are no pull request's. Default: `main`.
-- `--limit <N>`: Print at most this many rows. Default: `20`.
+- `--limit <N>`: Print at most this many rows; without it, text prints at most 20. Default: `20`.
 - `--all`: Print every row
 
 ### Examples
@@ -207,7 +209,7 @@ Print each pull request commit's test minutes and their median
   Each run costs one API call, and GitHub lists at most 1,000 runs for a created filter, so a busy repository takes a later SINCE. filter=all keeps every attempt, so a rerun that passed shows as flaky, and the --jq keeps only the fields trew reads. Required.
 - `--check <CHECK>`: A check whose minutes count, such as `test`; its numbered parts, such as `test (1/3)`, count as one. Repeat it to count several. Required. Takes more than one value.
 - `--main <BRANCH>`: The main branch, whose commits are no pull request's. Default: `main`.
-- `--limit <N>`: Print at most this many rows. Default: `20`.
+- `--limit <N>`: Print at most this many rows; without it, text prints at most 20. Default: `20`.
 - `--all`: Print every row
 
 ### Examples
@@ -253,7 +255,7 @@ List a branch of trew's commands with their arguments, examples and columns
 ### Arguments
 
 - `<PATH>`: The names of the commands below the root that lead to the branch, such as `books list`. Takes more than one value.
-- `--limit <N>`: Print at most this many rows. Default: `25`.
+- `--limit <N>`: Print at most this many rows; without it, text prints at most 20. Default: `25`.
 - `--all`: Print every row
 
 ### Examples
@@ -286,7 +288,7 @@ List the JSON documents that trew prints, with a description of each
 
 ### Arguments
 
-- `--limit <N>`: Print at most this many rows. Default: `25`.
+- `--limit <N>`: Print at most this many rows; without it, text prints at most 20. Default: `25`.
 - `--all`: Print every row
 
 ### Examples
@@ -309,6 +311,8 @@ trew schemas list
 - `commands`: The command lines that print the document. It is empty for the failure document, which every command prints when it fails with --json, and for a file format.
 
 Effects: read-only, closed-world.
+
+Text: one line per row, `<ID>`; --fields and --long print a table.
 
 ## `trew schemas show`
 
@@ -352,6 +356,8 @@ Report the patterns in trew's usage log where callers waste effort
 - `--since <DURATION>`: How far back to read the usage log, such as 12h, 7d or 2w. Default: `7d`.
 - `--log <FILE>`: Read this usage log instead of the tool's own
 - `--exclude-program <NAME>`: Leave out the runs that a program with this name marked, such as a test runner. Takes more than one value.
+- `--limit <N>`: Print at most this many rows; without it, text prints at most 20. Default: `25`.
+- `--all`: Print every row
 
 ### Examples
 
@@ -394,7 +400,7 @@ List the figures of each command in trew's usage log
 - `--log <FILE>`: Read this usage log instead of the tool's own
 - `--exclude-program <NAME>`: Leave out the runs that a program with this name marked, such as a test runner. Takes more than one value.
 - `--context <LABEL>`: Keep only the runs that reported this context, such as project. Takes more than one value.
-- `--limit <N>`: Print at most this many rows. Default: `25`.
+- `--limit <N>`: Print at most this many rows; without it, text prints at most 20. Default: `25`.
 - `--all`: Print every row
 
 ### Examples
@@ -446,7 +452,7 @@ List each run in trew's usage log, grouped by session
 - `--log <FILE>`: Read this usage log instead of the tool's own
 - `--exclude-program <NAME>`: Leave out the runs that a program with this name marked, such as a test runner. Takes more than one value.
 - `--context <LABEL>`: Keep only the runs that reported this context, such as project. Takes more than one value.
-- `--limit <N>`: Print at most this many rows. Default: `25`.
+- `--limit <N>`: Print at most this many rows; without it, text prints at most 20. Default: `25`.
 - `--all`: Print every row
 
 ### Examples

@@ -1,22 +1,9 @@
-PATH                    ABOUT
-trew                    Lint a repository's standards.toml and turn its scripts' results into a compliance report
-trew validate           Lint standards.toml and the files it adopts, running nothing
-trew list               List each declared rule and how it is checked
-trew report             Turn results files into one row per rule, failing rows first, and write the compliance report
-trew results            Write results files
-trew results from-jobs  Print the trew/results/v1 document of the rules and cases that standards.toml's [[job]] entries judge, from GitHub's needs
-trew ci                 Measure CI checks
-trew ci cost            Print each CI check's runner hours and how often it was the only failing check and a later commit passed it
-trew ci minutes         Print each pull request commit's test minutes and their median
-trew commands           Explore trew's commands
-trew commands list      List a branch of trew's commands with their arguments, examples and columns
-trew schemas            Explore the JSON documents that trew prints
-trew schemas list       List the JSON documents that trew prints, with a description of each
-trew schemas show       Print the JSON Schema of each document
-trew self               Review trew's own use, from its usage log
-trew self usage         Report the patterns in trew's usage log where callers waste effort
-trew self figures       Work with the figures of each command in trew's usage log
-trew self figures list  List the figures of each command in trew's usage log
-trew self runs          Work with each run in trew's usage log
-trew self runs list     List each run in trew's usage log, grouped by session
-trew self runs export   Print the records of trew's usage log after a run, oldest first
+GROUP     COMMANDS  ABOUT
+validate         1  Lint standards.toml and the files it adopts, running nothing
+list             1  List each declared rule and how it is checked
+report           1  Turn results files into one row per rule, failing rows firs…
+results          1  Write results files
+ci               2  Measure CI checks
+commands         1  Explore trew's commands
+schemas          2  Explore the JSON documents that trew prints
+self             6  Review trew's own use, from its usage log

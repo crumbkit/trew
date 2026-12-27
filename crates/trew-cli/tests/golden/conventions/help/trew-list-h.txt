@@ -3,7 +3,7 @@ List each declared rule and how it is checked
 Usage: trew list [OPTIONS]
 
 Options:
-      --limit <N>  Print at most this many rows [default: 100]
+      --limit <N>  Print at most this many rows; without it, text prints at most 20 [default: 100]
       --all        Print every row
   -h, --help       Print help (see more with '--help')
 

@@ -315,7 +315,7 @@ pub(super) fn report(
     if rows.iter().any(|row| row.state == State::NotReported) {
         notes.push(NOT_REPORTED_HINT.to_owned());
     }
-    let listing = Listing::from_all(rows, None).described("rules");
+    let listing = args.page.first_of(rows).described("rules");
     Ok(if notes.is_empty() {
         listing
     } else {
