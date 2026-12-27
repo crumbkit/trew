@@ -3,10 +3,7 @@
 //! them.
 
 #![cfg(test)]
-#![expect(
-    clippy::disallowed_methods,
-    reason = "the test reads and rewrites the committed schema files"
-)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 
 use std::path::Path;
 

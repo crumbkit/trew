@@ -4,6 +4,8 @@
 //! `main.rs` starts the usage log, reads the process's arguments,
 //! directory, clock and environment once and calls [`run_from`].
 
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
+
 mod ci_cost;
 pub mod codes;
 mod commands;

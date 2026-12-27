@@ -6,10 +6,6 @@ use super::{Environment, run_from};
 /// text of its standards.toml, which the returned guard keeps.
 fn environment(standards: &str) -> (tempfile::TempDir, Environment) {
     let dir = tempfile::tempdir().unwrap();
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "the test writes its fixture file"
-    )]
     std::fs::write(dir.path().join("standards.toml"), standards).unwrap();
     let environment = Environment::new(
         dir.path(),

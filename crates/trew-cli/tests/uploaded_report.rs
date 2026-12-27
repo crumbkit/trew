@@ -12,10 +12,7 @@
 //! a plain run.
 
 #![cfg(test)]
-#![expect(
-    clippy::disallowed_methods,
-    reason = "the test starts trew and reads the uploaded report"
-)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 
 #[path = "cli/support.rs"]
 #[expect(dead_code, reason = "the CLI tests use the rest of the helpers")]
