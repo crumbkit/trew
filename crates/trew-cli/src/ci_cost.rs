@@ -33,7 +33,7 @@ const JOBS_HELP: &str = "A file of GitHub Actions job records, one JSON object p
 
   gh api --paginate 'repos/OWNER/REPO/actions/runs?created=>=SINCE&per_page=100' --jq '.workflow_runs[].id' | while read -r run; do gh api --paginate \"repos/OWNER/REPO/actions/runs/$run/jobs?filter=all&per_page=100\" --jq '.jobs[] | {name, head_sha, head_branch, run_id, run_attempt, conclusion, started_at, completed_at}'; done > jobs.jsonl
 
-Each run costs one API call, so a busy repository takes a later SINCE. filter=all keeps every attempt, so a rerun that passed shows as flaky, and the --jq keeps only the fields trew reads.";
+Each run costs one API call, and GitHub lists at most 1,000 runs for a created filter, so a busy repository takes a later SINCE. filter=all keeps every attempt, so a rerun that passed shows as flaky, and the --jq keeps only the fields trew reads.";
 
 /// The leaf of `trew ci cost` in trew's tool record.
 pub(super) const LEAF: Leaf = Leaf::new(&["ci", "cost"])
@@ -54,8 +54,8 @@ pub(super) const LEAF: Leaf = Leaf::new(&["ci", "cost"])
 /// The commands that measure CI checks.
 #[derive(Debug, Subcommand)]
 pub(super) enum CiCommand {
-    /// Print what each CI check cost in runner hours and how often it
-    /// alone caught a failure that a later commit fixed.
+    /// Print each CI check's runner hours and how often it was the only
+    /// failing check and a later commit passed it.
     Cost(CostArgs),
 }
 

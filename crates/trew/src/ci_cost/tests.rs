@@ -273,3 +273,50 @@ fn records_past_the_limit_are_refused() {
     let error = ci_cost(text.as_bytes(), &CostOptions::new("main", Vec::new())).unwrap_err();
     assert_eq!(error.code.as_str(), "trew::ci::too_large");
 }
+
+#[test]
+fn a_part_that_passes_after_another_part_fails_leaves_the_check_failing() {
+    let cost = counted(
+        &[
+            job("test (1/2)", "feature", "a1", (1, 1), 0, 30, "failure"),
+            job("test (2/2)", "feature", "a1", (1, 1), 1, 30, "success"),
+            job("test (1/2)", "feature", "b2", (2, 1), 60, 30, "failure"),
+            job("test (2/2)", "feature", "b2", (2, 1), 61, 30, "success"),
+            job("test (1/2)", "feature", "c3", (3, 1), 120, 30, "success"),
+            job("test (2/2)", "feature", "c3", (3, 1), 121, 30, "success"),
+        ],
+        "main",
+        &[],
+    );
+    // a1 and b2 each fail because one part fails, and c3, where every
+    // part passes, passes the check after both.
+    assert_eq!(counts(&cost, "test"), (3, 2, 2, 0));
+}
+
+#[test]
+fn a_pass_in_another_run_of_the_commit_is_no_rerun_and_no_catch() {
+    let cost = counted(
+        &[
+            job("lint", "feature", "a1", (1, 1), 0, 6, "failure"),
+            job("lint", "feature", "a1", (2, 1), 10, 6, "success"),
+            job("lint", "feature", "b2", (3, 1), 60, 6, "success"),
+        ],
+        "main",
+        &[],
+    );
+    assert_eq!(counts(&cost, "lint"), (2, 1, 0, 0));
+}
+
+#[test]
+fn a_failure_in_a_later_attempt_after_a_pass_is_no_catch() {
+    let cost = counted(
+        &[
+            job("lint", "feature", "a1", (1, 1), 0, 6, "success"),
+            job("lint", "feature", "a1", (1, 2), 10, 6, "failure"),
+            job("lint", "feature", "b2", (2, 1), 60, 6, "success"),
+        ],
+        "main",
+        &[],
+    );
+    assert_eq!(counts(&cost, "lint"), (2, 1, 0, 0));
+}

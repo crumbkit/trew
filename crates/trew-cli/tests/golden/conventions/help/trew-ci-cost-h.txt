@@ -1,4 +1,4 @@
-Print what each CI check cost in runner hours and how often it alone caught a failure that a later commit fixed
+Print each CI check's runner hours and how often it was the only failing check and a later commit passed it
 
 Usage: trew ci cost [OPTIONS] --jobs <FILE>
 

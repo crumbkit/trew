@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use jiff::Timestamp;
 
-use super::{CheckCost, CiCost, CommitKey, Gathered, Verdict};
+use super::{Attempt, CheckCost, CiCost, CommitKey, Gathered, Verdict};
 
 impl Gathered {
     /// Counts what each check cost and caught.
@@ -31,7 +31,7 @@ impl Gathered {
                 },
             );
         }
-        // Per commit, the checks that failed and no later run passed.
+        // Per commit, the checks that failed and that no run of it passed.
         let mut failing: BTreeMap<&CommitKey, Vec<&str>> = BTreeMap::new();
         let mut passed: BTreeSet<(&CommitKey, &str)> = BTreeSet::new();
         for ((key, check), runs) in &self.verdicts {
@@ -39,24 +39,29 @@ impl Gathered {
                 continue;
             };
             cost.commits += 1;
-            let first_failure = runs
-                .iter()
-                .filter(|(_, verdict)| *verdict == Verdict::Fail)
-                .map(|(order, _)| order)
-                .min();
-            if runs.iter().any(|(_, verdict)| *verdict == Verdict::Pass) {
-                passed.insert((key, check.as_str()));
-            }
-            let Some(first_failure) = first_failure else {
-                continue;
+            let failed_in = |(run, attempt): &Attempt| {
+                runs.iter().any(|((r, a), verdict)| {
+                    *r == *run && *a < *attempt && *verdict == Verdict::Fail
+                })
             };
+            if !runs.values().any(|verdict| *verdict == Verdict::Fail) {
+                passed.insert((key, check.as_str()));
+                continue;
+            }
             cost.failed += 1;
+            // A failure is flaky when a later attempt of its run passed. A
+            // commit that also passed in another run or an earlier attempt
+            // counts as failed, but is neither flaky nor failing.
             let rerun_passed = runs
                 .iter()
-                .any(|(order, verdict)| *verdict == Verdict::Pass && order > first_failure);
+                .any(|(attempt, verdict)| *verdict == Verdict::Pass && failed_in(attempt));
+            let any_pass = runs.values().any(|verdict| *verdict == Verdict::Pass);
+            if any_pass {
+                passed.insert((key, check.as_str()));
+            }
             if rerun_passed {
                 cost.flaky += 1;
-            } else {
+            } else if !any_pass {
                 failing.entry(key).or_default().push(check.as_str());
             }
         }
@@ -73,11 +78,11 @@ impl Gathered {
                 let Some([check]) = failing.get(key).map(Vec::as_slice) else {
                     continue;
                 };
-                let fixed = commits
+                let passed_later = commits
                     .iter()
                     .skip(index + 1)
                     .any(|(_, later)| passed.contains(&(*later, *check)));
-                if let (true, Some(cost)) = (fixed, costs.get_mut(*check)) {
+                if let (true, Some(cost)) = (passed_later, costs.get_mut(*check)) {
                     cost.sole_catches += 1;
                 }
             }

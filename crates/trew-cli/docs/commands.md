@@ -143,11 +143,11 @@ Measure CI checks
 
 ### Commands
 
-- [`trew ci cost`](#trew-ci-cost): Print what each CI check cost in runner hours and how often it alone caught a failure that a later commit fixed
+- [`trew ci cost`](#trew-ci-cost): Print each CI check's runner hours and how often it was the only failing check and a later commit passed it
 
 ## `trew ci cost`
 
-Print what each CI check cost in runner hours and how often it alone caught a failure that a later commit fixed
+Print each CI check's runner hours and how often it was the only failing check and a later commit passed it
 
 ### Arguments
 
@@ -155,7 +155,7 @@ Print what each CI check cost in runner hours and how often it alone caught a fa
 
   gh api --paginate 'repos/OWNER/REPO/actions/runs?created=\>=SINCE\&per\_page=100' --jq '.workflow\_runs\[\].id' | while read -r run; do gh api --paginate "repos/OWNER/REPO/actions/runs/$run/jobs?filter=all\&per\_page=100" --jq '.jobs\[\] | {name, head\_sha, head\_branch, run\_id, run\_attempt, conclusion, started\_at, completed\_at}'; done \> jobs.jsonl
 
-  Each run costs one API call, so a busy repository takes a later SINCE. filter=all keeps every attempt, so a rerun that passed shows as flaky, and the --jq keeps only the fields trew reads. Required.
+  Each run costs one API call, and GitHub lists at most 1,000 runs for a created filter, so a busy repository takes a later SINCE. filter=all keeps every attempt, so a rerun that passed shows as flaky, and the --jq keeps only the fields trew reads. Required.
 - `--exclude <CHECK>`: A check to leave out, such as a final gate job that only repeats the other jobs' results. Repeat it to leave out several. Takes more than one value.
 - `--main <BRANCH>`: The main branch, whose commits are no pull request's. Default: `main`.
 - `--limit <N>`: Print at most this many rows. Default: `20`.

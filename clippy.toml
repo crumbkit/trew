@@ -15,8 +15,9 @@
 # - child processes: crates/trew/src/git.rs, which runs git, the one child
 #   trew starts;
 # - the standard streams: crumbkit, which prints every result, and
-#   crates/trew-cli/src/from_jobs.rs, which reads standard input for
-#   `trew results from-jobs --needs -`.
+#   crates/trew-cli/src/from_jobs.rs and crates/trew-cli/src/ci_cost.rs,
+#   which read standard input for `trew results from-jobs --needs -` and
+#   `trew ci cost --jobs -`.
 
 allow-unwrap-in-tests = true
 allow-expect-in-tests = true

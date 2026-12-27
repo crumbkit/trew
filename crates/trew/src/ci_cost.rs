@@ -1,6 +1,7 @@
 //! [`ci_cost`], which reads an export of GitHub Actions job records, one
 //! JSON object per line, and counts for each check what it cost in runner
-//! time and how often it alone caught a failure that a later commit fixed.
+//! time and how often it was the only failing check and a later commit
+//! passed it.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
@@ -174,9 +175,8 @@ enum Verdict {
 /// One pull request commit: its branch and its commit.
 type CommitKey = (String, String);
 
-/// When a job ran, for ordering the runs of one commit: its start, run and
-/// attempt.
-type RunOrder = (Option<Timestamp>, u64, u32);
+/// One attempt of a workflow run: its run and attempt.
+type Attempt = (u64, u32);
 
 /// Everything [`ci_cost`] gathers before it counts.
 #[derive(Default)]
@@ -187,7 +187,7 @@ struct Gathered {
     /// Per pull request commit: when its first job started.
     first_start: BTreeMap<CommitKey, Option<Timestamp>>,
     /// Per pull request commit and check: each pass and failure.
-    verdicts: BTreeMap<(CommitKey, String), Vec<(RunOrder, Verdict)>>,
+    verdicts: BTreeMap<(CommitKey, String), BTreeMap<Attempt, Verdict>>,
     /// The jobs still running.
     running: usize,
 }
@@ -342,11 +342,17 @@ impl Gathered {
             (a, b) => a.or(b),
         };
         if let Some(verdict) = verdict {
-            let order = (record.started_at, record.run_id, record.run_attempt);
-            self.verdicts
+            // A check's parts share an attempt: it fails when any part
+            // fails, and passes only when every part passes.
+            let attempt = self
+                .verdicts
                 .entry((key, check))
                 .or_default()
-                .push((order, verdict));
+                .entry((record.run_id, record.run_attempt))
+                .or_insert(verdict);
+            if verdict == Verdict::Fail {
+                *attempt = Verdict::Fail;
+            }
         }
     }
 }

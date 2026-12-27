@@ -47,12 +47,19 @@ while read -r run; do
 done > jobs.jsonl
 ```
 
-- Each run costs one API call, so a busy repository takes a later `SINCE`.
+- Each run costs one API call, and GitHub lists at most 1,000 runs for a
+  `created` filter without saying so, so a busy repository takes a later
+  `SINCE`.
 - `filter=all` keeps every attempt of a job. Without it GitHub returns only
   the last attempt, and a rerun that passed would not show as flaky.
 - The `--jq` keeps only the fields trew reads. A full job object is about
   2.8 KB, and trew reads at most 64 MiB.
 - `runner_hours` is each job's wall time, before GitHub's rounding and
   runner multipliers. A renamed job counts as two checks.
+- A failure is flaky when a later attempt of the same run passed. A commit
+  that failed in one run and passed in another counts as failed, but as
+  neither flaky nor a catch.
+- A pull request from a fork's branch named like the main branch counts
+  as main.
 - Pass `--exclude <CHECK>` for a final job that only repeats the other
   jobs' results; otherwise no check can be the only one failing.
