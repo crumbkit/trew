@@ -170,3 +170,25 @@ fn a_check_must_be_named() {
     let output = trew(dir.path(), &["ci", "minutes", "--jobs", "jobs.jsonl"]);
     assert_exit(&output, 2);
 }
+
+#[test]
+fn a_median_over_several_commits_says_commits() {
+    // `lint` passes its first attempt on b2 alone; a copy of b2 as c3
+    // makes a second counted commit.
+    let c3: String = jobs()
+        .lines()
+        .filter(|line| line.contains(r#""head_sha": "b2""#))
+        .map(|line| line.replace(r#""head_sha": "b2""#, r#""head_sha": "c3""#) + "\n")
+        .collect();
+    let dir = repository(&[("jobs.jsonl", &format!("{}{c3}", jobs()))]);
+    let output = trew(
+        dir.path(),
+        &["ci", "minutes", "--jobs", "jobs.jsonl", "--check", "lint"],
+    );
+    assert_exit(&output, 0);
+    let text = String::from_utf8(output.stdout).unwrap();
+    assert!(
+        text.starts_with("median: 6.0 minutes over 2 commits\n"),
+        "{text}"
+    );
+}
