@@ -2,10 +2,12 @@
 
 ## Unreleased
 
-- `trew report` takes `--limit` and `--all`. Its text prints the first 20
-  rules, failing rules first, and then a line that names the command that
-  prints every rule. `--json` keeps up to 1,000 rules, and `--out` and
-  `--gate` read every rule.
+- `trew report` takes `--limit` and `--all`. Its text opens with a line
+  that counts the rules in each state, lists only the rules that need
+  attention, at most 17, and ends with a line that names `--all`, which
+  prints every rule. The note that counted the rules by state is gone.
+  `--json` prints `trew/report/v3`, which adds `summary`, the same counts,
+  and keeps up to 1,000 rules; `--out` and `--gate` read every rule.
 - The crumbkit crates move to 0.9.4, and trew's adoption map and its
   crumbkit index name 0.9.4. `trew commands list` prints one row per
   command group, and `trew schemas list` one id per line;
