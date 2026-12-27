@@ -173,12 +173,14 @@ pub fn ci_minutes(
         .map(|commit| commit.seconds)
         .collect();
     counted.sort_unstable();
+    // An even count takes the mean of the two middle commits.
     let middle = counted.len() / 2;
-    let median_minutes = match counted.len() {
-        0 => None,
-        n if n % 2 == 1 => Some(in_minutes(counted[middle])),
-        _ => Some(in_minutes(counted[middle - 1].midpoint(counted[middle]))),
+    let upper = counted.get(middle).copied();
+    let lower = match counted.len() % 2 {
+        1 => upper,
+        _ => middle.checked_sub(1).and_then(|i| counted.get(i)).copied(),
     };
+    let median_minutes = lower.zip(upper).map(|(a, b)| in_minutes(a.midpoint(b)));
     Ok(CiMinutes {
         median_commits: counted.len(),
         commits,

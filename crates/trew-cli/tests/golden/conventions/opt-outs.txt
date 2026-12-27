@@ -9,11 +9,11 @@ documents/rows-whole: trew report
   Cost: --json prints every field of each row, so the document costs more tokens than the compact columns.
 
 filters/repeats-and-commas: trew ci cost --exclude
-  Reason: GitHub job names hold commas, such as test (ubuntu, stable), so each --exclude names one whole check.
+  Reason: GitHub job names hold commas, such as test (ubuntu, stable), so each --exclude or --check names one whole check.
   Cost: An agent that writes the form the option does not accept gets a refusal or a wrong value.
 
 filters/repeats-and-commas: trew ci minutes --check
-  Reason: GitHub job names hold commas, such as test (ubuntu, stable), so each --exclude names one whole check.
+  Reason: GitHub job names hold commas, such as test (ubuntu, stable), so each --exclude or --check names one whole check.
   Cost: An agent that writes the form the option does not accept gets a refusal or a wrong value.
 
 examples/run: trew self usage

@@ -22,7 +22,7 @@
     {
       "rule": "filters/repeats-and-commas",
       "applies_to": "trew ci cost --exclude",
-      "reason": "GitHub job names hold commas, such as test (ubuntu, stable), so each --exclude names one whole check.",
+      "reason": "GitHub job names hold commas, such as test (ubuntu, stable), so each --exclude or --check names one whole check.",
       "costs": [
         "An agent that writes the form the option does not accept gets a refusal or a wrong value."
       ],
@@ -31,7 +31,7 @@
     {
       "rule": "filters/repeats-and-commas",
       "applies_to": "trew ci minutes --check",
-      "reason": "GitHub job names hold commas, such as test (ubuntu, stable), so each --exclude names one whole check.",
+      "reason": "GitHub job names hold commas, such as test (ubuntu, stable), so each --exclude or --check names one whole check.",
       "costs": [
         "An agent that writes the form the option does not accept gets a refusal or a wrong value."
       ],
