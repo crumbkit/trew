@@ -6,6 +6,8 @@ Options:
       --results <FILE>  A trew/results/v1 file that a script wrote. Repeat --results, or separate the files with commas, to read several
       --out <FILE>      Also write the trew/compliance-report/v1 document to this file, replacing it only once the whole report is ready
       --gate            Exit with 1 when a rule is failing or not_readable, after printing the rows and writing --out. A stale rule does not change the exit code
+      --limit <N>       Print at most this many rows; without it, text prints at most 20 [default: 1000]
+      --all             Print every row
   -h, --help            Print help (see more with '--help')
 
 Examples:

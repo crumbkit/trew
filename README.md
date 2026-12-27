@@ -106,6 +106,7 @@ trew validate                                  # lint standards.toml
 trew list                                      # each rule and how it is checked
 trew results from-jobs --needs needs.json > jobs.json   # results from CI jobs
 trew report --results results.json --results jobs.json   # one row per rule, failing rows first
+trew report --results results.json --results jobs.json --all   # every rule; without --all, text prints 20
 trew report --results results.json --results jobs.json --out compliance.json   # also write the report
 ```
 

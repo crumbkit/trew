@@ -12,6 +12,14 @@ Options:
       --gate
           Exit with 1 when a rule is failing or not_readable, after printing the rows and writing --out. A stale rule does not change the exit code
 
+      --limit <N>
+          Print at most this many rows; without it, text prints at most 20
+          
+          [default: 1000]
+
+      --all
+          Print every row
+
       --json
           Print the result as a JSON document. The default prints text.
 

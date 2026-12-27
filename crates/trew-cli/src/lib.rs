@@ -129,6 +129,10 @@ struct ReportArgs {
     /// code.
     #[arg(long)]
     gate: bool,
+
+    /// How many rules to print, failing rules first.
+    #[command(flatten)]
+    page: Page<1000>,
 }
 
 /// The commands that write results files.

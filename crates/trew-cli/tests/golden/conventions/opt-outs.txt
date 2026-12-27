@@ -36,7 +36,7 @@ examples/run: trew self runs list
   Cost: The example is not run, so help can show an example that fails.
   Cost: The example's output is not counted, so the command's output weight is too low when this example prints the most.
 
-trew has 3 declarations.
+trew has 4 declarations.
 
 root-verbs: trew validate, trew list, trew report
   Declares: Each command sits directly under the root as a verb, and root help lists it under the heading Verbs.
@@ -44,6 +44,9 @@ root-verbs: trew validate, trew list, trew report
 
 children: trew report
   Declares: The text prints one indented line under each row for each of its lines.
+
+text-line: trew schemas list
+  Declares: The text prints each row as the line <ID> in place of a table row.
 
 text-line: trew self runs export
   Declares: The text prints each row as the line <RUN>  <COMMAND>  <EXIT>  [after a gap] in place of a table row.

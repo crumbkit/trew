@@ -46,6 +46,8 @@ mod paths;
 mod pinned_standards;
 #[path = "cli/pins.rs"]
 mod pins;
+#[path = "cli/report_page.rs"]
+mod report_page;
 #[path = "cli/results.rs"]
 mod results;
 #[path = "cli/secrets.rs"]

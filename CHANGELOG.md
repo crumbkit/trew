@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- `trew report` takes `--limit` and `--all`. Its text prints the first 20
+  rules, failing rules first, and then a line that names the command that
+  prints every rule. `--json` keeps up to 1,000 rules, and `--out` and
+  `--gate` read every rule.
+- The crumbkit crates move to 0.9.4, and trew's adoption map and its
+  crumbkit index name 0.9.4. `trew commands list` prints one row per
+  command group, and `trew schemas list` one id per line;
+  `trew commands list --all` and `trew schemas list --long` print the full
+  tables. `trew self usage` takes `--limit` and `--all`, and its text
+  prints at most 20 rows.
+
 ## 0.10.0
 
 - Test code may call the methods that clippy.toml refuses with no
