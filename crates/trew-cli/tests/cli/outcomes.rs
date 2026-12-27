@@ -176,7 +176,10 @@ fn the_summary_counts_failing_and_stale_rules_by_state_and_its_passing_twin_coun
     let output = trew(dir.path(), &["report", "--results", "results.json"]);
     assert_exit(&output, 0);
     let stdout = String::from_utf8_lossy(&output.stdout);
-    assert!(stdout.starts_with("2 rules: 1 failing, 1 stale\n"), "{stdout}");
+    assert!(
+        stdout.starts_with("2 rules: 1 failing, 1 stale\n"),
+        "{stdout}"
+    );
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(!stderr.contains("report a warning"), "{stderr}");
     let twin = repository(&[

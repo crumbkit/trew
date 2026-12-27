@@ -57,7 +57,11 @@ fn report_text_of_25_rules_that_need_attention_prints_the_summary_and_17_of_them
     assert_exit(&output, 0);
     let lines = printed(&output);
     assert_eq!(lines[0], "25 rules: 1 failing, 24 stale");
-    assert_eq!(lines.len(), 19, "a summary, a header and 17 rows: {lines:?}");
+    assert_eq!(
+        lines.len(),
+        19,
+        "a summary, a header and 17 rows: {lines:?}"
+    );
     assert!(lines[2].starts_with("failing"), "{lines:?}");
     assert!(lines[2].contains("local/rule-24"), "{lines:?}");
     assert_eq!(
@@ -140,7 +144,10 @@ fn report_text_of_current_rules_prints_the_summary_alone_and_a_count_line_of_0()
     ]);
     let output = report(dir.path(), &[]);
     assert_exit(&output, 0);
-    assert_eq!(String::from_utf8_lossy(&output.stdout), "2 rules: 2 current\n");
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        "2 rules: 2 current\n"
+    );
     assert_eq!(
         String::from_utf8_lossy(&output.stderr),
         "0 of 2 rules; `trew report --results results.json --all` prints every one\n"
@@ -222,7 +229,10 @@ fn report_text_opens_with_the_summary_and_lists_only_the_rules_that_need_attenti
     assert_eq!(shown.len(), attention.len(), "{shown:?}");
     assert_eq!(shown[0].0, "failing");
     assert_eq!(shown[1].0, "failing");
-    assert!(shown.iter().all(|(state, _)| state != "current"), "{shown:?}");
+    assert!(
+        shown.iter().all(|(state, _)| state != "current"),
+        "{shown:?}"
+    );
     for rule in attention {
         assert!(
             shown.iter().any(|(_, name)| name == rule),
@@ -280,8 +290,11 @@ fn report_gate_and_out_read_every_rule_when_the_text_shows_one() {
     let dir = mixed_rules();
     let gated = report(dir.path(), &["--gate", "--limit", "1", "--out", "one.json"]);
     assert_exit(&gated, 1);
-    let said = String::from_utf8_lossy(&gated.stderr);
-    assert!(said.contains("2 of the rules"), "{said}");
+    let summary = String::from_utf8_lossy(&gated.stdout);
+    assert!(
+        summary.starts_with("26 rules: 21 current, 2 failing,"),
+        "{summary}"
+    );
     assert_exit(&report(dir.path(), &["--all", "--out", "all.json"]), 0);
     let ids = |file: &str| -> Vec<String> {
         crate::support::json_file(&dir.path().join(file))["rules"]

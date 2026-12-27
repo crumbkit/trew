@@ -36,7 +36,7 @@ use self::commands::{TREW_LIST, TREW_REPORT, TREW_VALIDATE};
 pub use self::failure::CliError;
 use self::from_jobs::TREW_RESULTS_FROM_JOBS;
 pub use self::from_jobs::{FromJobs, ResultLine};
-pub use self::rows::{LimitedFile, ReportRow, RowLimit, State, UncountedFile};
+pub use self::rows::{LimitedFile, ReportRow, ReportSummary, RowLimit, State, UncountedFile};
 use self::self_command::{SelfCommand, self_command};
 
 #[cfg(test)]
@@ -111,6 +111,9 @@ struct ListArgs {
     page: Page<100>,
 }
 
+/// The default of `trew report --limit`, which `--json` keeps.
+const REPORT_LIMIT: usize = 1000;
+
 /// The arguments of `trew report`.
 #[derive(Debug, Args)]
 struct ReportArgs {
@@ -124,15 +127,16 @@ struct ReportArgs {
     #[arg(long, value_name = "FILE")]
     out: Option<PathBuf>,
 
-    /// Exit with 1 when a rule is failing or not_readable, after printing
-    /// the rows and writing --out. A stale rule does not change the exit
-    /// code.
+    /// Exit with 1 when a rule is failing or not_readable.
+    ///
+    /// trew exits after printing the rows and writing --out. A stale rule
+    /// does not change the exit code.
     #[arg(long)]
     gate: bool,
 
     /// How many rules to print, failing rules first.
     #[command(flatten)]
-    page: Page<1000>,
+    page: Page<REPORT_LIMIT>,
 }
 
 /// The commands that write results files.
@@ -202,6 +206,7 @@ pub const TOOL: Tool = Tool::new().help(
                         "Exit with 1 when a rule is failing or not_readable, as a pull request check does",
                     ),
                 ])
+                .notes(&["Text lists only the rules that need attention; pass --all to print every rule."])
                 .effects(Effects::additive().idempotent())
                 .document(TREW_REPORT),
             Leaf::new(&["results", "from-jobs"])
@@ -223,8 +228,8 @@ pub const TOOL: Tool = Tool::new().help(
                 .document(SCHEMAS_LIST),
             Leaf::new(&["schemas", "show"])
                 .examples(&[Example::new(
-                    &["trew/report/v2"],
-                    "Print the JSON Schema of the rows that trew report prints",
+                    &["trew/list/v1"],
+                    "Print the JSON Schema of the rows that trew list prints",
                 )])
                 .effects(Effects::read_only())
                 .document(SCHEMAS_SHOW),

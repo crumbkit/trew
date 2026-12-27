@@ -62,7 +62,10 @@ fn gate_exits_with_1_for_a_failing_or_not_readable_rule_and_without_it_the_exit_
 fn gate_exits_with_0_for_a_current_rule_and_for_a_stale_one() {
     let current = report(lints("pass").path(), &["--gate"]);
     assert_exit(&current, 0);
-    assert_eq!(said(&current), "");
+    assert_eq!(
+        said(&current),
+        "0 of 1 rules; `trew report --results results.json --gate --all` prints every one\n"
+    );
     let dir = repository(&[("standards.toml", &format!("{HEAD}{}", rule("lints")))]);
     let stale = trew(dir.path(), &["report", "--gate"]);
     assert_exit(&stale, 0);

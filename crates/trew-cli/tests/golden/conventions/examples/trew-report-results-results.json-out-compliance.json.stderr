@@ -1,1 +1,2 @@
+0 of 2 rules; `trew report --results results.json --out compliance.json --all` prints every one
 Wrote trew/compliance-report/v1 to compliance.json.

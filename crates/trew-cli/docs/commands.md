@@ -75,7 +75,9 @@ Turn results files into one row per rule, failing rows first, and write the comp
 
 - `--results <FILE>`: A trew/results/v1 file that a script wrote. Repeat --results, or separate the files with commas, to read several. Takes more than one value.
 - `--out <FILE>`: Also write the trew/compliance-report/v1 document to this file, replacing it only once the whole report is ready
-- `--gate`: Exit with 1 when a rule is failing or not\_readable, after printing the rows and writing --out. A stale rule does not change the exit code
+- `--gate`: Exit with 1 when a rule is failing or not\_readable.
+
+  trew exits after printing the rows and writing --out. A stale rule does not change the exit code.
 - `--limit <N>`: Print at most this many rows; without it, text prints at most 20. Default: `1000`.
 - `--all`: Print every row
 
@@ -324,10 +326,10 @@ Print the JSON Schema of each document
 
 ### Examples
 
-Print the JSON Schema of the rows that trew report prints.
+Print the JSON Schema of the rows that trew list prints.
 
 ```sh
-trew schemas show trew/report/v2
+trew schemas show trew/list/v1
 ```
 
 ### Columns

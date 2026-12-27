@@ -1,7 +1,7 @@
 trew/failure/v1
 trew/validate/v1
 trew/list/v1
-trew/report/v2
+trew/report/v3
 trew/results-from-jobs/v1
 trew/ci-cost/v1
 trew/ci-minutes/v1
