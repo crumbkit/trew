@@ -327,8 +327,11 @@ you can name.
 
 ## Reference
 
-- `trew commands list` lists every command, flag and column, and
-  `trew schemas list` lists the JSON documents trew prints.
+- `trew commands list` prints one row for each top-level group with the
+  number of commands in it, and `trew commands list --all` prints one row
+  for each command; `trew commands list --all --json --full` adds each
+  command's arguments, examples and columns. `trew schemas list` lists the
+  JSON documents trew prints.
 - docs/standards-toml.md in crumbkit/trew describes every key of
   standards.toml, with pins, limits, concern groups and suites in
   docs/standards-toml/.
