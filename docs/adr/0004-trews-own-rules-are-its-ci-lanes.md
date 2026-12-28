@@ -5,7 +5,7 @@ supersedes the part that says the report comes from the lanes' results
 alone, and [ADR 8](0008-crumbkit-rules-a-lane-checks-take-its-result.md)
 the part that gives a lane's result only to its own rule, and
 [ADR 15](0015-a-job-that-judges-only-an-adopted-rule-needs-no-rule-of-its-own.md)
-the part that gives each job of ci.yml on main a rule of its own.
+the part that gives each lane of ci.yml on main a rule of its own.
 
 ## Decision
 
