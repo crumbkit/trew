@@ -164,9 +164,9 @@ pub(crate) fn uploaded_problems(uploaded: &Value, needs: &Value) -> Vec<String> 
     problems
 }
 
-/// GitHub's `needs` with `lane` passed, `contract` failed and a job that
-/// no `[[job]]` names, as the checking job sees it.
-const NEEDS: &str = r#"{"lane": {"result": "success", "outputs": {}}, "contract": {"result": "failure", "outputs": {}}, "needs-report": {"result": "success", "outputs": {}}}"#;
+/// GitHub's `needs` with `lane` passed, `contract` failed, `file-size`
+/// passed and a job that no `[[job]]` names, as the checking job sees it.
+const NEEDS: &str = r#"{"lane": {"result": "success", "outputs": {}}, "contract": {"result": "failure", "outputs": {}}, "file-size": {"result": "success", "outputs": {}}, "needs-report": {"result": "success", "outputs": {}}}"#;
 
 /// Returns [`NEEDS`], parsed.
 fn needs() -> Value {
@@ -189,7 +189,8 @@ fn the_check_keeps_only_the_jobs_that_a_job_entry_names() {
         jobs_of(&needs()),
         serde_json::json!({
             "lane": {"result": "success", "outputs": {}},
-            "contract": {"result": "failure", "outputs": {}}
+            "contract": {"result": "failure", "outputs": {}},
+            "file-size": {"result": "success", "outputs": {}}
         })
     );
 }
@@ -233,7 +234,8 @@ fn the_check_refuses_a_report_written_from_other_results() {
     // A report written as if `contract` had passed hides the failure.
     let passed = serde_json::json!({
         "lane": {"result": "success", "outputs": {}},
-        "contract": {"result": "success", "outputs": {}}
+        "contract": {"result": "success", "outputs": {}},
+        "file-size": {"result": "success", "outputs": {}}
     });
     let report = report_from(&passed);
     let problems = uploaded_problems(&report, &needs());
