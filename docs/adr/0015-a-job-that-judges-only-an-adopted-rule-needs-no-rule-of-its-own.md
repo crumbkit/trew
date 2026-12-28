@@ -22,5 +22,5 @@ would report the same result twice under two ids.
 
 ## What it rules out
 
-A job on main that judges no rule at all: a job whose result judges
-nothing still gets a rule, as ADR 4 says.
+It rules out a job on main whose result judges no rule. Such a job
+still gets a `local/<job>` rule, as ADR 4 says.
