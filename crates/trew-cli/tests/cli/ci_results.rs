@@ -595,16 +595,16 @@ fn each_job_that_calls_compliance_yml_needs_the_jobs_and_passes_their_needs_at_o
         assert_eq!(found["with"]["needs"], "${{ toJSON(needs) }}", "{job}");
         assert!(
             found["if"].as_str().unwrap().starts_with("!cancelled() "),
-            "the {job} job runs whatever the lanes' results: {found}"
+            "the {job} job runs whatever the jobs' results: {found}"
         );
     }
 }
 
 #[test]
-fn the_standards_job_gates_each_pull_request_with_the_lanes_needs() {
+fn the_standards_job_gates_each_pull_request_with_the_jobs_needs() {
     // trew's standards.toml adopts REPO-1, which the gate fails on an
     // AGENTS.md over its limit, and the `[[job]]` entries, which the gate
-    // fails on a failing lane.
+    // fails on a failing lane or `file-size` job.
     assert!(
         pinned_or_limited_rules().contains(&"repo-standards/REPO-1".to_owned()),
         "standards.toml adopts REPO-1 through repo-standards.toml"
