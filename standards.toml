@@ -34,9 +34,9 @@ index = "standards/crumbkit.toml"
 
 # crumbkit/standards' repo-standards, whose REPO-1 holds each AGENTS.md to
 # at most 200 words and whose REPO-12 fails a pull request or a commit on
-# main that grows a source file past 400 lines.
-# standards/repo-standards.toml is its index, which scripts/write-index
-# writes from crumbkit/standards' commit. The `standards` job of
+# main that grows a source file past 400 lines. Its index is
+# standards/repo-standards.toml, which scripts/write-index writes from
+# crumbkit/standards' commit. The `standards` job of
 # .github/workflows/ci.yml judges it on each pull request.
 [[adopt]]
 file = "repo-standards.toml"

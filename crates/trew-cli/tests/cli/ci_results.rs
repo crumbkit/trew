@@ -15,8 +15,9 @@ use crate::support::{
     assert_exit, assert_valid_report, command, header_needs_job, json_file, json_of, trew,
 };
 
-/// The lanes that trew's `[[job]]` entries, the cases of its suite `gates`
-/// and the `needs` of ci.yml's jobs that call compliance.yml all name.
+/// The lanes, which trew's first two `[[job]]` entries, the cases of its
+/// suite `gates` and the `needs` of ci.yml's jobs that call compliance.yml
+/// all name. [`JOBS`] adds `file-size` to them.
 const LANES: [&str; 2] = ["lane", "contract"];
 
 /// The jobs that trew's `[[job]]` entries name, in their order, which are
