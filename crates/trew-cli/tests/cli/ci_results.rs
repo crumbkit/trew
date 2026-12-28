@@ -19,6 +19,11 @@ use crate::support::{
 /// and the `needs` of ci.yml's jobs that call compliance.yml all name.
 const LANES: [&str; 2] = ["lane", "contract"];
 
+/// The jobs that trew's `[[job]]` entries name, in their order, which are
+/// also the `needs` of each ci.yml job that calls compliance.yml: the lanes
+/// and `file-size`, which judges REPO-12 alone.
+const JOBS: [&str; 3] = ["lane", "contract", "file-size"];
+
 /// The rules of crumbkit's standard that the `lane` job's Clippy and tests
 /// check, which its `[[job]]` judges with that job's result, after `local/lane`.
 const LANE_CRUMBKIT_RULES: [&str; 11] = [
@@ -35,10 +40,10 @@ const LANE_CRUMBKIT_RULES: [&str; 11] = [
     "crumbkit/KIT-USE-2",
 ];
 
-/// The rules that a ci.yml job outside the lanes checks on each pull
-/// request, which no `[[job]]`, pin, limit or review judges in trew's
-/// report: REPO-12, which the `file-size` job checks.
-const PULL_REQUEST_ONLY_RULES: [&str; 1] = ["repo-standards/REPO-12"];
+/// The rules that the `file-size` job, a ci.yml job outside the lanes,
+/// judges through its `[[job]]`: REPO-12. It runs on each pull request and
+/// in each run on main, and is no case of the suite `gates`.
+const FILE_SIZE_RULES: [&str; 1] = ["repo-standards/REPO-12"];
 
 /// The ci.yml jobs that call trew's compliance.yml with `needs`.
 const CALLERS: [&str; 3] = ["standards", "compliance", "needs-report"];
@@ -59,19 +64,27 @@ fn declared_cases() -> Vec<String> {
         .collect()
 }
 
-/// Returns GitHub's `needs` with the result `lane` for the `lane` job and
-/// `contract` for the `contract` job.
-fn needs(lane: &str, contract: &str) -> Value {
+/// Returns GitHub's `needs` with the result `lane` for the `lane` job,
+/// `contract` for the `contract` job and `file_size` for the `file-size`
+/// job.
+fn needs(lane: &str, contract: &str, file_size: &str) -> Value {
     json!({
         "lane": {"result": lane, "outputs": {}},
-        "contract": {"result": contract, "outputs": {}}
+        "contract": {"result": contract, "outputs": {}},
+        "file-size": {"result": file_size, "outputs": {}}
     })
 }
 
 /// Returns the results file that `trew results from-jobs` prints for
-/// trew's own checkout from `needs(lane, contract)`, after checking that
-/// it exited with 0.
+/// trew's own checkout from `needs(lane, contract, "success")`, after
+/// checking that it exited with 0.
 fn document_of(lane: &str, contract: &str) -> Value {
+    document_from(&needs(lane, contract, "success"))
+}
+
+/// Returns the results file that `trew results from-jobs` prints for
+/// trew's own checkout from `needs`, after checking that it exited with 0.
+fn document_from(needs: &Value) -> Value {
     let mut child = command(&root(), &["results", "from-jobs", "--needs", "-"])
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -82,7 +95,7 @@ fn document_of(lane: &str, contract: &str) -> Value {
         .stdin
         .take()
         .unwrap()
-        .write_all(needs(lane, contract).to_string().as_bytes())
+        .write_all(needs.to_string().as_bytes())
         .unwrap();
     let output = child.wait_with_output().unwrap();
     assert_exit(&output, 0);
@@ -105,7 +118,7 @@ fn report_json(document: &Value) -> Value {
 }
 
 /// Returns the one suite of the report that trew writes for its own
-/// checkout from the results of `needs(lane, contract)`.
+/// checkout from the results of `needs(lane, contract, "success")`.
 fn own_suite(lane: &str, contract: &str) -> Value {
     let dir = tempfile::tempdir().unwrap();
     let results = dir.path().join("results.json");
@@ -286,7 +299,7 @@ fn a_failing_lane_job_fails_the_crumbkit_rules_it_checks_and_a_passing_one_passe
 }
 
 #[test]
-fn trews_jobs_judge_each_lane_rule_its_crumbkit_rules_and_each_gates_case_in_order() {
+fn trews_jobs_judge_each_lane_rule_its_crumbkit_rules_each_gates_case_and_repo_12_in_order() {
     let ids: Vec<String> = document_of("success", "success")["rules"]
         .as_array()
         .unwrap()
@@ -296,8 +309,24 @@ fn trews_jobs_judge_each_lane_rule_its_crumbkit_rules_and_each_gates_case_in_ord
     let expected: Vec<String> = std::iter::once("local/lane".to_owned())
         .chain(LANE_CRUMBKIT_RULES.iter().map(|rule| (*rule).to_owned()))
         .chain(["gates/lane", "local/contract", "gates/contract"].map(str::to_owned))
+        .chain(FILE_SIZE_RULES.map(str::to_owned))
         .collect();
     assert_eq!(ids, expected);
+}
+
+#[test]
+fn the_file_size_job_gives_repo_12_its_result() {
+    for (result, expected) in [("success", "pass"), ("failure", "fail")] {
+        let document = document_from(&needs("success", "success", result));
+        let entry = document["rules"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|entry| entry["id"] == "repo-standards/REPO-12")
+            .unwrap_or_else(|| panic!("no REPO-12 entry: {document}"))
+            .clone();
+        assert_eq!(entry["result"], expected, "{result}: {entry}");
+    }
 }
 
 #[test]
@@ -316,6 +345,7 @@ fn trews_standards_toml_declares_the_rules_its_jobs_judge_and_otherwise_only_pin
         .iter()
         .map(|lane| format!("local/{lane}"))
         .chain(LANE_CRUMBKIT_RULES.iter().map(|rule| (*rule).to_owned()))
+        .chain(FILE_SIZE_RULES.map(str::to_owned))
         .collect();
     judged_rules.sort();
     let cases = declared_cases();
@@ -333,7 +363,6 @@ fn trews_standards_toml_declares_the_rules_its_jobs_judge_and_otherwise_only_pin
         .cloned()
         .chain(pinned_or_limited_rules())
         .chain(reviewed)
-        .chain(PULL_REQUEST_ONLY_RULES.map(str::to_owned))
         .collect();
     expected.sort();
     assert_eq!(declared, expected);
@@ -349,14 +378,14 @@ fn trews_standards_toml_declares_the_rules_its_jobs_judge_and_otherwise_only_pin
 }
 
 #[test]
-fn trews_jobs_are_the_lanes_and_the_cases_of_its_gates_suite() {
+fn trews_jobs_are_the_lanes_and_file_size_and_its_gates_suite_holds_the_lanes() {
     let names: Vec<String> = trew::read(&root())
         .unwrap()
         .jobs
         .iter()
         .map(|job| job.name.clone())
         .collect();
-    assert_eq!(names, LANES);
+    assert_eq!(names, JOBS);
     assert_eq!(declared_cases(), LANES.map(|lane| format!("gates/{lane}")));
 }
 
@@ -542,19 +571,24 @@ fn ci_yml_runs_only_on_pull_requests_pushes_and_manual_runs() {
     );
 }
 
+/// The header shows a caller whose `needs` are its lanes; trew's
+/// `compliance` job also needs `file-size`, whose `[[job]]` judges REPO-12.
 #[test]
-fn the_compliance_job_is_the_caller_job_of_compliance_yml_s_header_at_a_pinned_commit() {
+fn the_compliance_job_is_the_caller_job_of_compliance_yml_s_header_with_file_size_in_its_needs() {
     let header = header_needs_job().replace("<commit>", &pinned_commit());
     let header: Value = serde_saphyr::from_str(&header).unwrap();
-    assert_eq!(ci_job("compliance"), header["compliance"]);
+    let mut caller = header["compliance"].clone();
+    assert_eq!(caller["needs"], json!(LANES));
+    caller["needs"] = json!(JOBS);
+    assert_eq!(ci_job("compliance"), caller);
 }
 
 #[test]
-fn each_job_that_calls_compliance_yml_needs_the_lanes_and_passes_their_needs_at_one_commit() {
+fn each_job_that_calls_compliance_yml_needs_the_jobs_and_passes_their_needs_at_one_commit() {
     let uses = format!("{COMPLIANCE_YML}{}", pinned_commit());
     for job in CALLERS {
         let found = ci_job(job);
-        assert_eq!(found["needs"], json!(LANES), "{job}");
+        assert_eq!(found["needs"], json!(JOBS), "{job}");
         assert_eq!(found["uses"], uses.as_str(), "{job}");
         assert_eq!(found["permissions"], json!({"contents": "read"}), "{job}");
         assert_eq!(found["with"]["needs"], "${{ toJSON(needs) }}", "{job}");
@@ -595,7 +629,10 @@ fn the_needs_report_job_writes_the_report_on_each_pull_request_and_its_check_rea
     assert_eq!(report["with"], json!({"needs": "${{ toJSON(needs) }}"}));
 
     let check = ci_job("needs-report-check");
-    assert_eq!(check["needs"], json!(["lane", "contract", "needs-report"]));
+    assert_eq!(
+        check["needs"],
+        json!(["lane", "contract", "file-size", "needs-report"])
+    );
     assert_eq!(
         check["if"],
         "!cancelled() && github.event_name == 'pull_request'"
@@ -639,11 +676,13 @@ fn trew_has_no_copied_compliance_results_script() {
 }
 
 /// REPO-12: the `file-size` job runs crumbkit/standards' file-size.yml on
-/// each pull request. That workflow downloads bin/file-size from the commit
-/// that standards/repo-standards.toml names, so the job pins file-size.yml
-/// at the same commit, and the index lists REPO-12.
+/// each pull request and in each run on main, and its condition also admits
+/// merge-queue runs, as file-size.yml's header shows its callers. That
+/// workflow downloads bin/file-size from the commit that
+/// standards/repo-standards.toml names, so the job pins file-size.yml at
+/// the same commit, and the index lists REPO-12.
 #[test]
-fn the_file_size_job_runs_on_each_pull_request_at_the_index_commit() {
+fn the_file_size_job_runs_on_pull_requests_and_on_main_at_the_index_commit() {
     let index = std::fs::read_to_string(root().join("standards/repo-standards.toml")).unwrap();
     let commit = index
         .lines()
@@ -655,7 +694,11 @@ fn the_file_size_job_runs_on_each_pull_request_at_the_index_commit() {
         "the index lists REPO-12"
     );
     let job = ci_job("file-size");
-    assert_eq!(job["if"], "github.event_name == 'pull_request'");
+    assert_eq!(
+        job["if"],
+        "github.event_name == 'pull_request' || github.event_name == 'merge_group' \
+         || github.ref == 'refs/heads/main'"
+    );
     assert_eq!(job["permissions"], json!({"contents": "read"}));
     assert_eq!(
         job["uses"],
