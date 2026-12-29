@@ -1,0 +1,22 @@
+Print each pull request commit's test minutes and their median
+
+Usage: trew ci minutes [OPTIONS] --jobs <FILE> --check <CHECK>
+
+Options:
+      --jobs <FILE>    A file of GitHub Actions job records, one JSON object per line, or `-` to read standard input
+      --check <CHECK>  A check whose minutes count, such as `test`; its numbered parts, such as `test (1/3)`, count as one. Repeat it to count several
+      --main <BRANCH>  The main branch, whose commits are no pull request's [default: main]
+      --limit <N>      Print at most this many rows; without it, text prints at most 20 [default: 20]
+      --all            Print every row
+  -h, --help           Print help (see more with '--help')
+
+Examples:
+  trew ci minutes --jobs jobs.jsonl --check test
+  trew ci minutes --jobs jobs.jsonl --check test --check lint --all
+
+Notes:
+  A commit counts toward the median only when the first attempt of every named check passed; `--help` gives the gh recipe that exports the jobs.
+
+Effects: read-only, closed-world.
+Global flags: --json, --fields <FIELD>, --long, --full, --no-input. `trew ci minutes --help` describes them.
+Next: trew ci minutes --help explains each column.

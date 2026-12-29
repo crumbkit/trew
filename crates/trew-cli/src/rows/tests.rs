@@ -1,7 +1,7 @@
 use jiff::civil::{Date, date};
 use trew::{Basis, Judged, Outcome, Reviewed, Verdict};
 
-use super::{LINE_CHARS, ReportRow, State, rows, wrapped};
+use super::{LINE_CHARS, ReportRow, ReportSummary, State, rows, wrapped};
 
 /// The day every test prints on.
 const TODAY: Date = date(2026, 12, 3);
@@ -59,10 +59,6 @@ fn review(on: Option<Date>, days_left: Option<i64>) -> Basis {
 /// Returns empty standards with the group `local`.
 fn standards() -> trew::Standards {
     let dir = tempfile::tempdir().unwrap();
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "the test writes its fixture file"
-    )]
     std::fs::write(
         dir.path().join("standards.toml"),
         "schema = \"trew/standards/v1\"\nrepository = \"acme/widgets\"\nset = \"acme/standards\"\n",
@@ -321,4 +317,49 @@ fn a_long_reason_is_wrapped_between_words_and_never_cut() {
     assert_eq!(lines.join(" "), reason.trim());
     let long = "x".repeat(LINE_CHARS + 1);
     assert_eq!(wrapped(&long), [long.as_str()]);
+}
+
+#[test]
+fn only_rows_that_are_not_current_or_that_warn_need_attention() {
+    let attention: Vec<String> = sample()
+        .into_iter()
+        .filter(ReportRow::needs_attention)
+        .map(|row| row.rule)
+        .collect();
+    assert_eq!(
+        attention,
+        [
+            "local/over",
+            "local/unreadable",
+            "local/stale",
+            "local/never",
+            "local/soon"
+        ]
+    );
+    let mut declared = row("within");
+    for state in [State::OptedOut, State::NotApplicable] {
+        declared.state = state;
+        assert!(!declared.needs_attention());
+    }
+}
+
+#[test]
+fn the_summary_counts_every_row_by_state_and_prints_only_the_states_that_hold_one() {
+    let summary = ReportSummary::of(&sample());
+    assert_eq!(
+        summary.to_string(),
+        "7 rules: 3 current, 1 failing, 1 not readable, 2 stale"
+    );
+    assert_eq!(summary.not_reported, 0);
+    let mut one = row("within");
+    assert_eq!(
+        ReportSummary::of(std::slice::from_ref(&one)).to_string(),
+        "1 rule: 1 current"
+    );
+    one.state = State::NotApplicable;
+    assert_eq!(
+        ReportSummary::of(&[one]).to_string(),
+        "1 rule: 1 not applicable"
+    );
+    assert_eq!(ReportSummary::of(&[]).to_string(), "0 rules");
 }

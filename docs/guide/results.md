@@ -45,8 +45,11 @@ trew report --results results.json
 trew report --results results.json --out compliance.json
 ```
 
-The first prints one row per rule, failing rows first. The second also
-writes the report the compliance page reads. A `pass` is current on the
+The first prints a line that counts the rules in each state, then each
+rule that needs attention, failing rows first: at most 17 of them, also
+with a typed `--limit 1000`, which trew reads as the default. `--all`
+prints every rule. The second also writes the report the compliance page
+reads. A `pass` is current on the
 page, a `fail` is failing, a `not_run` is not readable, and a rule with no
 result takes its newest review. A rule with neither shows as stale.
 

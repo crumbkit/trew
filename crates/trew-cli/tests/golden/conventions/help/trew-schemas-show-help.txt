@@ -23,8 +23,8 @@ Options:
           Print help (see a summary with '-h')
 
 Examples:
-  trew schemas show trew/report/v2
-          Print the JSON Schema of the rows that trew report prints
+  trew schemas show trew/list/v1
+          Print the JSON Schema of the rows that trew list prints
 
 Columns:
   id      The document's id, such as `shelf/books-list/v1`.

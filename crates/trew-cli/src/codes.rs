@@ -74,6 +74,12 @@ pub const JOBS_MISSING_JOB: Code<'static> = Code::from_spelling("trew::jobs::mis
 /// A job's result is none of `success`, `failure`, `cancelled`,
 /// `skipped` and `abandoned`.
 pub const JOBS_UNKNOWN_RESULT: Code<'static> = Code::from_spelling("trew::jobs::unknown_result");
+/// The job records of `trew ci cost` cannot be read.
+pub const CI_UNREADABLE: Code<'static> = Code::from_spelling("trew::ci::unreadable");
+/// A line of the job records is not a GitHub Actions job record.
+pub const CI_INVALID: Code<'static> = Code::from_spelling("trew::ci::invalid");
+/// The job records are larger than 64 MiB.
+pub const CI_TOO_LARGE: Code<'static> = Code::from_spelling("trew::ci::too_large");
 /// The report could not be written to `--out`.
 pub const OUT_FAILED: Code<'static> = Code::from_spelling("trew::reports::out_failed");
 
@@ -105,5 +111,8 @@ pub const CODES: &[Code<'static>] = &[
     JOBS_UNKNOWN_JOB,
     JOBS_MISSING_JOB,
     JOBS_UNKNOWN_RESULT,
+    CI_UNREADABLE,
+    CI_INVALID,
+    CI_TOO_LARGE,
     OUT_FAILED,
 ];

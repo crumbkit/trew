@@ -7,10 +7,12 @@ use trew::__private::escaped;
 use trew::{Basis, Counted, DeclaredBy, Judged, Outcome, REVIEW_WARN_DAYS, Verdict};
 
 mod limit;
+mod summary;
 #[cfg(test)]
 mod tests;
 
 pub use self::limit::{LimitedFile, RowLimit, UncountedFile};
+pub use self::summary::ReportSummary;
 
 /// The most lines of a failure's output that a row shows.
 const OUTPUT_LINES: usize = 20;
@@ -105,6 +107,18 @@ impl ReportRow {
     #[must_use]
     pub const fn warns(&self) -> bool {
         self.warning
+    }
+
+    /// Returns true when the text lists the row without `--all`: the rule
+    /// is not current, opted out or not applicable, or it is current and
+    /// [`ReportRow::warns`].
+    #[must_use]
+    pub const fn needs_attention(&self) -> bool {
+        match self.state {
+            State::Current => self.warning,
+            State::OptedOut | State::NotApplicable => false,
+            State::Failing | State::NotReadable | State::Stale | State::NotReported => true,
+        }
     }
 }
 

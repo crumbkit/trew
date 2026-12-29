@@ -2,6 +2,69 @@
 
 ## Unreleased
 
+- `trew report` takes `--limit` and `--all`. Its text opens with a line
+  that counts the rules in each state, lists only the rules that need
+  attention, at most 17, and ends with a line that names `--all`, which
+  prints every rule. The note that counted the rules by state is gone.
+  `--json` prints `trew/report/v3`, which adds `summary`, the same counts,
+  and keeps up to 1,000 rules; `--out` and `--gate` read every rule.
+- The crumbkit crates move to 0.9.5, and trew's adoption map and its
+  crumbkit index name 0.9.5. `trew commands list` prints one row per
+  command group, and `trew schemas list` one id per line, without the
+  exit-codes note or the `Next:` step;
+  `trew commands list --all` and `trew schemas list --long` print the full
+  tables. `trew self usage` takes `--limit` and `--all`, and its text
+  prints at most 20 rows.
+
+## 0.10.0
+
+- Test code may call the methods that clippy.toml refuses with no
+  exception, as BASE-5 at crumbkit/rust-standards 1fe58c69 allows; production
+  code keeps its 8 exceptions.
+- `trew ci cost --jobs <FILE|->` reads an export of GitHub Actions jobs and
+  prints, for each check, its runner hours and the commits where it alone
+  failed and a later commit passed it. DOCS.md gives the export recipe.
+- `trew ci minutes --jobs <FILE|-> --check <CHECK>` reads the same export
+  and prints each pull request commit's test minutes, its rerun minutes and
+  the median of the newest 20 commits whose checks passed.
+- The crumbkit crates move to 0.9.3, and trew's adoption map and its
+  crumbkit index name 0.9.3. trew reads the clock through crumbkit-clock:
+  the time a report carries and each git deadline come from it.
+- When `git status` fails, trew's report gives the repository's commit and
+  its time as null, as it does outside git, and no longer reports the tree as
+  matching the commit.
+- The crumbkit crates move to 0.9.2, and trew's adoption map and its
+  crumbkit index name 0.9.2. trew runs git through crumbkit-process's Git
+  runner, so most of git's and ssh's password questions fail at once, and
+  git output past its limit counts as failed even when git exited with 0.
+  git takes no index lock, and a flood of standard error no longer stops it.
+- trew's rust-standards index is `trew/index/v5` at rust-standards 7ad4ffe, so
+  trew's own report lists every rule of the profiles it adopts, BASE-59 and
+  BASE-60 among them.
+- A pull request to trew fails when it adds a source file over 400 lines,
+  takes one past 400, or grows one already over 400 (REPO-12). trew's
+  repo-standards index is `trew/index/v5` at crumbkit/standards b32c7266.
+- trew's lane moves to rust-standards 7ad4ffe, whose `debug profile` and
+  `rebuild` steps check BASE-59 and BASE-60, and development and test builds
+  keep line tables only.
+- trew's own CI calls compliance.yml of v0.9.0, so trew's report lists the
+  version of each standard it adopts. The skill and the guide name v0.9.0 as
+  the release to pin.
+- The crumbkit crates move to 0.9.0. trew's adoption map and its index
+  name crumbkit 0.9.0, the index is `trew/index/v5`, and the map binds
+  crumbkit's process-start rule, KIT-9, which the `lane` job judges.
+  trew's help, documents, failures and recoveries stay the same.
+- A failure of `trew validate`, `trew list`, `trew report` or `trew results
+  from-jobs` that names a file carries it in the JSON field `file`. A
+  missing standards.toml also carries the run's directory in `dir`, and a
+  report that `--out` cannot write carries the file it tried to replace in
+  `target`. The text output is unchanged.
+- crates/trew-cli/tests/released holds the schemas of the last release,
+  which the released shape check compares each document's schema with.
+- The reusable workflow `.github/workflows/compliance.yml` still runs trew
+  v0.9.0: it runs no command this release adds, and no report schema
+  changes.
+
 ## 0.9.0
 
 - The constants `trew::STANDARDS_SCHEMA` and `trew::STARTER` have named

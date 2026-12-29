@@ -2,11 +2,12 @@
 //! writes into a temporary directory.
 
 #![cfg(test)]
-#![expect(
-    clippy::disallowed_methods,
-    reason = "the tests start trew and git, and write fixture files"
-)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 
+#[path = "cli/ci_cost.rs"]
+mod ci_cost;
+#[path = "cli/ci_minutes.rs"]
+mod ci_minutes;
 #[path = "cli/ci_results.rs"]
 mod ci_results;
 #[path = "cli/commands.rs"]
@@ -45,6 +46,8 @@ mod paths;
 mod pinned_standards;
 #[path = "cli/pins.rs"]
 mod pins;
+#[path = "cli/report_page.rs"]
+mod report_page;
 #[path = "cli/results.rs"]
 mod results;
 #[path = "cli/secrets.rs"]

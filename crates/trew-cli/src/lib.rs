@@ -1,14 +1,19 @@
-//! trew's command line: `trew validate`, `trew list`, `trew report` and
-//! `trew results from-jobs`, with the `self` commands that read trew's
-//! usage log, built on crumbkit.
+//! trew's command line: `trew validate`, `trew list`, `trew report`,
+//! `trew results from-jobs`, `trew ci cost` and `trew ci minutes`, with the `self` commands
+//! that read trew's usage log, built on crumbkit.
 //! `main.rs` starts the usage log, reads the process's arguments,
 //! directory, clock and environment once and calls [`run_from`].
 
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
+
+mod ci_cost;
+mod ci_minutes;
 pub mod codes;
 mod commands;
 mod failure;
 mod from_jobs;
 mod rows;
+mod self_command;
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -19,18 +24,20 @@ use crumbkit::commands::{COMMANDS_LIST, CommandsList};
 use crumbkit::help::{Effects, Example, Help, Leaf};
 use crumbkit::schemas::{SCHEMAS_LIST, SCHEMAS_SHOW, SchemasList, SchemasShow};
 use crumbkit::{NoInput, Page, Tool, ViewFlags};
-use crumbkit_usage::{
-    SELF_FIGURES_LIST, SELF_RUNS_EXPORT, SELF_RUNS_LIST, SelfFigures, SelfRuns, SelfRunsExport,
-    SelfUsage,
-};
+use crumbkit_usage::{SELF_FIGURES_LIST, SELF_RUNS_EXPORT, SELF_RUNS_LIST};
 
+pub use self::ci_cost::CiCostLine;
+use self::ci_cost::{CiCommand, TREW_CI_COST};
+use self::ci_minutes::TREW_CI_MINUTES;
+pub use self::ci_minutes::{CiMinutesLine, Median};
 pub use self::codes::CODES;
 pub use self::commands::{RuleLine, SizeLine, Validated};
 use self::commands::{TREW_LIST, TREW_REPORT, TREW_VALIDATE};
 pub use self::failure::CliError;
 use self::from_jobs::TREW_RESULTS_FROM_JOBS;
 pub use self::from_jobs::{FromJobs, ResultLine};
-pub use self::rows::{LimitedFile, ReportRow, RowLimit, State, UncountedFile};
+pub use self::rows::{LimitedFile, ReportRow, ReportSummary, RowLimit, State, UncountedFile};
+use self::self_command::{SelfCommand, self_command};
 
 #[cfg(test)]
 mod tests;
@@ -69,6 +76,12 @@ enum Resource {
         #[command(subcommand)]
         command: ResultsCommand,
     },
+    /// Measure CI checks.
+    Ci {
+        /// What to measure.
+        #[command(subcommand)]
+        command: CiCommand,
+    },
     /// Explore trew's commands.
     Commands {
         /// What to do with the commands.
@@ -98,6 +111,9 @@ struct ListArgs {
     page: Page<100>,
 }
 
+/// The default of `trew report --limit`, which `--json` keeps.
+const REPORT_LIMIT: usize = 1000;
+
 /// The arguments of `trew report`.
 #[derive(Debug, Args)]
 struct ReportArgs {
@@ -111,11 +127,16 @@ struct ReportArgs {
     #[arg(long, value_name = "FILE")]
     out: Option<PathBuf>,
 
-    /// Exit with 1 when a rule is failing or not_readable, after printing
-    /// the rows and writing --out. A stale rule does not change the exit
-    /// code.
+    /// Exit with 1 when a rule is failing or not_readable.
+    ///
+    /// trew exits after printing the rows and writing --out. A stale rule
+    /// does not change the exit code.
     #[arg(long)]
     gate: bool,
+
+    /// How many rules to print, failing rules first.
+    #[command(flatten)]
+    page: Page<REPORT_LIMIT>,
 }
 
 /// The commands that write results files.
@@ -152,41 +173,6 @@ enum SchemasCommand {
     Show(SchemasShow),
 }
 
-/// The commands that review trew itself, from its usage log.
-#[derive(Debug, Subcommand)]
-enum SelfCommand {
-    /// Report the patterns in trew's usage log where callers waste effort.
-    Usage(SelfUsage),
-    /// Work with the figures of each command in trew's usage log.
-    Figures {
-        /// What to do with the figures.
-        #[command(subcommand)]
-        command: FiguresCommand,
-    },
-    /// Work with each run in trew's usage log.
-    Runs {
-        /// What to do with the runs.
-        #[command(subcommand)]
-        command: RunsCommand,
-    },
-}
-
-/// The commands for the figures in trew's usage log.
-#[derive(Debug, Subcommand)]
-enum FiguresCommand {
-    /// List the figures of each command in trew's usage log.
-    List(SelfFigures),
-}
-
-/// The commands for the runs in trew's usage log.
-#[derive(Debug, Subcommand)]
-enum RunsCommand {
-    /// List each run in trew's usage log, grouped by session.
-    List(SelfRuns),
-    /// Print the records of trew's usage log after a run, oldest first.
-    Export(SelfRunsExport),
-}
-
 /// trew's tool record: `validate`, `list` and `report` as verbs of the
 /// root, and the examples, effects and document of each command. A refused
 /// command line exits with 2, and every other failure with 1.
@@ -209,7 +195,7 @@ pub const TOOL: Tool = Tool::new().help(
                 .examples(&[
                     Example::new(
                         &["--results", "results.json"],
-                        "Print one row per rule from a script's results, failing rows first",
+                        "Print the rules that need attention in a script's results, failing rows first",
                     ),
                     Example::new(
                         &["--results", "results.json", "--out", "compliance.json"],
@@ -220,6 +206,7 @@ pub const TOOL: Tool = Tool::new().help(
                         "Exit with 1 when a rule is failing or not_readable, as a pull request check does",
                     ),
                 ])
+                .notes(&["Text lists only the rules that need attention; pass --all to print every rule."])
                 .effects(Effects::additive().idempotent())
                 .document(TREW_REPORT),
             Leaf::new(&["results", "from-jobs"])
@@ -229,6 +216,8 @@ pub const TOOL: Tool = Tool::new().help(
                 )])
                 .effects(Effects::read_only())
                 .document(TREW_RESULTS_FROM_JOBS),
+            ci_cost::LEAF,
+            ci_minutes::LEAF,
             Leaf::new(&["commands", "list"])
                 .examples(&[Example::new(&[], "List every command")])
                 .effects(Effects::read_only())
@@ -239,8 +228,8 @@ pub const TOOL: Tool = Tool::new().help(
                 .document(SCHEMAS_LIST),
             Leaf::new(&["schemas", "show"])
                 .examples(&[Example::new(
-                    &["trew/report/v2"],
-                    "Print the JSON Schema of the rows that trew report prints",
+                    &["trew/list/v1"],
+                    "Print the JSON Schema of the rows that trew list prints",
                 )])
                 .effects(Effects::read_only())
                 .document(SCHEMAS_SHOW),
@@ -345,6 +334,18 @@ where
                 from_jobs::from_jobs(&args, environment).map_err(|error| error.shown(json));
             crumbkit::finish(run, TREW_RESULTS_FROM_JOBS, result)
         }
+        Resource::Ci {
+            command: CiCommand::Cost(args),
+        } => {
+            let result = ci_cost::cost(&args, environment, json).map_err(|error| error.shown(json));
+            crumbkit::finish(run, TREW_CI_COST, result)
+        }
+        Resource::Ci {
+            command: CiCommand::Minutes(args),
+        } => {
+            let result = ci_minutes::minutes(&args, environment, json).map_err(|e| e.shown(json));
+            crumbkit::finish(run, TREW_CI_MINUTES, result)
+        }
         Resource::Commands {
             command: CommandsCommand::List(args),
         } => {
@@ -362,31 +363,5 @@ where
             }
         },
         Resource::SelfCommand { command } => self_command(run, command),
-    }
-}
-
-/// Runs one of trew's `self` commands, which read trew's usage log through
-/// crumbkit-usage, and returns the process's exit code.
-fn self_command(mut run: crumbkit::Run, command: SelfCommand) -> ExitCode {
-    match command {
-        SelfCommand::Usage(args) => {
-            let result = Ok::<_, crumbkit::Error>(crumbkit_usage::findings(&mut run, &TOOL, &args));
-            crumbkit::finish(run, crumbkit_usage::SELF_USAGE, result)
-        }
-        SelfCommand::Figures {
-            command: FiguresCommand::List(args),
-        } => {
-            let result = Ok::<_, crumbkit::Error>(crumbkit_usage::figures(&mut run, &TOOL, &args));
-            crumbkit::finish(run, SELF_FIGURES_LIST, result)
-        }
-        SelfCommand::Runs {
-            command: RunsCommand::List(args),
-        } => {
-            let result = Ok::<_, crumbkit::Error>(crumbkit_usage::runs(&mut run, &TOOL, &args));
-            crumbkit::finish(run, SELF_RUNS_LIST, result)
-        }
-        SelfCommand::Runs {
-            command: RunsCommand::Export(args),
-        } => crumbkit_usage::export(run, &args),
     }
 }

@@ -8,19 +8,21 @@
 //! trew-cli --test conventions` writes and rewrites the golden files.
 
 #![cfg(test)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 
 use clap::CommandFactory as _;
 use crumbkit_test::{
     Allow, Examples, Failing, PathBudgets, Recoveries, Rule, Suite, Twin, Twins, Unprovoked,
 };
 use trew_cli::codes::{
-    JOBS_DUPLICATE_JOB, JOBS_INVALID, JOBS_MISSING_JOB, JOBS_UNKNOWN_JOB, JOBS_UNKNOWN_RESULT,
-    JOBS_UNREADABLE, OUT_FAILED, RESULTS_DUPLICATE_ID, RESULTS_INVALID, RESULTS_TOO_LARGE,
-    RESULTS_UNKNOWN_ID, RESULTS_UNREADABLE, STANDARDS_ADOPTED_INVALID, STANDARDS_ADOPTED_MISSING,
-    STANDARDS_ADOPTED_OUTSIDE, STANDARDS_DECLARED_TWICE, STANDARDS_DUPLICATE_ID,
-    STANDARDS_INDEX_INVALID, STANDARDS_INDEX_MISMATCH, STANDARDS_INDEX_MISSING, STANDARDS_INVALID,
-    STANDARDS_LAYOUT_MISSING, STANDARDS_MISSING, STANDARDS_UNKNOWN_FORMAT, STANDARDS_UNKNOWN_GROUP,
-    STANDARDS_UNKNOWN_RULE, STANDARDS_UNREADABLE,
+    CI_INVALID, CI_TOO_LARGE, CI_UNREADABLE, JOBS_DUPLICATE_JOB, JOBS_INVALID, JOBS_MISSING_JOB,
+    JOBS_UNKNOWN_JOB, JOBS_UNKNOWN_RESULT, JOBS_UNREADABLE, OUT_FAILED, RESULTS_DUPLICATE_ID,
+    RESULTS_INVALID, RESULTS_TOO_LARGE, RESULTS_UNKNOWN_ID, RESULTS_UNREADABLE,
+    STANDARDS_ADOPTED_INVALID, STANDARDS_ADOPTED_MISSING, STANDARDS_ADOPTED_OUTSIDE,
+    STANDARDS_DECLARED_TWICE, STANDARDS_DUPLICATE_ID, STANDARDS_INDEX_INVALID,
+    STANDARDS_INDEX_MISMATCH, STANDARDS_INDEX_MISSING, STANDARDS_INVALID, STANDARDS_LAYOUT_MISSING,
+    STANDARDS_MISSING, STANDARDS_UNKNOWN_FORMAT, STANDARDS_UNKNOWN_GROUP, STANDARDS_UNKNOWN_RULE,
+    STANDARDS_UNREADABLE,
 };
 use trew_cli::{CODES, Cli, TOOL};
 
@@ -116,6 +118,14 @@ const UNKNOWN_RESULT: Failing<'_> = Failing::new(
     ],
 );
 
+/// `ci cost` of job records that do not exist.
+const NO_JOBS: Failing<'_> =
+    Failing::new(CI_UNREADABLE, &["ci", "cost", "--jobs", "jobs/none.jsonl"]);
+
+/// `ci cost` of a line that is not a job record.
+const JOBS_NOT_JSON: Failing<'_> =
+    Failing::new(CI_INVALID, &["ci", "cost", "--jobs", "jobs/not-json.jsonl"]);
+
 /// `validate` in a folder without standards.toml.
 const NO_STANDARDS: Failing<'_> =
     Failing::new(STANDARDS_MISSING, &["validate"]).dir("tests/fixtures/empty");
@@ -134,6 +144,8 @@ const STARTS: &[Failing<'_>] = &[
     UNKNOWN_JOB,
     MISSING_JOB,
     UNKNOWN_RESULT,
+    NO_JOBS,
+    JOBS_NOT_JSON,
 ];
 
 /// The words of `report` of the results file that passes both rules,
@@ -144,8 +156,14 @@ const PASSING: &[&str] = &["report", "--results", "results.json"];
 /// jobs, which each `--needs` line above differs from in the file alone.
 const NEEDS_PASSING: &[&str] = &["results", "from-jobs", "--needs", "needs.json"];
 
+/// The words of `ci cost` of the fixture's job records, which each
+/// `--jobs` line above differs from in the file alone.
+const JOBS_PASSING: &[&str] = &["ci", "cost", "--jobs", "jobs.jsonl"];
+
 /// The lines that differ from a refused line by one word and succeed.
 const PAIRS: &[Twin<'_>] = &[
+    Twin::new(NO_JOBS, JOBS_PASSING),
+    Twin::new(JOBS_NOT_JSON, JOBS_PASSING),
     Twin::new(NO_NEEDS, NEEDS_PASSING),
     Twin::new(NEEDS_NOT_JSON, NEEDS_PASSING),
     Twin::new(DUPLICATE_JOB, NEEDS_PASSING),
@@ -172,6 +190,12 @@ const INDEX_FILE: &str = "It comes from the index that the standards.toml in the
 /// The reason that an oversized results file has no start here.
 const TOO_LARGE: &str = "It needs a results file over 16 MiB, which the fixture does not carry; tests/cli/results.rs writes one beside a twin past 8 MiB that is admitted.";
 
+/// The reason that oversized job records have no start here.
+const JOBS_TOO_LARGE: &str = "It needs job records over 64 MiB, which the fixture does not carry; tests/cli/ci_cost.rs writes a file one byte past the limit.";
+
+/// The reason that `--exclude` and `--check` take no commas.
+const JOB_NAMES: &str = "GitHub job names hold commas, such as test (ubuntu, stable), so each --exclude or --check names one whole check.";
+
 /// The codes that no start of this suite provokes.
 const UNPROVOKED: &[Unprovoked<'_>] = &[
     Unprovoked::new(STANDARDS_UNREADABLE, STANDARDS_FILE),
@@ -189,6 +213,7 @@ const UNPROVOKED: &[Unprovoked<'_>] = &[
     Unprovoked::new(STANDARDS_UNKNOWN_GROUP, SUITE_ENTRY),
     Unprovoked::new(STANDARDS_LAYOUT_MISSING, STANDARDS_FILE),
     Unprovoked::new(RESULTS_TOO_LARGE, TOO_LARGE),
+    Unprovoked::new(CI_TOO_LARGE, JOBS_TOO_LARGE),
 ];
 
 /// The reason that a missing standards.toml has no twin.
@@ -206,6 +231,8 @@ const DATED: &str = "The summary names the day the window starts, which moves ea
 const ALLOW: &[Allow] = &[
     Allow::untwinned(NO_STANDARDS, NO_STANDARDS_FILE),
     Allow::new(Rule::RowsWhole, "report", REPORT_WHOLE),
+    Allow::option(Rule::RepeatsAndCommas, "ci cost", "--exclude", JOB_NAMES),
+    Allow::option(Rule::RepeatsAndCommas, "ci minutes", "--check", JOB_NAMES),
     Allow::example("self usage", &[], DATED),
     Allow::example("self usage", &["--since", "1d"], DATED),
     Allow::example("self figures list", &[], DATED),
@@ -232,8 +259,10 @@ const SUITE: Suite<'_> = Suite::new(|| (Cli::command(), TOOL))
     .allow(ALLOW)
     // `self usage` and `self runs export` are crumbkit-usage's commands,
     // mounted at the paths crumbkit fixes for them.
-    // `from-jobs` names the source of the results file it writes.
-    .verbs(&["usage", "export", "from-jobs"])
+    // `from-jobs` names the source of the results file it writes, and
+    // `cost` and `minutes` the measures that `ci cost` and `ci minutes`
+    // print.
+    .verbs(&["usage", "export", "from-jobs", "cost", "minutes"])
     .goldens("tests/golden/conventions")
     .examples(EXAMPLES)
     .recoveries(RECOVERIES)
@@ -241,6 +270,14 @@ const SUITE: Suite<'_> = Suite::new(|| (Cli::command(), TOOL))
     .path_budgets(PATH_BUDGETS);
 
 crumbkit_test::conventions!(SUITE);
+
+/// `conventions!` checks the process starts of trew-cli's own source, which
+/// starts no child. trew's one child, git, starts in the trew package's
+/// git.rs, so this test checks that package's source too (KIT-9).
+#[test]
+fn the_trew_package_starts_each_child_through_crumbkit_process() {
+    crumbkit_test::check_process_starts(concat!(env!("CARGO_MANIFEST_DIR"), "/../trew"));
+}
 
 /// The short month names that crumbkit-usage prints in a day such as
 /// `16 Dec`.
@@ -274,10 +311,6 @@ fn names_a_day_finds_a_day_and_month_and_nothing_else() {
 /// byte for byte on every run, so a golden that names a day, such as the
 /// first day of `self usage`'s 7-day window, fails once that day moves.
 #[test]
-#[expect(
-    clippy::disallowed_methods,
-    reason = "the test reads the checked-in example goldens"
-)]
 fn no_example_golden_names_a_calendar_day() {
     let dir = std::path::Path::new("tests/golden/conventions/examples");
     let mut dated = Vec::new();

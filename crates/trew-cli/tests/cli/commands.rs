@@ -35,6 +35,44 @@ fn refused(dir: &std::path::Path, code: &str) -> String {
     stderr
 }
 
+/// Runs `trew validate --json` in `dir`, checks that it exits with 1 and
+/// names `code`, and returns the failure's `fields`.
+fn refused_fields(dir: &std::path::Path, code: &str) -> serde_json::Value {
+    let output = trew(dir, &["validate", "--json"]);
+    assert_exit(&output, 1);
+    let failure = json_of(&output);
+    assert_eq!(failure["code"], code, "{failure}");
+    failure["fields"].clone()
+}
+
+#[test]
+fn a_refused_standards_toml_is_named_in_the_file_field_of_the_failure() {
+    let invalid = standards(&format!("colour = \"red\"\n{}", rule("readme")));
+    assert_eq!(
+        refused_fields(invalid.path(), "trew::standards::invalid"),
+        serde_json::json!({ "file": "standards.toml" })
+    );
+    let body = format!("{HEAD}[[adopt]]\nfile = \"example-standards.toml\"\n");
+    let adopting = repository(&[("standards.toml", &body)]);
+    assert_eq!(
+        refused_fields(adopting.path(), "trew::standards::adopted_missing"),
+        serde_json::json!({ "file": "standards.toml" })
+    );
+}
+
+#[test]
+fn a_missing_standards_toml_names_the_folder_trew_ran_in_in_the_dir_field() {
+    let empty = tempfile::tempdir().unwrap();
+    let folder = empty.path().canonicalize().unwrap();
+    assert_eq!(
+        refused_fields(empty.path(), "trew::standards::missing"),
+        serde_json::json!({
+            "file": "standards.toml",
+            "dir": folder.display().to_string(),
+        })
+    );
+}
+
 #[test]
 fn an_unknown_key_is_refused_at_its_line_and_its_twin_without_it_validates() {
     let dir = standards(&format!("colour = \"red\"\n{}", rule("readme")));

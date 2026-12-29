@@ -97,9 +97,9 @@ fn adopter(bound: bool) -> (tempfile::TempDir, String) {
     (dir, format!("{standard}/{rule}"))
 }
 
-/// Returns the line of `trew report` in `dir` that names `rule`.
+/// Returns the line of `trew report --all` in `dir` that names `rule`.
 fn report_line(dir: &Path, rule: &str) -> String {
-    let output = trew(dir, &["report"]);
+    let output = trew(dir, &["report", "--all"]);
     assert_exit(&output, 0);
     let stdout = String::from_utf8(output.stdout).unwrap();
     stdout

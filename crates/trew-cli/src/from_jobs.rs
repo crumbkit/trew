@@ -107,7 +107,7 @@ pub(super) fn from_jobs(
     args: &FromJobsArgs,
     environment: &Environment,
 ) -> Result<Prose<FromJobs>, CliError> {
-    let standards = trew::read(&environment.dir).map_err(CliError::Standards)?;
+    let standards = trew::read(&environment.dir).map_err(CliError::reading(&environment.dir))?;
     let file = args.needs.as_path();
     let found = if file == Path::new(STDIN) {
         let bytes = read_stdin().map_err(|error| CliError::StdinUnreadable { error })?;

@@ -12,6 +12,7 @@ Lint a repository's standards.toml and turn its scripts' results into a complian
 - [`trew list`](#trew-list): List each declared rule and how it is checked
 - [`trew report`](#trew-report): Turn results files into one row per rule, failing rows first, and write the compliance report
 - [`trew results`](#trew-results): Write results files
+- [`trew ci`](#trew-ci): Measure CI checks
 - [`trew commands`](#trew-commands): Explore trew's commands
 - [`trew schemas`](#trew-schemas): Explore the JSON documents that trew prints
 - [`trew self`](#trew-self): Review trew's own use, from its usage log
@@ -44,7 +45,7 @@ List each declared rule and how it is checked
 
 ### Arguments
 
-- `--limit <N>`: Print at most this many rows. Default: `100`.
+- `--limit <N>`: Print at most this many rows; without it, text prints at most 20. Default: `100`.
 - `--all`: Print every row
 
 ### Examples
@@ -74,11 +75,15 @@ Turn results files into one row per rule, failing rows first, and write the comp
 
 - `--results <FILE>`: A trew/results/v1 file that a script wrote. Repeat --results, or separate the files with commas, to read several. Takes more than one value.
 - `--out <FILE>`: Also write the trew/compliance-report/v1 document to this file, replacing it only once the whole report is ready
-- `--gate`: Exit with 1 when a rule is failing or not\_readable, after printing the rows and writing --out. A stale rule does not change the exit code
+- `--gate`: Exit with 1 when a rule is failing or not\_readable.
+
+  trew exits after printing the rows and writing --out. A stale rule does not change the exit code.
+- `--limit <N>`: Print at most this many rows; without it, text prints at most 20. Default: `1000`.
+- `--all`: Print every row
 
 ### Examples
 
-Print one row per rule from a script's results, failing rows first.
+Print the rules that need attention in a script's results, failing rows first.
 
 ```sh
 trew report --results results.json
@@ -136,6 +141,107 @@ trew results from-jobs --needs needs.json
 
 Effects: read-only, closed-world.
 
+## `trew ci`
+
+Measure CI checks
+
+### Commands
+
+- [`trew ci cost`](#trew-ci-cost): Print each CI check's runner hours and how often it was the only failing check and a later commit passed it
+- [`trew ci minutes`](#trew-ci-minutes): Print each pull request commit's test minutes and their median
+
+## `trew ci cost`
+
+Print each CI check's runner hours and how often it was the only failing check and a later commit passed it
+
+### Arguments
+
+- `--jobs <FILE>`: A file of GitHub Actions job records, one JSON object per line, or `-` to read standard input. This gh recipe exports the jobs of the runs created since SINCE, a date such as 30 days ago:
+
+  gh api --paginate 'repos/OWNER/REPO/actions/runs?created=\>=SINCE\&per\_page=100' --jq '.workflow\_runs\[\].id' | while read -r run; do gh api --paginate "repos/OWNER/REPO/actions/runs/$run/jobs?filter=all\&per\_page=100" --jq '.jobs\[\] | {name, head\_sha, head\_branch, run\_id, run\_attempt, conclusion, started\_at, completed\_at}'; done \> jobs.jsonl
+
+  Each run costs one API call, and GitHub lists at most 1,000 runs for a created filter, so a busy repository takes a later SINCE. filter=all keeps every attempt, so a rerun that passed shows as flaky, and the --jq keeps only the fields trew reads. Required.
+- `--exclude <CHECK>`: A check to leave out, such as a final gate job that only repeats the other jobs' results. Repeat it to leave out several. Takes more than one value.
+- `--main <BRANCH>`: The main branch, whose commits are no pull request's. Default: `main`.
+- `--limit <N>`: Print at most this many rows; without it, text prints at most 20. Default: `20`.
+- `--all`: Print every row
+
+### Examples
+
+Print the 20 checks that caught the fewest failures for their runner time.
+
+```sh
+trew ci cost --jobs jobs.jsonl
+```
+
+Leave out a final gate job that repeats the other jobs' results, and print every check.
+
+```sh
+trew ci cost --jobs jobs.jsonl --exclude gate --all
+```
+
+### Columns
+
+- `check`: The job's name, with a numbered part such as ` (1/3)` taken off.
+- `commits`: The pull request commits it passed or failed on.
+- `failed`: The pull request commits it failed on, flaky ones included.
+- `sole_catches`: The commits where it was the only failing check and a later commit of the same branch passed it.
+- `flaky`: The commits where it failed and a later attempt of the same run passed it. These never count as catches.
+- `runner_hours`: The sum of each job's run time, branch and main runs together, before GitHub's rounding and runner multipliers.
+- `per_100_hours`: Sole catches per 100 runner hours; null when it used no runner time.
+
+### Columns that `--long` adds
+
+- `main_runs`: The main branch commits it ran on.
+- `first_seen`: When its first job started.
+- `last_seen`: When its last job started.
+
+Effects: read-only, closed-world.
+
+## `trew ci minutes`
+
+Print each pull request commit's test minutes and their median
+
+### Arguments
+
+- `--jobs <FILE>`: A file of GitHub Actions job records, one JSON object per line, or `-` to read standard input. This gh recipe exports the jobs of the runs created since SINCE, a date such as 30 days ago:
+
+  gh api --paginate 'repos/OWNER/REPO/actions/runs?created=\>=SINCE\&per\_page=100' --jq '.workflow\_runs\[\].id' | while read -r run; do gh api --paginate "repos/OWNER/REPO/actions/runs/$run/jobs?filter=all\&per\_page=100" --jq '.jobs\[\] | {name, head\_sha, head\_branch, run\_id, run\_attempt, conclusion, started\_at, completed\_at}'; done \> jobs.jsonl
+
+  Each run costs one API call, and GitHub lists at most 1,000 runs for a created filter, so a busy repository takes a later SINCE. filter=all keeps every attempt, so a rerun that passed shows as flaky, and the --jq keeps only the fields trew reads. Required.
+- `--check <CHECK>`: A check whose minutes count, such as `test`; its numbered parts, such as `test (1/3)`, count as one. Repeat it to count several. Required. Takes more than one value.
+- `--main <BRANCH>`: The main branch, whose commits are no pull request's. Default: `main`.
+- `--limit <N>`: Print at most this many rows; without it, text prints at most 20. Default: `20`.
+- `--all`: Print every row
+
+### Examples
+
+Print the test minutes of the 20 newest pull request commits and their median.
+
+```sh
+trew ci minutes --jobs jobs.jsonl --check test
+```
+
+Count two checks, and print every commit.
+
+```sh
+trew ci minutes --jobs jobs.jsonl --check test --check lint --all
+```
+
+### Columns
+
+- `commit`: The commit.
+- `branch`: The branch it ran on.
+- `minutes`: The runner minutes of the named checks' first attempts, before GitHub's rounding and runner multipliers.
+- `rerun_minutes`: The runner minutes of the named checks' later attempts.
+- `counted`: Whether the first attempt of every named check passed, so the commit counts toward the median.
+
+### Columns that `--long` adds
+
+- `started`: When its first test job started; null when no job gives a start.
+
+Effects: read-only, closed-world.
+
 ## `trew commands`
 
 Explore trew's commands
@@ -151,7 +257,7 @@ List a branch of trew's commands with their arguments, examples and columns
 ### Arguments
 
 - `<PATH>`: The names of the commands below the root that lead to the branch, such as `books list`. Takes more than one value.
-- `--limit <N>`: Print at most this many rows. Default: `25`.
+- `--limit <N>`: Print at most this many rows; without it, text prints at most 20. Default: `25`.
 - `--all`: Print every row
 
 ### Examples
@@ -184,7 +290,7 @@ List the JSON documents that trew prints, with a description of each
 
 ### Arguments
 
-- `--limit <N>`: Print at most this many rows. Default: `25`.
+- `--limit <N>`: Print at most this many rows; without it, text prints at most 20. Default: `25`.
 - `--all`: Print every row
 
 ### Examples
@@ -208,6 +314,8 @@ trew schemas list
 
 Effects: read-only, closed-world.
 
+Text: one line per row, `<ID>`; --fields and --long print a table.
+
 ## `trew schemas show`
 
 Print the JSON Schema of each document
@@ -218,10 +326,10 @@ Print the JSON Schema of each document
 
 ### Examples
 
-Print the JSON Schema of the rows that trew report prints.
+Print the JSON Schema of the rows that trew list prints.
 
 ```sh
-trew schemas show trew/report/v2
+trew schemas show trew/list/v1
 ```
 
 ### Columns
@@ -250,6 +358,8 @@ Report the patterns in trew's usage log where callers waste effort
 - `--since <DURATION>`: How far back to read the usage log, such as 12h, 7d or 2w. Default: `7d`.
 - `--log <FILE>`: Read this usage log instead of the tool's own
 - `--exclude-program <NAME>`: Leave out the runs that a program with this name marked, such as a test runner. Takes more than one value.
+- `--limit <N>`: Print at most this many rows; without it, text prints at most 20. Default: `25`.
+- `--all`: Print every row
 
 ### Examples
 
@@ -292,7 +402,7 @@ List the figures of each command in trew's usage log
 - `--log <FILE>`: Read this usage log instead of the tool's own
 - `--exclude-program <NAME>`: Leave out the runs that a program with this name marked, such as a test runner. Takes more than one value.
 - `--context <LABEL>`: Keep only the runs that reported this context, such as project. Takes more than one value.
-- `--limit <N>`: Print at most this many rows. Default: `25`.
+- `--limit <N>`: Print at most this many rows; without it, text prints at most 20. Default: `25`.
 - `--all`: Print every row
 
 ### Examples
@@ -344,7 +454,7 @@ List each run in trew's usage log, grouped by session
 - `--log <FILE>`: Read this usage log instead of the tool's own
 - `--exclude-program <NAME>`: Leave out the runs that a program with this name marked, such as a test runner. Takes more than one value.
 - `--context <LABEL>`: Keep only the runs that reported this context, such as project. Takes more than one value.
-- `--limit <N>`: Print at most this many rows. Default: `25`.
+- `--limit <N>`: Print at most this many rows; without it, text prints at most 20. Default: `25`.
 - `--all`: Print every row
 
 ### Examples

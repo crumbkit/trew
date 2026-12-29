@@ -9,18 +9,21 @@ use std::collections::BTreeSet;
 use std::ffi::OsStr;
 use std::os::unix::ffi::OsStrExt as _;
 use std::path::{Path, PathBuf};
-use std::process::Command;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
-use crumbkit_process::{Capture, Escalation, Outcome, RunOptions, Signal, Status};
+use crumbkit_process::{Escalation, Git, GitOutput, Signal};
 use jiff::Timestamp;
 
 use crate::About;
 
+#[cfg(test)]
+mod tests;
+
 /// The time git has to answer before it is stopped.
 const DEADLINE: Duration = Duration::from_secs(30);
 
-/// The most bytes of each stream that trew keeps from git.
+/// The most bytes of standard output that trew keeps from git, and the most
+/// bytes of the end of standard error.
 const OUTPUT_LIMIT: usize = 64 * 1024;
 
 /// The most bytes that trew keeps from git when it lists files, room for
@@ -33,7 +36,9 @@ const TERMINATE_GRACE: Duration = Duration::from_secs(2);
 impl About {
     /// Returns the facts with the commit that `HEAD` names in `root`, when
     /// it was made and whether a tracked file differs from it. Outside a
-    /// git repository, or without git, the commit stays `None`.
+    /// git repository, without git, or when `git status` fails, the commit
+    /// stays `None`, so a report never calls a tree clean that git did not
+    /// read.
     #[must_use]
     pub fn read_git(mut self, root: &Path) -> Self {
         let commit = git(root, &["rev-parse", "--verify", "HEAD"]).filter(|commit| {
@@ -45,11 +50,13 @@ impl About {
         let Some(commit) = commit else {
             return self;
         };
+        let Some(status) = git(root, &["status", "--porcelain", "--untracked-files=no"]) else {
+            return self;
+        };
         self.committed = git(root, &["log", "-1", "--format=%ct", &commit])
             .and_then(|seconds| seconds.parse::<i64>().ok())
             .and_then(|seconds| Timestamp::from_second(seconds).ok());
-        self.uncommitted = git(root, &["status", "--porcelain", "--untracked-files=no"])
-            .is_some_and(|status| !status.is_empty());
+        self.uncommitted = !status.is_empty();
         self.commit = Some(commit);
         self
     }
@@ -127,46 +134,53 @@ fn git(root: &Path, args: &[&str]) -> Option<String> {
 
 /// Runs git with `args` in `root` and returns its standard output, or
 /// `None` when git is missing, fails, outlives its deadline or prints more
-/// than `limit` bytes: the operations "read the repository's commit", "list
-/// the files of one name" and "list every file" (PROC-2).
+/// than `limit` bytes on standard output: the operations "read the
+/// repository's commit", "list the files of one name" and "list every file"
+/// (PROC-2).
 ///
 /// - Program: `git`, found on the `PATH` trew inherits.
 /// - Arguments: `-C root` and `args`, separate values that only this
 ///   module's own code passes; no shell reads them. The one value from a
 ///   file is the name that [`files_named`] puts in a pathspec after `--`.
 /// - Environment: the child inherits trew's whole environment, so git reads
-///   its usual configuration.
-/// - Streams and deadline: standard input is the null device; each stream
-///   is kept up to `limit` bytes; the deadline is 30 seconds.
+///   its usual configuration, and an inherited `GIT_DIR` or other `GIT_*`
+///   variable reaches git too. Two kinds of variable are added:
+///   `GIT_OPTIONAL_LOCKS=0`, so `git status` takes no index lock, and
+///   crumbkit-process's [`QUIET`](crumbkit_process::QUIET) variables, which
+///   make most password questions fail at once. The deadline bounds the
+///   rest, such as a credential helper's.
+/// - Streams and deadline: standard input is the null device; standard
+///   output is kept up to `limit` bytes and the last 64 KiB of standard
+///   error; the deadline is 30 seconds.
 /// - End: crumbkit-process starts git in a process group of its own, sends
-///   the group SIGTERM at the deadline or the output limit, then SIGKILL
-///   after two seconds, and reaps it. git only reads, so it leaves nothing
-///   behind. A Ctrl-C or SIGTERM sent to trew does not reach git's group,
-///   so git can outlive trew by up to its 30-second deadline; that is
-///   accepted because git only reads and then exits.
+///   the group SIGTERM at the deadline or when standard output passes
+///   `limit`, then SIGKILL after two seconds, and reaps it. git only reads
+///   and takes no lock, so it leaves nothing behind. A Ctrl-C or SIGTERM
+///   sent to trew does not reach git's group, so git can outlive trew by up
+///   to its 30-second deadline; that is accepted because git only reads and
+///   then exits.
 fn run(root: &Path, args: &[&str], limit: usize) -> Option<Vec<u8>> {
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "PROC-1: git.rs is the process owner"
-    )]
-    let mut command = Command::new("git");
-    command.arg("-C").arg(root).args(args);
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "BASE-5: git.rs owns the deadline of its child"
-    )]
-    let now = Instant::now();
-    let options = RunOptions::new()
-        .stdout(Capture::whole(limit))
-        .stderr(Capture::whole(limit))
-        .deadline(now + DEADLINE)
-        .escalation(Escalation::default().step(Signal::Terminate, TERMINATE_GRACE));
-    let finished = crumbkit_process::run(command, &options).ok()?;
-    match finished.outcome() {
-        Outcome::Ended(Status::Code(0)) => {
-            let (stdout, _) = finished.into_output();
-            Some(stdout.into_bytes())
-        }
-        Outcome::Ended(_) | Outcome::TimedOut | Outcome::Stopped(_) | _ => None,
-    }
+    output(&settings(root, limit), args)
+}
+
+/// Returns the settings of one run of git in `root` that keeps `limit`
+/// bytes of standard output, with its deadline 30 seconds from now.
+fn settings(root: &Path, limit: usize) -> Git {
+    Git::new()
+        .dir(root)
+        .env("GIT_OPTIONAL_LOCKS", "0")
+        .stdout_limit(limit)
+        .stderr_limit(OUTPUT_LIMIT)
+        .deadline(crumbkit_clock::deadline_in(DEADLINE))
+        .escalation(Escalation::default().step(Signal::Terminate, TERMINATE_GRACE))
+}
+
+/// Runs `git` with `args` and returns its standard output when it exited
+/// with 0, or `None` when it could not start, failed, outlived its deadline
+/// or printed past its stdout limit, even when it exited with 0 first.
+fn output(git: &Git, args: &[&str]) -> Option<Vec<u8>> {
+    git.run(args)
+        .ok()
+        .filter(GitOutput::success)
+        .map(|output| output.stdout)
 }

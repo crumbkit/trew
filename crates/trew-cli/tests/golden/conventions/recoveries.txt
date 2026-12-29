@@ -48,6 +48,14 @@ trew results from-jobs --needs needs/unknown-result.json
   fails with trew::jobs::unknown_result
   after a repair, retry
 
+trew ci cost --jobs jobs/none.jsonl
+  fails with trew::ci::unreadable
+  after a repair, retry
+
+trew ci cost --jobs jobs/not-json.jsonl
+  fails with trew::ci::invalid
+  after a repair, retry
+
 codes that no start provokes:
   trew::standards::unreadable: It comes from the standards.toml in the directory trew runs in, which no word of the command line changes; tests/cli/commands.rs and the library's tests provoke it beside a twin whose standards.toml is admitted.
   trew::standards::invalid: It comes from the standards.toml in the directory trew runs in, which no word of the command line changes; tests/cli/commands.rs and the library's tests provoke it beside a twin whose standards.toml is admitted.
@@ -64,5 +72,6 @@ codes that no start provokes:
   trew::standards::unknown_group: It comes from a [[suite]] of the standards.toml in the directory trew runs in, which no word of the command line changes; tests/cli/suites.rs provokes it beside a twin whose suite is admitted.
   trew::standards::layout_missing: It comes from the standards.toml in the directory trew runs in, which no word of the command line changes; tests/cli/commands.rs and the library's tests provoke it beside a twin whose standards.toml is admitted.
   trew::results::too_large: It needs a results file over 16 MiB, which the fixture does not carry; tests/cli/results.rs writes one beside a twin past 8 MiB that is admitted.
+  trew::ci::too_large: It needs job records over 64 MiB, which the fixture does not carry; tests/cli/ci_cost.rs writes a file one byte past the limit.
 
 codes whose recoveries the check did not follow, because no declared code spells them: 0

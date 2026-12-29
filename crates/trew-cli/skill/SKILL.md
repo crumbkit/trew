@@ -268,8 +268,9 @@ itself (`trew::standards::invalid`). It refuses two entries with one name
 
 The job that runs trew lists the jobs in its `needs`, runs whatever their
 results are, and passes GitHub's `needs` document whole to trew's
-compliance.yml at the commit of the tag v0.8.0 or of a newer one. This
-job publishes the report, so it runs only on main, as the header of
+compliance.yml at the commit of the tag v0.9.0 or of a newer one. v0.8.0
+also reads `needs`, but its report lists no standard's version. This job
+publishes the report, so it runs only on main, as the header of
 compliance.yml shows:
 
 ```yaml
@@ -321,13 +322,16 @@ the repository's script writes, or that `trew results from-jobs` writes
 from the jobs of step 6; a rule with neither a result nor a review
 reports `no_run`. `--gate` exits with 1 when a rule is `failing` or
 `not_readable`, which is what a pull request check runs. The step is done
-when `trew report` shows every pin, and none is `no_run` without a reason
+when `trew report --all` shows every pin, and none is `no_run` without a reason
 you can name.
 
 ## Reference
 
-- `trew commands list` lists every command, flag and column, and
-  `trew schemas list` lists the JSON documents trew prints.
+- `trew commands list` prints one row for each top-level group with the
+  number of commands in it, and `trew commands list --all` prints one row
+  for each command; `trew commands list --all --json --full` adds each
+  command's arguments, examples and columns. `trew schemas list` lists the
+  JSON documents trew prints.
 - docs/standards-toml.md in crumbkit/trew describes every key of
   standards.toml, with pins, limits, concern groups and suites in
   docs/standards-toml/.

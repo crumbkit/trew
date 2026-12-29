@@ -35,7 +35,7 @@ jobs:
   lane:
     permissions:
       contents: read # actions/checkout reads the repository.
-    uses: crumbkit/rust-standards/.github/workflows/rust-lane.yml@d7213853f146f375c77d75fd4e7116414db745e3
+    uses: crumbkit/rust-standards/.github/workflows/rust-lane.yml@7ad4ffecb47e47e3f975d8434d66f67a6d9697f6
     with:
       # trew adopts the library profile, which adds the `rustdoc` and
       # `features` steps (LIB-2, LIB-5).
@@ -55,7 +55,7 @@ jobs:
         with:
           persist-credentials: false
       - run: rustup toolchain install
-      - uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2.90.19
+      - uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
         with:
           tool: cargo-nextest@0.9.140
           fallback: none
@@ -96,7 +96,7 @@ jobs:
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: install cargo-crumbkit
-        run: cargo install cargo-crumbkit --version 0.6.16 --locked
+        run: cargo install cargo-crumbkit --version 0.9.5 --locked
       - name: skill check
         run: cargo crumbkit tool-skill check --bin trew
 
@@ -132,7 +132,7 @@ jobs:
       - if: steps.baseline.outputs.present == 'true'
         run: rustup toolchain install
       - if: steps.baseline.outputs.present == 'true'
-        uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2.90.19
+        uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
         with:
           tool: cargo-semver-checks@0.51.0
           fallback: none
@@ -143,43 +143,60 @@ jobs:
         run: cargo semver-checks --package trew --baseline-rev "$BASE"
 
   # trew's judgement of its rules on each pull request. It calls trew's own
-  # compliance.yml at the release v0.8.0, as every other crumbkit
+  # compliance.yml at the release v0.9.0, as every other crumbkit
   # repository calls a release, with GitHub's `needs` and `gate: true`.
-  # That release's `trew results from-jobs` turns each lane job's result
-  # into the rules and cases its `[[job]]` entry in standards.toml judges,
-  # and `trew report --gate` fails when a rule is failing or not_readable,
-  # such as an AGENTS.md over REPO-1's limit (repo-standards.toml). It runs
-  # whatever the lanes' results, unless a newer push cancelled the run, and
-  # the ruleset requires its check, `standards / compliance`.
+  # That release's `trew results from-jobs` turns the result of each lane
+  # job and of `file-size` into the rules and cases its `[[job]]` entry in
+  # standards.toml judges, and `trew report --gate` fails when a rule is
+  # failing or not_readable, such as an AGENTS.md over REPO-1's limit
+  # (repo-standards.toml) or a failed `file-size` job (REPO-12). It runs
+  # whatever those jobs' results, unless a newer push cancelled the run,
+  # and the ruleset requires its check, `standards / compliance`.
   standards:
-    needs: [lane, contract]
+    needs: [lane, contract, file-size]
     if: >-
       !cancelled()
       && github.event_name == 'pull_request'
     permissions:
       contents: read # The reusable workflow's actions/checkout reads the repository.
-    uses: crumbkit/trew/.github/workflows/compliance.yml@f2333ffb6f00aa2dd8a204bc7886c3b78c69d8dc # v0.8.0
+    uses: crumbkit/trew/.github/workflows/compliance.yml@16e6aa0a8a2824a3da36bc54a9dad624fff3eac2 # v0.9.0
     with:
       needs: ${{ toJSON(needs) }}
       gate: true
 
+  # REPO-12: crumbkit/standards' file-size.yml fails a pull request or a
+  # commit on main that adds a source file over 400 lines, takes one past
+  # 400, or grows one already over 400. It downloads bin/file-size from the
+  # commit that standards/repo-standards.toml names, and the pin below is
+  # that same commit, so the two move together. A pull request is compared
+  # with its base, and a run on main compares the newest commit with its
+  # first parent. Its `[[job]]` in standards.toml gives REPO-12 its result,
+  # so it is in the `needs` of each job that calls compliance.yml.
+  file-size:
+    if: github.event_name == 'pull_request' || github.event_name == 'merge_group' || github.ref == 'refs/heads/main'
+    permissions:
+      contents: read # The reusable workflow's actions/checkout reads the repository.
+    uses: crumbkit/standards/.github/workflows/file-size.yml@4a577b7c8d7c425816483fe03c642a2d406b474a
+
   # trew's own report, which compliance-site's `github-artifact` source
   # reads from the newest run on main. It is the caller job that the header
-  # of compliance.yml shows, at the release v0.8.0: each lane of this
-  # workflow on main is a rule of standards.toml and a case of its suite
-  # `gates`, and the `[[job]]` entries give each of them its lane job's
-  # result (ADR 4, ADR 9). The release judges the language-version pin of
-  # trew's own index, standards/. It runs whatever the lanes' results, so a
-  # failing lane shows as a failing rule and suite on the page, but not in a
-  # run that a newer push cancelled, whose report the newer run replaces.
+  # of compliance.yml shows, with `file-size` added to its `needs`, at the
+  # release v0.9.0: each lane of this workflow on main is a rule of
+  # standards.toml and a case of its suite `gates`, and the `[[job]]`
+  # entries give each of them its lane job's result (ADR 4, ADR 9), and
+  # REPO-12 the `file-size` job's result. The release judges the
+  # language-version pin of trew's own index, standards/. It runs whatever
+  # those jobs' results, so a failing lane shows as a failing rule and suite
+  # on the page, but not in a run that a newer push cancelled, whose report
+  # the newer run replaces.
   compliance:
-    needs: [lane, contract]
+    needs: [lane, contract, file-size]
     if: >-
       !cancelled()
       && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     permissions:
       contents: read # The reusable workflow's actions/checkout reads the repository.
-    uses: crumbkit/trew/.github/workflows/compliance.yml@f2333ffb6f00aa2dd8a204bc7886c3b78c69d8dc # v0.8.0
+    uses: crumbkit/trew/.github/workflows/compliance.yml@16e6aa0a8a2824a3da36bc54a9dad624fff3eac2 # v0.9.0
     with:
       needs: ${{ toJSON(needs) }}
 
@@ -188,24 +205,24 @@ jobs:
   # It uploads the artifact `compliance` of the pull request's run, which
   # compliance-site never reads, because it reads runs on main.
   needs-report:
-    needs: [lane, contract]
+    needs: [lane, contract, file-size]
     if: >-
       !cancelled()
       && github.event_name == 'pull_request'
     permissions:
       contents: read # The reusable workflow's actions/checkout reads the repository.
-    uses: crumbkit/trew/.github/workflows/compliance.yml@f2333ffb6f00aa2dd8a204bc7886c3b78c69d8dc # v0.8.0
+    uses: crumbkit/trew/.github/workflows/compliance.yml@16e6aa0a8a2824a3da36bc54a9dad624fff3eac2 # v0.9.0
     with:
       needs: ${{ toJSON(needs) }}
 
   # Checks the report that `needs-report` uploaded: tests/uploaded_report.rs
-  # requires each rule and case that a `[[job]]` judges to hold its lane
-  # job's result, and every rule and suite to match the report that the
+  # requires each rule and case that a `[[job]]` judges to hold its job's
+  # result, and every rule and suite to match the report that the
   # trew built here writes from the same `needs`. `needs` reaches the test
   # only through the environment. It runs on pull requests only, as a lane
   # that ran on main would need a rule (ADR 4), so its cache is never saved.
   needs-report-check:
-    needs: [lane, contract, needs-report]
+    needs: [lane, contract, file-size, needs-report]
     if: >-
       !cancelled()
       && github.event_name == 'pull_request'
@@ -218,7 +235,7 @@ jobs:
         with:
           persist-credentials: false
       - run: rustup toolchain install
-      - uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2.90.19
+      - uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
         with:
           tool: cargo-nextest@0.9.140
           fallback: none

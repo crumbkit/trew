@@ -84,7 +84,7 @@ fn the_written_report_and_the_printed_rows_carry_different_ids() {
     assert_exit(&output, 0);
     let printed = json_of(&output);
     let written = json_file(&dir.path().join("report.json"));
-    assert_eq!(printed["schema"], "trew/report/v2");
+    assert_eq!(printed["schema"], "trew/report/v3");
     assert_eq!(written["$type"], "trew/compliance-report/v1");
     assert_ne!(printed["schema"], written["$type"]);
 }
@@ -95,17 +95,37 @@ fn schema_file(path: &str) -> serde_json::Value {
 }
 
 #[test]
-fn the_printed_rows_take_the_v2_schema_which_differs_from_the_kept_v1_schema() {
+fn the_printed_rows_take_the_v3_schema_which_adds_the_summary_to_the_kept_v2_schema() {
     let v1 = schema_file("../../schemas/trew-report-v1.schema.json");
     let v2 = schema_file("../../schemas/trew-report-v2.schema.json");
+    let v3 = schema_file("../../schemas/trew-report-v3.schema.json");
+    assert_eq!(
+        v3,
+        schema_file("tests/golden/conventions/schemas/trew-report-v3.json"),
+        "schemas/trew-report-v3.schema.json differs from what trew schemas show prints; copy the golden file over it"
+    );
     assert_eq!(
         v2,
-        schema_file("tests/golden/conventions/schemas/trew-report-v2.json"),
-        "schemas/trew-report-v2.schema.json differs from what trew schemas show prints; copy the golden file over it"
+        schema_file("tests/released/trew-report-v2.json"),
+        "schemas/trew-report-v2.schema.json is the schema that trew 0.10.0 printed"
     );
     assert_eq!(v1["title"], "trew/report/v1");
     assert_eq!(v2["title"], "trew/report/v2");
-    assert_ne!(v1, v2);
+    assert_eq!(v3["title"], "trew/report/v3");
+    assert!(v2["properties"].get("summary").is_none());
+    assert_eq!(
+        v3["$defs"]["ReportSummary"]["required"],
+        serde_json::json!([
+            "rules",
+            "current",
+            "failing",
+            "not_readable",
+            "stale",
+            "not_reported",
+            "opted_out",
+            "not_applicable"
+        ])
+    );
     let states = |schema: &serde_json::Value| -> Vec<String> {
         schema["$defs"]["State"]["oneOf"]
             .as_array()
@@ -115,8 +135,9 @@ fn the_printed_rows_take_the_v2_schema_which_differs_from_the_kept_v1_schema() {
             .collect()
     };
     assert_eq!(states(&v1), ["failing", "not_readable", "stale", "current"]);
+    assert_eq!(states(&v2), states(&v3));
     assert_eq!(
-        states(&v2),
+        states(&v3),
         [
             "failing",
             "not_readable",
@@ -158,6 +179,37 @@ fn a_write_that_fails_leaves_the_earlier_report_and_exits_with_1_and_its_writabl
 }
 
 #[test]
+fn a_failed_out_names_the_given_path_and_the_absolute_path_trew_wrote_to() {
+    let dir = fixture_repository();
+    let output = trew(
+        dir.path(),
+        &[
+            "report",
+            "--results",
+            "results.json",
+            "--json",
+            "--out",
+            "nowhere/compliance.json",
+        ],
+    );
+    assert_exit(&output, 1);
+    let failure = json_of(&output);
+    assert_eq!(failure["code"], "trew::reports::out_failed", "{failure}");
+    let target = dir
+        .path()
+        .canonicalize()
+        .unwrap()
+        .join("nowhere/compliance.json");
+    assert_eq!(
+        failure["fields"],
+        serde_json::json!({
+            "file": "nowhere/compliance.json",
+            "target": target.display().to_string(),
+        })
+    );
+}
+
+#[test]
 fn a_run_outside_git_writes_a_report_whose_commit_is_null() {
     let dir = tempfile::tempdir().unwrap();
     std::fs::write(
@@ -179,6 +231,31 @@ fn a_run_inside_git_writes_a_report_with_its_commit() {
     let report = json_file(&dir.path().join("report.json"));
     assert!(report["repository"]["commit"].is_string(), "{report:#}");
     assert!(report["repository"]["committed"].is_string(), "{report:#}");
+}
+
+/// A stand-in git, first on the `PATH`, that fails `git status` and runs
+/// the real git for everything else, so trew can read the commit but not
+/// whether the tree differs from it.
+#[test]
+fn a_run_whose_git_status_fails_writes_a_report_whose_commit_is_null() {
+    let dir = standards(&rule("readme"));
+    let bin = tempfile::tempdir().unwrap();
+    let stand_in = bin.path().join("git");
+    std::fs::write(
+        &stand_in,
+        "#!/bin/sh\nfor arg; do [ \"$arg\" = status ] && exit 128; done\nexec /usr/bin/git \"$@\"\n",
+    )
+    .unwrap();
+    std::fs::set_permissions(&stand_in, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let output = command(dir.path(), &["report", "--out", "report.json"])
+        .env("PATH", format!("{}:/usr/bin:/bin", bin.path().display()))
+        .output()
+        .unwrap();
+    assert_exit(&output, 0);
+    let report = json_file(&dir.path().join("report.json"));
+    assert!(report["repository"]["commit"].is_null(), "{report:#}");
+    assert!(report["repository"]["committed"].is_null(), "{report:#}");
+    assert_eq!(report["repository"]["uncommitted"], false, "{report:#}");
 }
 
 #[test]
@@ -207,7 +284,7 @@ fn trew_stops_quietly_with_0_when_its_standard_output_closes_and_its_twin_that_i
  {
     let rules: String = (0..2_000).map(|id| rule(&format!("rule-{id}"))).collect();
     let dir = standards(&rules);
-    let mut child = command(dir.path(), &["report"])
+    let mut child = command(dir.path(), &["report", "--all"])
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
@@ -222,7 +299,7 @@ fn trew_stops_quietly_with_0_when_its_standard_output_closes_and_its_twin_that_i
         "{}",
         String::from_utf8_lossy(&output.stderr)
     );
-    let read = trew(dir.path(), &["report"]);
+    let read = trew(dir.path(), &["report", "--all"]);
     assert_exit(&read, 0);
     assert!(read.stdout.len() > 64 * 1024, "{}", read.stdout.len());
 }

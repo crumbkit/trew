@@ -20,6 +20,24 @@
       "budget": null
     },
     {
+      "rule": "filters/repeats-and-commas",
+      "applies_to": "trew ci cost --exclude",
+      "reason": "GitHub job names hold commas, such as test (ubuntu, stable), so each --exclude or --check names one whole check.",
+      "costs": [
+        "An agent that writes the form the option does not accept gets a refusal or a wrong value."
+      ],
+      "budget": null
+    },
+    {
+      "rule": "filters/repeats-and-commas",
+      "applies_to": "trew ci minutes --check",
+      "reason": "GitHub job names hold commas, such as test (ubuntu, stable), so each --exclude or --check names one whole check.",
+      "costs": [
+        "An agent that writes the form the option does not accept gets a refusal or a wrong value."
+      ],
+      "budget": null
+    },
+    {
       "rule": "examples/run",
       "applies_to": "trew self usage",
       "reason": "The summary names the day the window starts, which moves each day, so no golden output can pin it; tests/cli/usage.rs runs each self command against a log it wrote.",
@@ -71,6 +89,11 @@
       "declaration": "children",
       "applies_to": "trew report",
       "declares": "The text prints one indented line under each row for each of its lines."
+    },
+    {
+      "declaration": "text-line",
+      "applies_to": "trew schemas list",
+      "declares": "The text prints each row as the line <ID> in place of a table row."
     },
     {
       "declaration": "text-line",

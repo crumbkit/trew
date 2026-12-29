@@ -4,10 +4,6 @@ use super::{Pin, PinEntry};
 
 /// Writes `bytes` to the file at `path`.
 fn write(path: impl AsRef<Path>, bytes: impl AsRef<[u8]>) {
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "the test writes its fixture files"
-    )]
     std::fs::write(path, bytes).unwrap();
 }
 

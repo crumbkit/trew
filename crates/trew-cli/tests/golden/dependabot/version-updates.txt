@@ -1,5 +1,4 @@
+3 rules: 2 current, 1 failing
 STATE    RULE                  DETAIL
 failing  deps-standards/DEP-3  the cargo entry for / checks monthly, not weekly
   the cargo entry for / sets no cooldown.default-days, and it must be 7
-current  deps-standards/DEP-2
-current  deps-standards/DEP-4
