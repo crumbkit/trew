@@ -8,13 +8,16 @@
   prints every rule. The note that counted the rules by state is gone.
   `--json` prints `trew/report/v3`, which adds `summary`, the same counts,
   and keeps up to 1,000 rules; `--out` and `--gate` read every rule.
-- The crumbkit crates move to 0.9.5, and trew's adoption map and its
-  crumbkit index name 0.9.5. `trew commands list` prints one row per
+- The crumbkit crates move to 0.10.0, and trew's adoption map and its
+  crumbkit index name 0.10.0. `trew commands list` prints one row per
   command group, and `trew schemas list` one id per line, without the
   exit-codes note or the `Next:` step;
   `trew commands list --all` and `trew schemas list --long` print the full
   tables. `trew self usage` takes `--limit` and `--all`, and its text
   prints at most 20 rows.
+- At a terminal, a failure's `error:` label and each failing rule of
+  `trew report --gate` are bold red, and the commands under `Next:` are
+  bold. When `--gate` leaves rows out, its note counts `the rules fetched`.
 
 ## 0.10.0
 

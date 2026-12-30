@@ -24,13 +24,13 @@ jiff = { version = "1.0.0", default-features = false, features = ["std", "serde"
 # crumbkit-process runs git, the one child trew starts, in a process group
 # of its own, within output limits and a deadline. Its `git` feature gives
 # the Git runner, which also makes most password questions fail at once.
-crumbkit-process = { version = "0.9.5", default-features = false, features = ["git"] }
+crumbkit-process = { version = "0.10.0", default-features = false, features = ["git"] }
 # crumbkit-durable writes the report through a temporary file, a sync and a
 # rename, so a failed or killed write leaves the previous file.
-crumbkit-durable = { version = "0.9.5", default-features = false }
+crumbkit-durable = { version = "0.10.0", default-features = false }
 # crumbkit-clock reads the clock (BASE-5 of the Rust standards): its
 # `deadline_in` gives each run of git its deadline.
-crumbkit-clock = { version = "0.9.5", default-features = false }
+crumbkit-clock = { version = "0.10.0", default-features = false }
 # serde-saphyr reads .github/dependabot.yml for the Dependabot checks. It
 # refuses a key given twice and caps what anchors expand to; the eval
 # trew-dependabot-yaml-crate chose it (ADR 12).
