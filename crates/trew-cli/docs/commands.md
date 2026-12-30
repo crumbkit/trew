@@ -78,7 +78,7 @@ Turn results files into one row per rule, failing rows first, and write the comp
 - `--gate`: Exit with 1 when a rule is failing or not\_readable.
 
   trew exits after printing the rows and writing --out. A stale rule does not change the exit code.
-- `--limit <N>`: Print at most this many rows; without it, text prints at most 20. Default: `1000`.
+- `--limit <N>`: Print at most this many rows; without it, text prints at most 17. Default: `1000`.
 - `--all`: Print every row
 
 ### Examples

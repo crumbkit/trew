@@ -41,7 +41,7 @@ pub(super) const TREW_REPORT: Document<Listing<ReportRow, ReportSummary>> = Docu
 /// that the summary, the header, the rows, the count line and a note fit
 /// one screen. crumbkit's `Page` gives a typed `--limit 1000` as the
 /// default, so it lists at most this many too.
-const TEXT_ROWS: usize = 17;
+pub(crate) const TEXT_ROWS: usize = 17;
 
 /// One rule, or one group of supplied rules, as `trew list` prints it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema, crumbkit::Row)]

@@ -114,8 +114,13 @@ struct ListArgs {
 /// The default of `trew report --limit`, which `--json` keeps.
 const REPORT_LIMIT: usize = 1000;
 
-/// The arguments of `trew report`.
+/// The arguments of `trew report`. Its help of `--limit` names the rows that
+/// this command's text prints, which are fewer than crumbkit's help says.
 #[derive(Debug, Args)]
+#[command(mut_arg("limit", |limit| limit.help(format!(
+    "Print at most this many rows; without it, text prints at most {}",
+    commands::TEXT_ROWS
+))))]
 struct ReportArgs {
     /// A trew/results/v1 file that a script wrote. Repeat --results, or
     /// separate the files with commas, to read several.

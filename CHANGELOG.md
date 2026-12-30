@@ -15,8 +15,12 @@
   command group, and `trew schemas list` one id per line, without the
   exit-codes note or the `Next:` step;
   `trew commands list --all` and `trew schemas list --long` print the full
-  tables. `trew self usage` takes `--limit` and `--all`, and its text
-  prints at most 20 rows.
+  tables. `trew self usage` takes `--limit` and `--all`. Without either,
+  its text prints at most 20 rows and its `--json` at most 25.
+- Without `--limit` or `--all`, the text of `trew list` prints at most 20
+  rows, where it printed 100, and the text of `trew self runs list` and
+  `trew self figures list` at most 20, where it printed 25. `--json` holds as
+  many rows as before.
 - At a terminal, a failure's `error:` label and each failing rule of
   `trew report --gate` are bold red, and the commands under `Next:` are
   bold. When `--gate` leaves rows out, its note counts `the rules fetched`.
