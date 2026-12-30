@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.11.0
+
 - `trew report` takes `--limit` and `--all`. Its text opens with a line
   that counts the rules in each state, lists only the rules that need
   attention, at most 17, and ends with a line that names `--all`, which
