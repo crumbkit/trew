@@ -423,13 +423,13 @@ fn trews_own_indexes_name_one_standards_commit() {
 
 #[test]
 fn trews_own_checkout_passes_the_rules_it_judges_itself_and_the_report_reads_them_current() {
-    let pinned = self_judged_rules();
+    let self_judged = self_judged_rules();
     assert!(
-        !pinned.is_empty(),
+        !self_judged.is_empty(),
         "trew's own indexes give trew no rule to judge itself"
     );
     let states = states(&report_json(&document_of("success", "success")));
-    for rule in pinned {
+    for rule in self_judged {
         assert!(
             states.contains(&(rule.clone(), "current".to_owned())),
             "{rule}: {states:?}"
