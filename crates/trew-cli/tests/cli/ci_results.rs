@@ -142,14 +142,20 @@ fn own_suite(lane: &str, contract: &str) -> Value {
     report["suites"][0].clone()
 }
 
-/// Returns the full name of each rule of trew's own standards.toml that a
-/// version pin or a word limit judges, which `trew report` judges itself.
-fn pinned_or_limited_rules() -> Vec<String> {
+/// Returns the full name of each rule of trew's own standards.toml that
+/// `trew report` judges itself: a version pin, a word limit, a Dependabot
+/// check or a secrets check.
+fn self_judged_rules() -> Vec<String> {
     trew::read(&root())
         .unwrap()
         .rules
         .iter()
-        .filter(|rule| !rule.pins.is_empty() || rule.limit.is_some())
+        .filter(|rule| {
+            !rule.pins.is_empty()
+                || rule.limit.is_some()
+                || rule.dependabot.is_some()
+                || rule.secrets.is_some()
+        })
         .map(trew::Rule::name)
         .collect()
 }
@@ -331,7 +337,7 @@ fn the_file_size_job_gives_repo_12_its_result() {
 }
 
 #[test]
-fn trews_standards_toml_declares_the_rules_its_jobs_judge_and_otherwise_only_pinned_or_reviewed_rules()
+fn trews_standards_toml_declares_the_rules_its_jobs_judge_and_otherwise_only_self_judged_or_reviewed_rules()
  {
     let output = trew(&root(), &["list", "--json"]);
     assert_exit(&output, 0);
@@ -362,7 +368,7 @@ fn trews_standards_toml_declares_the_rules_its_jobs_judge_and_otherwise_only_pin
     let mut expected: Vec<String> = judged_rules
         .iter()
         .cloned()
-        .chain(pinned_or_limited_rules())
+        .chain(self_judged_rules())
         .chain(reviewed)
         .collect();
     expected.sort();
@@ -416,11 +422,11 @@ fn trews_own_indexes_name_one_standards_commit() {
 }
 
 #[test]
-fn trews_own_checkout_passes_its_pinned_and_limited_rules_and_the_report_reads_them_current() {
-    let pinned = pinned_or_limited_rules();
+fn trews_own_checkout_passes_the_rules_it_judges_itself_and_the_report_reads_them_current() {
+    let pinned = self_judged_rules();
     assert!(
         !pinned.is_empty(),
-        "trew's own indexes pin or limit no rule"
+        "trew's own indexes give trew no rule to judge itself"
     );
     let states = states(&report_json(&document_of("success", "success")));
     for rule in pinned {
@@ -606,7 +612,7 @@ fn the_standards_job_gates_each_pull_request_with_the_jobs_needs() {
     // AGENTS.md over its limit, and the `[[job]]` entries, which the gate
     // fails on a failing lane or `file-size` job.
     assert!(
-        pinned_or_limited_rules().contains(&"repo-standards/REPO-1".to_owned()),
+        self_judged_rules().contains(&"repo-standards/REPO-1".to_owned()),
         "standards.toml adopts REPO-1 through repo-standards.toml"
     );
     let standards = ci_job("standards");
