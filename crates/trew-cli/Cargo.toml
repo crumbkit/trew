@@ -67,7 +67,7 @@ serde_json = { version = "1.0.151", default-features = false, features = ["std"]
 crumbkit-test = { version = "0.10.0", default-features = false }
 # The report test checks the report against the trew/compliance-report/v1
 # schema, which uses draft 2020-12.
-jsonschema = { version = "0.66.1", default-features = false }
+jsonschema = { version = "0.67.0", default-features = false }
 # The workflow test reads .github/workflows/compliance.yml to run its
 # steps. The library reads .github/dependabot.yml with the same crate.
 serde-saphyr = { version = "3.1.0", default-features = false, features = ["deserialize"] }
