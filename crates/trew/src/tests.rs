@@ -195,3 +195,59 @@ fn glob_match_handles_wildcards_and_double_star() {
     assert!(glob_match("*.toml", "Cargo.toml"));
     assert!(!glob_match("*.toml", "crates/a/Cargo.toml"));
 }
+
+#[test]
+fn fs_source_rejects_parent_traversal_and_escaping_symlinks() {
+    let outer = tempdir().unwrap();
+    let repo = outer.path().join("repo");
+    fs::create_dir(&repo).unwrap();
+    let secret = outer.path().join("secret.txt");
+    fs::write(&secret, "top-secret\n").unwrap();
+
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(&secret, repo.join("escape.txt")).unwrap();
+
+    let src = RepoSource::from_fs(&repo).unwrap().with_name("repo");
+    assert!(!src.exists("../secret.txt"));
+    assert!(src.read_to_string("../secret.txt").is_err());
+
+    #[cfg(unix)]
+    {
+        assert!(!src.exists("escape.txt"));
+        assert!(src.read_to_string("escape.txt").is_err());
+    }
+}
+
+#[test]
+fn semver_compares_prerelease_identifiers_numerically() {
+    use crate::semver::Version;
+
+    let alpha2 = Version::parse("1.0.0-alpha.2").unwrap();
+    let alpha10 = Version::parse("1.0.0-alpha.10").unwrap();
+    let num = Version::parse("1.0.0-1").unwrap();
+    let alpha = Version::parse("1.0.0-alpha").unwrap();
+    let release = Version::parse("1.0.0").unwrap();
+
+    assert!(alpha10 > alpha2);
+    assert!(num < alpha);
+    assert!(alpha10 < release);
+}
+
+#[test]
+fn file_absent_false_requires_file_to_exist() {
+    let dir = tempdir().unwrap();
+    let spec = Spec::parse(
+        r#"
+[[fact]]
+id = "docs/readme"
+check = { kind = "file", path = "README.md", absent = false }
+"#,
+    )
+    .unwrap();
+
+    let src = RepoSource::from_fs(dir.path()).unwrap().with_name("r");
+    assert_eq!(evaluate_repo(&spec, &src).unwrap().failed, 1);
+
+    fs::write(dir.path().join("README.md"), "# hi\n").unwrap();
+    assert_eq!(evaluate_repo(&spec, &src).unwrap().passed, 1);
+}

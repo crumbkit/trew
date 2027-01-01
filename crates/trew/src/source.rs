@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::process::Command;
 
 use crate::Error;
@@ -37,6 +37,9 @@ impl RepoSource {
             )));
         }
         let name = repo_name(&root);
+        let root = fs::canonicalize(&root).map_err(|err| {
+            Error::new(format!("failed to canonicalize {}: {err}", root.display()))
+        })?;
         Ok(Self {
             name,
             kind: SourceKind::Fs { root },
@@ -110,7 +113,7 @@ impl RepoSource {
     /// Returns true if `rel` exists in the repository.
     pub(crate) fn exists(&self, rel: &str) -> bool {
         match &self.kind {
-            SourceKind::Fs { root } => root.join(rel).is_file(),
+            SourceKind::Fs { root } => matches!(resolve_fs(root, rel), Ok(Some(_))),
             SourceKind::GitRef { files, .. } => files.contains(rel),
         }
     }
@@ -119,10 +122,9 @@ impl RepoSource {
     pub(crate) fn read_to_string(&self, rel: &str) -> Result<Option<String>, Error> {
         match &self.kind {
             SourceKind::Fs { root } => {
-                let path = root.join(rel);
-                if !path.is_file() {
+                let Some(path) = resolve_fs(root, rel)? else {
                     return Ok(None);
-                }
+                };
                 let text = fs::read_to_string(&path).map_err(|err| {
                     Error::new(format!("failed to read {}: {err}", path.display()))
                 })?;
@@ -168,6 +170,58 @@ impl RepoSource {
             SourceKind::GitRef { files, .. } => Ok(files.iter().cloned().collect()),
         }
     }
+}
+
+fn resolve_fs(root: &Path, rel: &str) -> Result<Option<PathBuf>, Error> {
+    let rel_path = Path::new(rel);
+    if rel.is_empty() || rel_path.is_absolute() {
+        return Err(Error::new(format!(
+            "path must be relative to the repository root: {rel}"
+        )));
+    }
+    for component in rel_path.components() {
+        match component {
+            Component::Normal(_) | Component::CurDir => {}
+            Component::ParentDir | Component::RootDir | Component::Prefix(_) => {
+                return Err(Error::new(format!("path escapes repository root: {rel}")));
+            }
+        }
+    }
+    let joined = root.join(rel_path);
+    match fs::symlink_metadata(&joined) {
+        Ok(_) => {}
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(err) => {
+            return Err(Error::new(format!(
+                "failed to stat {}: {err}",
+                joined.display()
+            )));
+        }
+    }
+    let canon = match fs::canonicalize(&joined) {
+        Ok(canon) => canon,
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
+            // Broken symlink or vanished entry; reject symlink escapes conservatively.
+            return Err(Error::new(format!(
+                "path cannot be resolved within repository root: {rel}"
+            )));
+        }
+        Err(err) => {
+            return Err(Error::new(format!(
+                "failed to resolve {}: {err}",
+                joined.display()
+            )));
+        }
+    };
+    if !canon.starts_with(root) {
+        return Err(Error::new(format!(
+            "symlink escapes repository root: {rel}"
+        )));
+    }
+    if !canon.is_file() {
+        return Ok(None);
+    }
+    Ok(Some(canon))
 }
 
 fn repo_name(root: &Path) -> String {

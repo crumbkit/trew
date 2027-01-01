@@ -785,6 +785,7 @@ fn eval_file(
 
     let Some(content) = text else {
         if exists == Some(true)
+            || absent == Some(false)
             || !contains.is_empty()
             || max_words.is_some()
             || max_lines.is_some()
