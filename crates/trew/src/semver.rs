@@ -60,17 +60,27 @@ fn cmp_prerelease(a: &str, b: &str) -> Ordering {
     let a_parts: Vec<&str> = a.split('.').collect();
     let b_parts: Vec<&str> = b.split('.').collect();
     for (x, y) in a_parts.iter().zip(b_parts.iter()) {
-        let ord = match (x.parse::<u64>(), y.parse::<u64>()) {
-            (Ok(an), Ok(bn)) => an.cmp(&bn),
-            (Ok(_), Err(_)) => Ordering::Less,
-            (Err(_), Ok(_)) => Ordering::Greater,
-            (Err(_), Err(_)) => x.cmp(y),
+        let ord = match (is_numeric_ident(x), is_numeric_ident(y)) {
+            (true, true) => cmp_numeric_ident(x, y),
+            (true, false) => Ordering::Less,
+            (false, true) => Ordering::Greater,
+            (false, false) => x.cmp(y),
         };
         if ord != Ordering::Equal {
             return ord;
         }
     }
     a_parts.len().cmp(&b_parts.len())
+}
+
+fn is_numeric_ident(s: &str) -> bool {
+    !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit())
+}
+
+fn cmp_numeric_ident(a: &str, b: &str) -> Ordering {
+    let a = a.trim_start_matches('0');
+    let b = b.trim_start_matches('0');
+    a.len().cmp(&b.len()).then_with(|| a.cmp(b))
 }
 
 /// Returns true when `raw` is an exact `X.Y.Z` release pin with no prerelease

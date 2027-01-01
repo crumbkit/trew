@@ -231,6 +231,11 @@ fn semver_compares_prerelease_identifiers_numerically() {
     assert!(alpha10 > alpha2);
     assert!(num < alpha);
     assert!(alpha10 < release);
+
+    // Arbitrary-length numeric identifiers (> u64::MAX).
+    let big_small = Version::parse("1.0.0-999999999999999999999").unwrap();
+    let big_large = Version::parse("1.0.0-1000000000000000000000").unwrap();
+    assert!(big_large > big_small);
 }
 
 #[test]
