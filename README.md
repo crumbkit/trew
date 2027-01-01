@@ -14,6 +14,9 @@ compliance files, adoption maps, committed indexes, or cron CI jobs.
 # Scan a fleet of repositories into a repos x facts matrix (working trees or a git ref)
 trew matrix --standards examples/crumbverse-standards.toml --git-ref origin/main repo-a repo-b
 
+# Render the same matrix as a single self-contained HTML page (zero external assets)
+trew matrix --standards examples/crumbverse-standards.toml --git-ref origin/main --html repo-a repo-b > matrix.html
+
 # Gate one repository in CI (exits 1 if any applicable unwaived fact fails)
 trew check --standards path/to/standards.toml .
 
@@ -21,7 +24,7 @@ trew check --standards path/to/standards.toml .
 trew facts --standards path/to/standards.toml .
 ```
 
-All commands support `--json` and `--git-ref <ref>`.
+All commands support `--json` and `--git-ref <ref>`, and `trew matrix` also supports `--html`.
 
 ## Supported Fact Checks
 

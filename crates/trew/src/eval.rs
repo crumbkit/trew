@@ -49,6 +49,7 @@ pub struct MatrixReport {
     pub standards: Option<String>,
     pub fact_ids: Vec<String>,
     pub fact_labels: Vec<String>,
+    pub fact_descriptions: Vec<String>,
     pub repos: Vec<RepoReport>,
 }
 
@@ -187,6 +188,11 @@ pub fn evaluate_matrix(spec: &Spec, sources: &[RepoSource]) -> Result<MatrixRepo
             .facts
             .iter()
             .map(|f| f.column_label().to_owned())
+            .collect(),
+        fact_descriptions: spec
+            .facts
+            .iter()
+            .map(|f| f.description.clone().unwrap_or_default())
             .collect(),
         repos,
     })
@@ -377,9 +383,9 @@ fn eval_toml_key(
     {
         return (
             Verdict::Fail,
-            observed,
+            observed.clone(),
             Some(format!(
-                "{file}: `{key}` expected {}",
+                "{file}: `{key}` is `{observed}`, expected {}",
                 format_toml_val(expected)
             )),
         );
@@ -628,8 +634,8 @@ fn eval_cargo_lock(
             if !below.is_empty() {
                 return (
                     Verdict::Fail,
-                    observed,
-                    Some(format!("{pkg} must be >= {min_str}")),
+                    observed.clone(),
+                    Some(format!("{pkg} {observed} (must be >= {min_str})")),
                 );
             }
         }
