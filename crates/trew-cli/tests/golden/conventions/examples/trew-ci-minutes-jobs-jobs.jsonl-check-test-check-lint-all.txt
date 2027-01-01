@@ -1,4 +1,0 @@
-median: none, no commit passed the first attempt of every check
-COMMIT  BRANCH   MINUTES  RERUN_MINUTES  COUNTED
-b2      feature  66.0     30.0           false
-a1      feature  66.0     0.0            false

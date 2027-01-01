@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Breaking: `trew` is rewritten as a pull-based declarative standards scanner (`trew matrix`, `trew check`, `trew facts`). One central `standards.toml` evaluates real repository files (`toml_key`, `json_key`, `cargo_lock`, `baseline_toml`, `file`, `glob_count`, `cmd`) from working trees or `--git-ref`, with optional local or central waivers. Target repositories need zero compliance files, adoption maps, committed indexes, or cron CI jobs.
+- Removed the push-based adoption-map/index/review/results model, reusable `compliance.yml` workflow, `scripts/write-index`, and 25k+ lines of self-compliance ceremony.
+
 ## 0.11.0
 
 - `trew report` takes `--limit` and `--all`. Its text opens with a line

@@ -1,9 +1,0 @@
-GROUP     COMMANDS  ABOUT
-validate         1  Lint standards.toml and the files it adopts, running nothing
-list             1  List each declared rule and how it is checked
-report           1  Turn results files into one row per rule, failing rows firs…
-results          1  Write results files
-ci               2  Measure CI checks
-commands         1  Explore trew's commands
-schemas          2  Explore the JSON documents that trew prints
-self             6  Review trew's own use, from its usage log

@@ -1,5 +1,0 @@
-{
-  "lane": {"result": "success", "outputs": {}},
-  "docs": {"result": "success", "outputs": {}},
-  "lane": {"result": "failure", "outputs": {}}
-}
