@@ -1,47 +1,19 @@
 [package]
 name = "trew-cli"
-description = "The trew command: lints a repository's standards.toml and turns its scripts' results into a compliance report"
+description = "CLI for declarative cross-repo standards matrices and checks"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-readme = "../../README.md"
-keywords = ["compliance", "standards", "cli", "crumbkit"]
-categories = ["command-line-utilities", "development-tools"]
 
-# The command line's code, which the convention tests read through
-# `trew_cli::Cli` and `trew_cli::TOOL`. `main.rs` is the entry point.
-[lib]
-name = "trew_cli"
-path = "src/lib.rs"
-
-# The binary shares the library's name, so rustdoc documents only the
-# library, whose page would otherwise collide with the binary's.
 [[bin]]
 name = "trew"
 path = "src/main.rs"
 doc = false
 
 [dependencies]
-# The library reads standards.toml and the results files and writes the
-# report.
 trew = { workspace = true }
-# crumbkit parses the command line and prints every result.
-crumbkit = { version = "0.10.0", default-features = false, features = ["derive"] }
-# crumbkit-usage keeps trew's usage log, one line per run in usage.jsonl
-# under trew's folder of the state directory, and gives the `self` commands
-# that read it back.
-crumbkit-usage = { version = "0.10.0", default-features = false }
-# crumbkit-durable's WriteError names the file that a failed `report --out`
-# tried to replace, which the failure carries in its `target` field.
-crumbkit-durable = { version = "0.10.0", default-features = false }
-# crumbkit-clock reads the clock (BASE-5 of the Rust standards): its `jiff`
-# feature's `timestamp` gives the time that main.rs passes to every command.
-crumbkit-clock = { version = "0.10.0", default-features = false, features = ["jiff"] }
-# clap's derive API declares the command tree. The binary chooses clap's
-# user-facing features: help, usage lines, error context and suggestions
-# for mistyped commands.
 clap = { version = "4.6.7", default-features = false, features = [
     "std",
     "derive",
@@ -50,31 +22,7 @@ clap = { version = "4.6.7", default-features = false, features = [
     "error-context",
     "suggestions",
 ] }
-# schemars describes the documents the command line prints. crumbkit builds
-# against the same major version.
-schemars = { version = "1.2.3", default-features = false, features = ["derive", "std"] }
-# serde writes the documents the command line prints.
-serde = { version = "1.0.229", default-features = false, features = ["std", "derive"] }
-# jiff turns the run's time into the day that ages each review.
-jiff = { version = "1.0.0", default-features = false, features = ["std"] }
-# serde_json prints the trew/results/v1 document of `trew results
-# from-jobs`.
 serde_json = { version = "1.0.151", default-features = false, features = ["std"] }
-
-[dev-dependencies]
-# crumbkit-test holds the command tree, help, failure codes, recoveries,
-# twins and command reference to crumbkit's conventions.
-crumbkit-test = { version = "0.10.0", default-features = false }
-# The report test checks the report against the trew/compliance-report/v1
-# schema, which uses draft 2020-12.
-jsonschema = { version = "0.67.0", default-features = false }
-# The workflow test reads .github/workflows/compliance.yml to run its
-# steps. The library reads .github/dependabot.yml with the same crate.
-serde-saphyr = { version = "3.1.0", default-features = false, features = ["deserialize"] }
-# The layout tests read crumbkit-standards.toml.
-toml = { version = "1.2.1", default-features = false, features = ["std", "parse", "serde"] }
-# The tests build fixture repositories in temporary directories.
-tempfile = { version = "3.27.0", default-features = false }
 
 [lints]
 workspace = true

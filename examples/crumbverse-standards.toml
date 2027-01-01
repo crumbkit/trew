@@ -1,0 +1,119 @@
+# Central declarative standards for crumbverse Rust repos.
+# Zero files required in target repos to be scanned!
+
+name = "crumbverse-standards"
+
+# Core high-signal clippy lints we want across every Rust workspace.
+[baselines.rust-clippy-core]
+unwrap_used = ["warn", "deny"]
+expect_used = ["warn", "deny"]
+panic = ["warn", "deny"]
+allow_attributes = ["warn", "deny"]
+allow_attributes_without_reason = ["warn", "deny"]
+mod_module_files = ["warn", "deny"]
+
+# --- 1. Core Rust hygiene ---
+
+[[fact]]
+id = "rust/no-unsafe"
+label = "unsafe"
+description = "Workspace forbids unsafe code at the root."
+applies = { file_exists = "Cargo.toml" }
+check = { kind = "toml_key", file = "Cargo.toml", key = "workspace.lints.rust.unsafe_code", equals = "forbid" }
+
+[[fact]]
+id = "rust/clippy-core"
+label = "lints"
+description = "Workspace enables core panic-free & expect-reason clippy lints."
+applies = { file_exists = "Cargo.toml" }
+check = { kind = "baseline_toml", file = "Cargo.toml", table = "workspace.lints.clippy", baseline = "rust-clippy-core" }
+
+[[fact]]
+id = "rust/toolchain-pin"
+label = "rustup"
+description = "rust-toolchain.toml pins an exact X.Y.Z release."
+applies = { file_exists = "Cargo.toml" }
+check = { kind = "toml_key", file = "rust-toolchain.toml", key = "toolchain.channel", exact_version_pin = true }
+
+[[fact]]
+id = "rust/dev-line-tables"
+label = "devdbg"
+description = "Dev profile uses line-tables-only for fast incremental builds."
+applies = { file_exists = "Cargo.toml" }
+check = { kind = "toml_key", file = "Cargo.toml", key = "profile.dev.debug", equals = "line-tables-only" }
+
+# --- 2. Subjective library standards (verifiable directly from Cargo.lock!) ---
+
+[[fact]]
+id = "libs/no-chrono"
+label = "jiff"
+description = "Use jiff for date/time, not chrono or time."
+applies = { file_exists = "Cargo.lock" }
+check = { kind = "cargo_lock", absent = ["chrono", "time"] }
+
+[[fact]]
+id = "libs/no-anyhow"
+label = "typederr"
+description = "Avoid untyped anyhow errors."
+applies = { file_exists = "Cargo.lock" }
+check = { kind = "cargo_lock", absent = ["anyhow"] }
+
+[[fact]]
+id = "libs/crumbkit-0.11"
+label = "ck>=.11"
+description = "crumbkit adopters stay on >= 0.11.0."
+applies = { cargo_lock_has = "crumbkit" }
+check = { kind = "cargo_lock", package = "crumbkit", min_version = "0.11.0" }
+
+# --- 3. Real safety primitives ---
+
+[[fact]]
+id = "safety/process-ban"
+label = "procban"
+description = "Repos using crumbkit-process ban raw std::process::Command::spawn in clippy.toml."
+applies = { cargo_lock_has = "crumbkit-process" }
+check = { kind = "toml_key", file = "clippy.toml", key = "disallowed-methods", array_contains = "std::process::Command::spawn" }
+
+[[fact]]
+id = "safety/durable-ban"
+label = "durban"
+description = "Repos using crumbkit-durable ban raw std::fs::rename in clippy.toml."
+applies = { cargo_lock_has = "crumbkit-durable" }
+check = { kind = "toml_key", file = "clippy.toml", key = "disallowed-methods", array_contains = "std::fs::rename" }
+
+# --- 4. Ceremony diet tracker (tracks removal of old compliance bloat!) ---
+
+[[fact]]
+id = "diet/no-adopt-maps"
+label = "no-maps"
+description = "No legacy crumbkit-standards.toml adoption map."
+applies = { file_exists = "Cargo.toml" }
+check = { kind = "file", path = "crumbkit-standards.toml", absent = true }
+
+[[fact]]
+id = "diet/no-std-test"
+label = "no-stdt"
+description = "No copy-pasted tests/standards.rs meta-test."
+applies = { file_exists = "Cargo.toml" }
+check = { kind = "glob_count", pattern = "**/tests/standards.rs", max = 0 }
+
+[[fact]]
+id = "diet/goldens-lean"
+label = "gold<=20"
+description = "Keep golden/snapshot files <= 20 (no help-page snapshot explosion)."
+applies = { file_exists = "Cargo.toml" }
+check = { kind = "glob_count", pattern = "**/golden/**", max = 20 }
+
+[[fact]]
+id = "diet/no-ci-cron"
+label = "no-cron"
+description = "ci.yml does not run a daily cron solely to keep compliance-site fresh."
+applies = { file_exists = ".github/workflows/ci.yml" }
+check = { kind = "file", path = ".github/workflows/ci.yml", not_contains = ["cron:"] }
+
+[[fact]]
+id = "diet/agents-short"
+label = "AGENTS"
+description = "AGENTS.md stays concise (<= 200 words)."
+applies = { file_exists = "AGENTS.md" }
+check = { kind = "file", path = "AGENTS.md", max_words = 200 }

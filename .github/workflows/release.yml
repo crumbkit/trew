@@ -1,15 +1,5 @@
 # Publishes a trew release when a v<version> tag is pushed: one Linux
-# x86_64 binary, which the reusable workflow compliance.yml downloads, and
-# its SHA-256. Only CI needs trew as a binary now, so there is no other
-# target and no Homebrew formula. rust-standards.toml records the lane in
-# its `lanes` decision (BASE-25).
-#
-# Before the pull request that sets a release's version merges, its branch
-# runs `RELEASED_SHAPES=freeze cargo test -p trew-cli --all-features
-# released` and commits the files that it changes under
-# crates/trew-cli/tests/released. The released shape check of
-# crates/trew-cli/tests/conventions.rs then compares each later schema with
-# the schemas of that release (crumbkit's KIT-4).
+# x86_64 binary and its SHA-256 checksum.
 name: Release
 
 on:

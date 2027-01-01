@@ -1,3 +1,0 @@
-3 rules: 2 current, 1 failing
-STATE    RULE                  DETAIL
-failing  deps-standards/DEP-2  docker has no entry for /deploy/web, which deploy/web/Dockerfile implies
