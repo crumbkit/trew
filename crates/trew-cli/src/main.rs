@@ -1,3 +1,5 @@
+mod html;
+
 use std::path::PathBuf;
 use std::process::ExitCode;
 
@@ -24,8 +26,11 @@ enum Command {
         #[arg(long)]
         git_ref: Option<String>,
         /// Print machine-readable JSON instead of the text matrix.
-        #[arg(long)]
+        #[arg(long, conflicts_with = "html")]
         json: bool,
+        /// Print a single self-contained HTML matrix page.
+        #[arg(long, conflicts_with = "json")]
+        html: bool,
         /// Show only failing/waived facts in the details section.
         #[arg(long)]
         only_failing: bool,
@@ -82,6 +87,7 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
             standards,
             git_ref,
             json,
+            html,
             only_failing,
             repos,
         } => {
@@ -95,6 +101,8 @@ fn run(cli: Cli) -> Result<ExitCode, String> {
             if json {
                 let out = serde_json::to_string_pretty(&report).map_err(|e| e.to_string())?;
                 println!("{out}");
+            } else if html {
+                println!("{}", html::render_matrix_html(&report));
             } else {
                 print_matrix(&report, only_failing);
             }

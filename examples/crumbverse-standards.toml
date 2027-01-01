@@ -59,11 +59,11 @@ applies = { file_exists = "Cargo.lock" }
 check = { kind = "cargo_lock", absent = ["anyhow"] }
 
 [[fact]]
-id = "libs/crumbkit-0.11"
-label = "ck>=.11"
-description = "crumbkit adopters stay on >= 0.11.0."
+id = "libs/crumbkit-0.12"
+label = "ck>=.12"
+description = "crumbkit adopters stay on >= 0.12.0."
 applies = { cargo_lock_has = "crumbkit" }
-check = { kind = "cargo_lock", package = "crumbkit", min_version = "0.11.0" }
+check = { kind = "cargo_lock", package = "crumbkit", min_version = "0.12.0" }
 
 # --- 3. Real safety primitives ---
 
